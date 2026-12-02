@@ -32,7 +32,9 @@ import 'package:cooli/services/session_manager.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SessionManager().init();
-  runApp(const MyApp());
+  runApp(
+    const MyApp(),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -40,6 +42,8 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    false;
+
     SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown],
     );
@@ -101,7 +105,8 @@ class MyApp extends StatelessWidget {
             return MaterialApp(
               navigatorKey: AppConfig.navKey,
               title: AppConfig.appName,
-              themeMode: context.watch<ThemeProvider>().themeMode,
+               debugShowCheckedModeBanner: false,
+               themeMode: context.watch<ThemeProvider>().themeMode,
               localizationsDelegates: const [
                 AppLocalizations.delegate,
                 GlobalMaterialLocalizations.delegate,
@@ -132,6 +137,7 @@ class MyApp extends StatelessWidget {
                 //   StackTrace.current.toString().log('', true);
                 //   child = AppStackInterceptorBuilder(child: child!);
                 // }
+
                 return child!;
               },
             );

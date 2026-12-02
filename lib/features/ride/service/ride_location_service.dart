@@ -12,6 +12,7 @@ class LocationResult {
   final double latitude;
   final double longitude;
   final String? placeId;
+  final double? distanceKm;
 
   const LocationResult({
     required this.title,
@@ -19,6 +20,7 @@ class LocationResult {
     required this.latitude,
     required this.longitude,
     this.placeId,
+    this.distanceKm,
   });
 
   String get fullAddress => subtitle.isNotEmpty ? '$title, $subtitle' : title;
@@ -44,15 +46,45 @@ class RideLocationService {
 
   RideLocationService({Dio? dio}) : _dio = dio ?? Dio();
 
-  /// Google Places Search Autocomplete (Using official Google Maps API)
-  Future<List<LocationResult>> searchPlaces(String query) async {
-    final cleanQuery = query.trim();
-    if (cleanQuery.isEmpty) return const [];
+  /// Places Search Autocomplete with optional origin distance, city filter, and extended results
+  Future<List<LocationResult>> searchPlaces(
+    String query, {
+    double? originLat,
+    double? originLng,
+    String? cityFilter,
+    bool includeMore = false,
+    String? types,
+  }) async {
+    final rawQuery = query.trim();
+    if (rawQuery.isEmpty) return const [];
+
+    final effectiveQuery = (cityFilter != null &&
+            cityFilter.trim().isNotEmpty &&
+            !rawQuery.toLowerCase().contains(cityFilter.trim().toLowerCase()))
+        ? '$rawQuery, ${cityFilter.trim()}'
+        : rawQuery;
+
+    final List<LocationResult> collected = [];
+    final Set<String> seenKeys = {};
+
+    void addUnique(LocationResult item) {
+      final key =
+          '${item.title.toLowerCase().trim()}|${item.subtitle.toLowerCase().trim()}';
+      if (item.title.trim().isNotEmpty && !seenKeys.contains(key)) {
+        seenKeys.add(key);
+        collected.add(item);
+      }
+    }
 
     // 1. Google Places Autocomplete API
     try {
+      final originParam = (originLat != null && originLng != null)
+          ? '&origin=$originLat,$originLng'
+          : '';
+      final typesParam =
+          (types != null && types.isNotEmpty) ? '&types=$types' : '';
       final legacyUrl =
-          'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${Uri.encodeComponent(cleanQuery)}&components=country:in&key=$apiKey';
+          'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${Uri.encodeComponent(effectiveQuery)}&components=country:in$originParam$typesParam&key=$apiKey';
       final res = await _dio.get(
         legacyUrl,
         options: Options(
@@ -63,58 +95,198 @@ class RideLocationService {
       if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
         final predictions = res.data['predictions'] as List?;
         if (predictions != null && predictions.isNotEmpty) {
-          return predictions.map((item) {
+          for (final item in predictions) {
             final mainText = item['structured_formatting']?['main_text']?.toString() ??
                 item['description']?.toString() ??
-                cleanQuery;
-            final secondaryText = item['structured_formatting']?['secondary_text']?.toString() ?? '';
-            return LocationResult(
-              title: mainText,
-              subtitle: secondaryText,
-              latitude: 0.0,
-              longitude: 0.0,
-              placeId: item['place_id']?.toString(),
+                rawQuery;
+            final secondaryText =
+                item['structured_formatting']?['secondary_text']?.toString() ?? '';
+            final distMeters = item['distance_meters'] is num
+                ? (item['distance_meters'] as num).toDouble()
+                : null;
+            addUnique(
+              LocationResult(
+                title: mainText,
+                subtitle: secondaryText,
+                latitude: 0.0,
+                longitude: 0.0,
+                placeId: item['place_id']?.toString(),
+                distanceKm: distMeters != null ? distMeters / 1000.0 : null,
+              ),
             );
-          }).toList();
+          }
+          if (!includeMore && collected.isNotEmpty) {
+            return collected;
+          }
         }
       }
     } catch (_) {}
 
-    // 2. Google Places API (New) fallback
-    try {
-      final newPlacesUrl = 'https://places.googleapis.com/v1/places:autocomplete';
-      final response = await _dio.post(
-        newPlacesUrl,
-        data: {'input': cleanQuery},
-        options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': apiKey,
-          },
-          sendTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 4),
-        ),
-      );
-      if (response.statusCode == 200 && response.data is Map) {
-        final suggestions = response.data['suggestions'] as List?;
-        if (suggestions != null && suggestions.isNotEmpty) {
-          return suggestions.map((s) {
-            final p = s['placePrediction'];
-            final mainText = p?['structuredFormat']?['mainText']?['text']?.toString() ?? cleanQuery;
-            final secondaryText = p?['structuredFormat']?['secondaryText']?['text']?.toString() ?? '';
-            return LocationResult(
-              title: mainText,
-              subtitle: secondaryText,
-              latitude: 0.0,
-              longitude: 0.0,
-              placeId: p?['placeId']?.toString(),
-            );
-          }).toList();
+    // 2. Google Places API (New) fallback (or extended search)
+    if (collected.isEmpty || includeMore) {
+      try {
+        final newPlacesUrl = 'https://places.googleapis.com/v1/places:autocomplete';
+        final body = <String, dynamic>{
+          'input': effectiveQuery,
+          if (originLat != null && originLng != null)
+            'origin': {'latitude': originLat, 'longitude': originLng},
+          if (types == '(cities)')
+            'includedPrimaryTypes': ['locality', 'administrative_area_level_3'],
+        };
+        final response = await _dio.post(
+          newPlacesUrl,
+          data: body,
+          options: Options(
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': apiKey,
+            },
+            sendTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ),
+        );
+        if (response.statusCode == 200 && response.data is Map) {
+          final suggestions = response.data['suggestions'] as List?;
+          if (suggestions != null && suggestions.isNotEmpty) {
+            for (final s in suggestions) {
+              final p = s['placePrediction'];
+              final mainText =
+                  p?['structuredFormat']?['mainText']?['text']?.toString() ??
+                      rawQuery;
+              final secondaryText =
+                  p?['structuredFormat']?['secondaryText']?['text']?.toString() ??
+                      '';
+              final distMeters = p?['distanceMeters'] is num
+                  ? (p['distanceMeters'] as num).toDouble()
+                  : null;
+              addUnique(
+                LocationResult(
+                  title: mainText,
+                  subtitle: secondaryText,
+                  latitude: 0.0,
+                  longitude: 0.0,
+                  placeId: p?['placeId']?.toString(),
+                  distanceKm: distMeters != null ? distMeters / 1000.0 : null,
+                ),
+              );
+            }
+            if (!includeMore && collected.isNotEmpty) {
+              return collected;
+            }
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
-    return const [];
+    // 3. Google Places Text Search (when includeMore is requested)
+    if (includeMore && types != '(cities)') {
+      try {
+        final locationBias = (originLat != null && originLng != null)
+            ? '&location=$originLat,$originLng&radius=50000'
+            : '';
+        final textSearchUrl =
+            'https://maps.googleapis.com/maps/api/place/textsearch/json?query=${Uri.encodeComponent(effectiveQuery)}$locationBias&key=$apiKey';
+        final res = await _dio.get(
+          textSearchUrl,
+          options: Options(
+            sendTimeout: const Duration(seconds: 5),
+            receiveTimeout: const Duration(seconds: 5),
+          ),
+        );
+        if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+          final results = res.data['results'] as List?;
+          if (results != null) {
+            for (final item in results) {
+              final name = item['name']?.toString() ?? '';
+              final addr = item['formatted_address']?.toString() ?? '';
+              final loc = item['geometry']?['location'];
+              final lat = double.tryParse(loc?['lat']?.toString() ?? '') ?? 0.0;
+              final lng = double.tryParse(loc?['lng']?.toString() ?? '') ?? 0.0;
+              final distKm = (originLat != null &&
+                      originLng != null &&
+                      lat != 0.0 &&
+                      lng != 0.0)
+                  ? calculateDistanceKm(originLat, originLng, lat, lng)
+                  : null;
+              addUnique(
+                LocationResult(
+                  title: name.isNotEmpty ? name : addr,
+                  subtitle: addr,
+                  latitude: lat,
+                  longitude: lng,
+                  placeId: item['place_id']?.toString(),
+                  distanceKm: distKm,
+                ),
+              );
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 4. OpenStreetMap Nominatim Search fallback / extended results
+    if (collected.isEmpty || includeMore) {
+      try {
+        final limit = includeMore ? 12 : 6;
+        final osmUrl =
+            'https://nominatim.openstreetmap.org/search?format=json&q=${Uri.encodeComponent(effectiveQuery)}&addressdetails=1&countrycodes=in&limit=$limit';
+        final res = await _dio.get(
+          osmUrl,
+          options: Options(
+            headers: {'User-Agent': 'CooliUserApp/1.0 (contact@cooli.com)'},
+            sendTimeout: const Duration(seconds: 5),
+            receiveTimeout: const Duration(seconds: 5),
+          ),
+        );
+        if (res.statusCode == 200 && res.data is List) {
+          for (final item in (res.data as List)) {
+            if (item is! Map) continue;
+            final displayName = item['display_name']?.toString() ?? '';
+            final explicitName = item['name']?.toString() ?? '';
+            final parts = displayName
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+            final title = explicitName.isNotEmpty
+                ? explicitName
+                : (parts.isNotEmpty ? parts.first : rawQuery);
+            final subtitle = parts.length > 1
+                ? parts
+                    .where((p) => p.toLowerCase() != title.toLowerCase())
+                    .take(4)
+                    .join(', ')
+                : displayName;
+            final lat = double.tryParse(item['lat']?.toString() ?? '') ?? 0.0;
+            final lng = double.tryParse(item['lon']?.toString() ?? '') ?? 0.0;
+            final distKm = (originLat != null &&
+                    originLng != null &&
+                    lat != 0.0 &&
+                    lng != 0.0)
+                ? calculateDistanceKm(originLat, originLng, lat, lng)
+                : null;
+            addUnique(
+              LocationResult(
+                title: title,
+                subtitle: subtitle,
+                latitude: lat,
+                longitude: lng,
+                distanceKm: distKm,
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        debugPrint('[RideLocationService] nominatim search error: $e');
+      }
+    }
+
+    return collected;
+  }
+
+  /// Searches cities dynamically for "Search in a Different City"
+  Future<List<LocationResult>> searchCities(String query) {
+    return searchPlaces(query, types: '(cities)');
   }
 
   /// Resolves coordinates for a place using Google Place Details or Google Geocoding

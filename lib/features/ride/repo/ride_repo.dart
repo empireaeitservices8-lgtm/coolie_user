@@ -9,6 +9,52 @@ class RideRepo {
 
   RideRepo({Dio? dio}) : _dio = dio ?? WebAPIService().dio;
 
+  /// Fetch Vehicle Types strictly from backend API: GET /ride/vehicle-types/
+  Future<({List<RideOption> options, String? error})>
+      fetchLiveVehicleTypes() async {
+    try {
+      final response = await _dio.get(
+        urlRideVehicleTypes,
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      List rawList = [];
+      if (response.data is List) {
+        rawList = response.data as List;
+      } else if (response.data is Map) {
+        final map = response.data as Map;
+        if (map['results'] is List) {
+          rawList = map['results'] as List;
+        } else if (map['vehicle_types'] is List) {
+          rawList = map['vehicle_types'] as List;
+        } else if (map['data'] is List) {
+          rawList = map['data'] as List;
+        }
+      }
+      final list = rawList
+          .whereType<Map>()
+          .map((item) => RideOption.fromJson(Map<String, dynamic>.from(item)))
+          .where((opt) => opt.isActive)
+          .toList();
+      if (list.isEmpty) {
+        return (
+          options: <RideOption>[],
+          error: 'No ride vehicles are currently available.',
+        );
+      }
+      return (options: list, error: null);
+    } catch (e) {
+      debugPrint('[RideRepo] fetchLiveVehicleTypes error: $e');
+      return (
+        options: <RideOption>[],
+        error: 'Unable to load available vehicles. Please try again.',
+      );
+    }
+  }
+
   /// Fetch Vehicle Types: GET /ride/vehicle-types/
   Future<List<RideOption>> fetchVehicleTypes() async {
     try {
@@ -56,7 +102,8 @@ class RideRepo {
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
       if (response.data is Map) {
-        return RideCalculateFareResponse.fromJson(Map<String, dynamic>.from(response.data as Map));
+        return RideCalculateFareResponse.fromJson(
+            Map<String, dynamic>.from(response.data as Map));
       }
     } catch (e) {
       debugPrint('[RideRepo] calculateFare error: $e');
@@ -76,18 +123,21 @@ class RideRepo {
     'drop_latitude',
     'drop_longitude',
     'number_of_passengers',
+    'scheduled_pickup_time',
   };
 
   /// Create Ride Booking: POST /ride/bookings/
-  Future<RideBookingResponse?> createRideBooking(Map<String, dynamic> payload) async {
+  Future<RideBookingResponse?> createRideBooking(
+      Map<String, dynamic> payload) async {
     if (_isCreatingBookingInProgress) {
-      debugPrint('[RideRepo] createRideBooking already in flight, avoiding duplicate call.');
+      debugPrint(
+          '[RideRepo] createRideBooking already in flight, avoiding duplicate call.');
       return null;
     }
     _isCreatingBookingInProgress = true;
 
     try {
-      // Retain ONLY the allowed 9 arguments and remove all other arguments
+      // Retain only fields supported by the ride booking endpoint.
       final sanitizedPayload = <String, dynamic>{};
       for (final key in _allowedRideBookingKeys) {
         if (payload.containsKey(key)) {
@@ -116,12 +166,16 @@ class RideRepo {
         }),
       );
       if (response.data is Map) {
-        return RideBookingResponse.fromJson(Map<String, dynamic>.from(response.data as Map));
+        return RideBookingResponse.fromJson(
+            Map<String, dynamic>.from(response.data as Map));
       }
     } catch (e) {
       debugPrint('[RideRepo] createRideBooking error: $e');
-      if (e is DioException && e.response?.data != null && e.response!.data is Map) {
-        return RideBookingResponse.fromJson(Map<String, dynamic>.from(e.response!.data as Map));
+      if (e is DioException &&
+          e.response?.data != null &&
+          e.response!.data is Map) {
+        return RideBookingResponse.fromJson(
+            Map<String, dynamic>.from(e.response!.data as Map));
       }
     } finally {
       _isCreatingBookingInProgress = false;
@@ -160,7 +214,8 @@ class RideRepo {
 
       final list = rawList
           .whereType<Map>()
-          .map((item) => RideBookingData.fromJson(Map<String, dynamic>.from(item)))
+          .map((item) =>
+              RideBookingData.fromJson(Map<String, dynamic>.from(item)))
           .where((item) => item.user == uid)
           .toList();
 

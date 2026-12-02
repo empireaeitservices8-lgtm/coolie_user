@@ -235,6 +235,7 @@ class _RideSelectionViewState extends State<RideSelectionView> {
         final pLng = args['pickupLng'] as double?;
         final dLat = args['dropLat'] as double?;
         final dLng = args['dropLng'] as double?;
+        final vehicleType = args['vehicleType']?.toString();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           if (pickup != null && pickup.isNotEmpty) {
@@ -242,6 +243,24 @@ class _RideSelectionViewState extends State<RideSelectionView> {
           }
           if (drop != null && drop.isNotEmpty) {
             _viewModel.setDrop(drop, lat: dLat, lng: dLng);
+          }
+          if (vehicleType != null && vehicleType.trim().isNotEmpty) {
+            final target = vehicleType.toLowerCase().trim();
+            final options = _viewModel.rideOptions;
+            final exact =
+                options.where((o) => o.name.toLowerCase().trim() == target);
+            if (exact.isNotEmpty) {
+              _viewModel.selectOption(exact.first);
+              return;
+            }
+            final partial = options.where((o) {
+              final n = o.name.toLowerCase();
+              return n.contains(target) || target.contains(n);
+            });
+            if (partial.isNotEmpty) {
+              _viewModel.selectOption(partial.first);
+              return;
+            }
           }
           _viewModel.calculateFaresForAvailableOptions();
         });

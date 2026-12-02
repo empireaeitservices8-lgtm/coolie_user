@@ -173,6 +173,159 @@ class RideViewModel extends ViewModel {
     }
   }
 
+  bool _isLoadingJourneyRides = false;
+  bool get isLoadingJourneyRides => _isLoadingJourneyRides;
+
+  String? _journeyRidesError;
+  String? get journeyRidesError => _journeyRidesError;
+
+  List<RideOption> _journeyRideOptions = [];
+  List<RideOption> get journeyRideOptions => _journeyRideOptions;
+
+  /// Fetches active vehicles from GET /ride/vehicle-types/ and live fare
+  /// estimates from POST /ride/calculate-fare/ for the selected journey.
+  Future<void> loadJourneyRidesAndFares({
+    required String pickupAddress,
+    required double pickupLat,
+    required double pickupLng,
+    required String dropAddress,
+    required double dropLat,
+    required double dropLng,
+    String? preferredVehicleName,
+  }) async {
+    _isLoadingJourneyRides = true;
+    _journeyRidesError = null;
+    _pickupLocation = pickupAddress;
+    _pickupLat = double.parse(pickupLat.toStringAsFixed(6));
+    _pickupLng = double.parse(pickupLng.toStringAsFixed(6));
+    _dropLocation = dropAddress;
+    _dropLat = double.parse(dropLat.toStringAsFixed(6));
+    _dropLng = double.parse(dropLng.toStringAsFixed(6));
+    notifyListeners();
+
+    try {
+      final vehicleResp = await _repo.fetchLiveVehicleTypes();
+      if (vehicleResp.options.isEmpty) {
+        _journeyRideOptions = [];
+        _journeyRidesError =
+            vehicleResp.error ?? 'No vehicles available for this journey.';
+        return;
+      }
+
+      // Query /ride/calculate-fare/ for each active vehicle type in parallel
+      final fareResponses = await Future.wait(
+        vehicleResp.options.map((opt) async {
+          final vId = int.tryParse(opt.id);
+          if (vId == null) return null;
+          return _repo.calculateFare(
+            pickupAddress: pickupAddress,
+            vehicleTypeId: vId,
+            pickupLatitude: _pickupLat!,
+            pickupLongitude: _pickupLng!,
+            dropAddress: dropAddress,
+            dropLatitude: _dropLat!,
+            dropLongitude: _dropLng!,
+          );
+        }),
+      );
+
+      final Map<int, RideFareEstimate> estimateByVehicleId = {};
+      double? resolvedDistanceKm;
+      String? apiError;
+
+      for (final res in fareResponses) {
+        if (res == null) continue;
+        if (res.error != null && res.error!.isNotEmpty) {
+          apiError ??= res.error;
+        }
+        if (res.distanceKm > 0) {
+          resolvedDistanceKm ??= res.distanceKm;
+        }
+        for (final est in res.estimates) {
+          if (est.isActive && est.estimatedFare > 0) {
+            estimateByVehicleId[est.vehicleTypeId] = est;
+            if (est.distanceKm > 0) {
+              resolvedDistanceKm ??= est.distanceKm;
+            }
+          }
+        }
+      }
+
+      if (resolvedDistanceKm != null && resolvedDistanceKm > 0) {
+        _calculatedDistanceKm = resolvedDistanceKm;
+      }
+
+      final List<RideOption> available = [];
+      for (final opt in vehicleResp.options) {
+        final vId = int.tryParse(opt.id);
+        final est = vId != null ? estimateByVehicleId[vId] : null;
+        if (est != null) {
+          final etaText = est.estimatedTravelTime > 0
+              ? '${est.estimatedTravelTime} min'
+              : opt.eta;
+          available.add(
+            opt.copyWith(
+              fare: est.estimatedFare,
+              originalFare: est.surgeMultiplier > 1.0
+                  ? (est.estimatedFare * est.surgeMultiplier)
+                  : null,
+              eta: etaText,
+              fareEstimate: est,
+            ),
+          );
+        } else {
+          // Keep active vehicle types returned by GET /ride/vehicle-types/
+          // even when /ride/calculate-fare/ has no pricing config for that ID.
+          available.add(opt);
+        }
+      }
+
+      if (available.isEmpty) {
+        _journeyRideOptions = [];
+        _journeyRidesError =
+            apiError ?? 'No ride options are available for this route.';
+        return;
+      }
+
+      _journeyRideOptions = available;
+      _rideOptions = available;
+
+      if (preferredVehicleName != null &&
+          preferredVehicleName.trim().isNotEmpty) {
+        final target = preferredVehicleName.trim().toLowerCase();
+        final exact = available.where(
+          (o) => o.name.trim().toLowerCase() == target,
+        );
+        if (exact.isNotEmpty) {
+          _selectedOption = exact.first;
+        } else {
+          final partial = available.where((o) {
+            final n = o.name.toLowerCase();
+            return n.contains(target) || target.contains(n);
+          });
+          _selectedOption =
+              partial.isNotEmpty ? partial.first : available.first;
+        }
+      } else if (_selectedOption == null ||
+          !available.any((o) => o.id == _selectedOption!.id)) {
+        _selectedOption = available.first;
+      } else {
+        _selectedOption = available.firstWhere(
+          (o) => o.id == _selectedOption!.id,
+          orElse: () => available.first,
+        );
+      }
+    } catch (e) {
+      debugPrint('[RideViewModel] loadJourneyRidesAndFares error: $e');
+      _journeyRideOptions = [];
+      _journeyRidesError =
+          'Unable to fetch ride fares right now. Please try again.';
+    } finally {
+      _isLoadingJourneyRides = false;
+      notifyListeners();
+    }
+  }
+
   void calculateFaresForAvailableOptions() {
     if (_selectedOption != null) {
       calculateFareForOption(_selectedOption!);

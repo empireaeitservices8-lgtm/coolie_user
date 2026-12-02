@@ -9,16 +9,39 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 import 'package:cooli/features/ride/view/ride_selection_view.dart';
+import 'package:cooli/features/ride/view/ride_searching_driver_view.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/services/session_manager.dart';
+import 'package:cooli/utils/app_palette.dart';
+import 'package:cooli/utils/colors.dart';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:intl/intl.dart';
 
 class RideBookingView extends StatefulWidget {
   static const String routeName = '/ride-booking';
-  const RideBookingView({super.key});
+  static const String bikeRouteName = '/ride-booking/bike';
+  static const String autoRouteName = '/ride-booking/auto';
+  static const String carRouteName = '/ride-booking/car';
+  static const String premiumCarRouteName = '/ride-booking/premium-car';
+  static const String rentalRouteName = '/ride-booking/rental';
+
+  final String? selectedVehicleType;
+  final String? initialDropAddress;
+  final double? initialDropLat;
+  final double? initialDropLng;
+  final DateTime? scheduledTime;
+
+  const RideBookingView({
+    super.key,
+    this.selectedVehicleType,
+    this.initialDropAddress,
+    this.initialDropLat,
+    this.initialDropLng,
+    this.scheduledTime,
+  });
 
   @override
   State<RideBookingView> createState() => _RideBookingViewState();
@@ -252,16 +275,37 @@ class _RideBookingViewState extends State<RideBookingView> {
     } catch (_) {}
   }
 
+  bool _initializedRouteArgs = false;
+  bool _hasCustomPickupArg = false;
+  bool _hasPickedDestination = false;
+  String? _selectedVehicleType;
+  DateTime? _scheduledTime;
+  String _selectedPaymentMethod = 'Cash';
+  bool _isSubmittingVehicleBooking = false;
+  double? _routeDistanceKm;
+  int? _routeDurationMinutes;
+  double? _currentVehicleLat;
+  double? _currentVehicleLng;
+  String? _destinationModeRouteError;
+  final AppColors _appColors = AppColors();
+
   @override
   void initState() {
     super.initState();
+    _selectedVehicleType = widget.selectedVehicleType;
+    _scheduledTime = widget.scheduledTime;
+    _hasPickedDestination =
+        widget.initialDropAddress != null && widget.initialDropAddress!.trim().isNotEmpty;
+
     // Start clean with live locating indicator while device GPS acquires location
     _pickupController = TextEditingController();
-    _dropController = TextEditingController();
+    _dropController = TextEditingController(
+      text: widget.initialDropAddress ?? '',
+    );
     _pickupLat = null;
     _pickupLng = null;
-    _dropLat = null;
-    _dropLng = null;
+    _dropLat = widget.initialDropLat;
+    _dropLng = widget.initialDropLng;
     _isLoadingCurrentLocation = true;
 
     _loadRecentDestinations();
@@ -273,6 +317,115 @@ class _RideBookingViewState extends State<RideBookingView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _viewModel = context.read<RideViewModel>();
+
+    if (!_initializedRouteArgs) {
+      _initializedRouteArgs = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map) {
+        final argVehicleType = args['vehicleType']?.toString();
+        if (argVehicleType != null && argVehicleType.trim().isNotEmpty) {
+          _selectedVehicleType = argVehicleType.trim();
+        }
+        final argScheduledTime = args['scheduledTime'];
+        if (argScheduledTime is DateTime) {
+          _scheduledTime = argScheduledTime;
+        }
+        if (args['vehicleLat'] is num) {
+          _currentVehicleLat = (args['vehicleLat'] as num).toDouble();
+        }
+        if (args['vehicleLng'] is num) {
+          _currentVehicleLng = (args['vehicleLng'] as num).toDouble();
+        }
+        final argPickupAddress =
+            args['pickupAddress']?.toString() ?? args['pickup']?.toString();
+        final argPickupLat = args['pickupLat'] is num
+            ? (args['pickupLat'] as num).toDouble()
+            : null;
+        final argPickupLng = args['pickupLng'] is num
+            ? (args['pickupLng'] as num).toDouble()
+            : null;
+        if (argPickupAddress != null && argPickupAddress.trim().isNotEmpty) {
+          _hasCustomPickupArg = true;
+          _pickupController.text = argPickupAddress.trim();
+          _pickupLat = argPickupLat;
+          _pickupLng = argPickupLng;
+          _isLoadingCurrentLocation = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _viewModel.setPickup(
+              _pickupController.text,
+              lat: _pickupLat,
+              lng: _pickupLng,
+            );
+            if (!_hasPickedDestination) {
+              _updateRouteAndMap();
+            }
+          });
+        }
+        final argDropAddress =
+            args['dropAddress']?.toString() ?? args['drop']?.toString();
+        final argDropLat = args['dropLat'] is num
+            ? (args['dropLat'] as num).toDouble()
+            : null;
+        final argDropLng = args['dropLng'] is num
+            ? (args['dropLng'] as num).toDouble()
+            : null;
+        if (argDropAddress != null &&
+            argDropAddress.trim().isNotEmpty &&
+            _dropController.text.isEmpty) {
+          _hasPickedDestination = true;
+          _dropController.text = argDropAddress.trim();
+          _dropLat = argDropLat;
+          _dropLng = argDropLng;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _viewModel.setDrop(
+              _dropController.text,
+              lat: _dropLat,
+              lng: _dropLng,
+            );
+            _loadDestinationModeRouteAndFares();
+          });
+        } else if (_hasPickedDestination) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _loadDestinationModeRouteAndFares();
+          });
+        }
+      } else if (_hasPickedDestination) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _loadDestinationModeRouteAndFares();
+        });
+      }
+
+      if (_selectedVehicleType != null &&
+          _selectedVehicleType!.isNotEmpty &&
+          !_hasPickedDestination) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _preselectVehicleInViewModel(_selectedVehicleType!);
+        });
+      }
+    }
+  }
+
+  void _preselectVehicleInViewModel(String vehicleName) {
+    final target = vehicleName.toLowerCase().trim();
+    final options = _viewModel.rideOptions;
+    if (options.isEmpty) return;
+    final exact = options.where((o) => o.name.toLowerCase().trim() == target);
+    if (exact.isNotEmpty) {
+      _viewModel.selectOption(exact.first);
+      return;
+    }
+    final partial = options.where((o) {
+      final n = o.name.toLowerCase();
+      return n.contains(target) || target.contains(n);
+    });
+    if (partial.isNotEmpty) {
+      _viewModel.selectOption(partial.first);
+    }
   }
 
   @override
@@ -384,7 +537,7 @@ class _RideBookingViewState extends State<RideBookingView> {
           CameraUpdate.newLatLngZoom(pos, 15.5),
         );
 
-        if (setAsPickup) {
+        if (setAsPickup && (showFeedback || !_hasCustomPickupArg)) {
           final title = _formatFullAddress(clientLoc.title, clientLoc.subtitle, defaultName: 'Current Location');
           _pickupController.text = title;
           _pickupLat = clientLoc.latitude;
@@ -854,13 +1007,1414 @@ class _RideBookingViewState extends State<RideBookingView> {
         'pickupLng': _pickupLng != null ? double.parse(_pickupLng!.toStringAsFixed(6)) : null,
         'dropLat': _dropLat != null ? double.parse(_dropLat!.toStringAsFixed(6)) : null,
         'dropLng': _dropLng != null ? double.parse(_dropLng!.toStringAsFixed(6)) : null,
+        if (_selectedVehicleType != null) 'vehicleType': _selectedVehicleType,
+        if (_scheduledTime != null) 'scheduledTime': _scheduledTime,
       },
+    );
+  }
+
+  Future<void> _loadDestinationModeRouteAndFares() async {
+    setState(() {
+      _isFetchingRoute = true;
+      _destinationModeRouteError = null;
+    });
+
+    if (_pickupLat == null || _pickupLng == null) {
+      if (_pickupController.text.trim().isNotEmpty) {
+        final coords = await _locationService.getPlaceCoordinates(
+          query: _pickupController.text.trim(),
+        );
+        if (coords != null) {
+          _pickupLat = coords.latitude;
+          _pickupLng = coords.longitude;
+        }
+      }
+      if (_pickupLat == null || _pickupLng == null) {
+        final currentLoc = await _locationService.getCurrentClientLocation();
+        if (currentLoc != null) {
+          _pickupLat = currentLoc.latitude;
+          _pickupLng = currentLoc.longitude;
+          if (_pickupController.text.trim().isEmpty) {
+            _pickupController.text = currentLoc.fullAddress;
+          }
+        }
+      }
+    }
+
+    if ((_dropLat == null || _dropLng == null) &&
+        _dropController.text.trim().isNotEmpty) {
+      final coords = await _locationService.getPlaceCoordinates(
+        query: _dropController.text.trim(),
+      );
+      if (coords != null) {
+        _dropLat = coords.latitude;
+        _dropLng = coords.longitude;
+      }
+    }
+
+    if (!mounted) return;
+
+    if (_pickupLat == null ||
+        _pickupLng == null ||
+        _dropLat == null ||
+        _dropLng == null) {
+      setState(() {
+        _isFetchingRoute = false;
+        _destinationModeRouteError =
+            'Unable to resolve route coordinates for the selected pickup or destination.';
+      });
+      return;
+    }
+
+    final start = LatLng(_pickupLat!, _pickupLng!);
+    final end = LatLng(_dropLat!, _dropLng!);
+
+    final routeFuture = _locationService.getRouteDetails(start, end);
+    final faresFuture = _viewModel.loadJourneyRidesAndFares(
+      pickupAddress: _pickupController.text.trim(),
+      pickupLat: _pickupLat!,
+      pickupLng: _pickupLng!,
+      dropAddress: _dropController.text.trim(),
+      dropLat: _dropLat!,
+      dropLng: _dropLng!,
+      preferredVehicleName: _selectedVehicleType,
+    );
+
+    final details = await routeFuture;
+    await faresFuture;
+
+    if (!mounted) return;
+
+    setState(() {
+      _routePoints = details?.coordinates ?? [];
+      _routeDistanceKm = details?.distanceKm;
+      _routeDurationMinutes = details?.durationMinutes;
+      _isFetchingRoute = false;
+    });
+
+    _fitDestinationRouteBounds();
+  }
+
+  void _fitDestinationRouteBounds() {
+    if (_mapController == null) return;
+    final points = <LatLng>[
+      ..._routePoints,
+      if (_pickupLat != null && _pickupLng != null)
+        LatLng(_pickupLat!, _pickupLng!),
+      if (_dropLat != null && _dropLng != null) LatLng(_dropLat!, _dropLng!),
+      if (_currentVehicleLat != null && _currentVehicleLng != null)
+        LatLng(_currentVehicleLat!, _currentVehicleLng!),
+    ];
+    if (points.isEmpty) return;
+
+    if (points.length == 1) {
+      _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(points.first, 15.0),
+      );
+      return;
+    }
+
+    double south = points.first.latitude;
+    double north = points.first.latitude;
+    double west = points.first.longitude;
+    double east = points.first.longitude;
+
+    for (final p in points) {
+      if (p.latitude < south) south = p.latitude;
+      if (p.latitude > north) north = p.latitude;
+      if (p.longitude < west) west = p.longitude;
+      if (p.longitude > east) east = p.longitude;
+    }
+
+    if ((north - south).abs() < 0.0005 && (east - west).abs() < 0.0005) {
+      _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(LatLng(south, west), 15.0),
+      );
+      return;
+    }
+
+    _mapController!.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(south, west),
+          northeast: LatLng(north, east),
+        ),
+        48,
+      ),
+    );
+  }
+
+  Set<Marker> _buildDestinationMarkers() {
+    final markers = _buildMarkers();
+    if (_currentVehicleLat != null && _currentVehicleLng != null) {
+      markers.add(
+        Marker(
+          markerId: const MarkerId('current_vehicle_marker'),
+          position: LatLng(_currentVehicleLat!, _currentVehicleLng!),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueOrange,
+          ),
+          infoWindow: const InfoWindow(title: 'Nearby Vehicle'),
+        ),
+      );
+    }
+    return markers;
+  }
+
+  String _shortPlaceLabel(String address, {required String fallback}) {
+    if (address.trim().isEmpty) return fallback;
+    final parts =
+        address.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
+    return parts.isNotEmpty ? parts.first : address.trim();
+  }
+
+  String _vehicleAssetForChoose(RideOption option) {
+    final lower = option.name.toLowerCase();
+    if (lower.contains('bike')) return 'assets/images/ride_vehicle_bike.png';
+    if (lower.contains('auto')) return 'assets/images/ride_vehicle_auto.png';
+    if (lower.contains('rental')) return 'assets/images/ride_vehicle_rental.png';
+    if (lower.contains('premium') || lower.contains('bmw')) {
+      return 'assets/images/ride_vehicle_premium_car.png';
+    }
+    if (lower.contains('car')) return 'assets/images/ride_vehicle_car.png';
+    return option.imageAsset;
+  }
+
+  String _formatChooseFare(double fare) {
+    if (fare % 1 == 0) return '₹${fare.toInt()}';
+    return '₹${fare.toStringAsFixed(2)}';
+  }
+
+  String _buildChooseEtaText(RideOption option) {
+    final mins =
+        option.fareEstimate?.estimatedTravelTime ?? _routeDurationMinutes;
+    final baseTime = _scheduledTime ?? DateTime.now();
+    if (mins != null && mins > 0) {
+      final arrival = baseTime.add(Duration(minutes: mins));
+      return '${DateFormat('h:mma').format(arrival).toLowerCase()} • $mins min';
+    }
+    return option.eta;
+  }
+
+  bool _isGoodDealOption(RideOption option, List<RideOption> options) {
+    final est = option.fareEstimate;
+    if (est == null) return false;
+    if (option.originalFare != null && option.originalFare! > option.fare) {
+      return true;
+    }
+    final liveOptions = options.where((o) => o.fareEstimate != null).toList();
+    if (liveOptions.length > 1) {
+      final minFare = liveOptions
+          .map((o) => o.fare)
+          .where((f) => f > 0)
+          .fold<double?>(null, (m, f) => m == null || f < m ? f : m);
+      if (minFare != null &&
+          option.fare == minFare &&
+          est.surgeMultiplier <= 1.0) {
+        return true;
+      }
+    } else if (est.surgeMultiplier <= 1.0) {
+      return true;
+    }
+    return false;
+  }
+
+  void _showChoosePaymentSheet(Color primaryBlue) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _appColors.colorWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: CooliColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Select Payment Method',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: CooliColors.textDark,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _buildChoosePaymentTile(
+                  sheetCtx: sheetCtx,
+                  title: 'Cash',
+                  subtitle: 'Pay cash directly to driver',
+                  icon: Icons.payments_rounded,
+                  accentColor: CooliColors.success,
+                ),
+                const SizedBox(height: 10),
+                _buildChoosePaymentTile(
+                  sheetCtx: sheetCtx,
+                  title: 'UPI',
+                  subtitle: 'Google Pay, PhonePe, Paytm, BHIM',
+                  icon: Icons.account_balance_rounded,
+                  accentColor: primaryBlue,
+                ),
+                const SizedBox(height: 10),
+                _buildChoosePaymentTile(
+                  sheetCtx: sheetCtx,
+                  title: 'Card',
+                  subtitle: 'Pay with Credit or Debit Card',
+                  icon: Icons.credit_card_rounded,
+                  accentColor: CooliColors.textDark,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildChoosePaymentTile({
+    required BuildContext sheetCtx,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color accentColor,
+  }) {
+    final isSelected = _selectedPaymentMethod == title;
+    return Material(
+      color: isSelected ? _appColors.colorEDF2FF : _appColors.colorWhite,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () {
+          setState(() => _selectedPaymentMethod = title);
+          Navigator.pop(sheetCtx);
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? accentColor : CooliColors.border,
+              width: isSelected ? 1.8 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: accentColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight:
+                            isSelected ? FontWeight.w800 : FontWeight.w700,
+                        color: CooliColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: CooliColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected ? accentColor : Colors.transparent,
+                  border: Border.all(
+                    color: isSelected ? accentColor : CooliColors.border,
+                    width: 1.8,
+                  ),
+                ),
+                child: isSelected
+                    ? Icon(Icons.check, size: 13, color: _appColors.colorWhite)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickScheduleTimeInChoose(Color primaryBlue) async {
+    final now = DateTime.now();
+    final initialDate =
+        _scheduledTime != null && !_scheduledTime!.isBefore(now)
+            ? _scheduledTime!
+            : now;
+
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 30)),
+      helpText: 'Schedule Ride Date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: primaryBlue,
+              onPrimary: _appColors.colorWhite,
+              surface: _appColors.colorWhite,
+              onSurface: CooliColors.textDark,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (pickedDate == null || !mounted) return;
+
+    final initialTime = _scheduledTime != null
+        ? TimeOfDay.fromDateTime(_scheduledTime!)
+        : TimeOfDay.fromDateTime(now.add(const Duration(minutes: 30)));
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+      helpText: 'Schedule Pickup Time',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: primaryBlue,
+              onPrimary: _appColors.colorWhite,
+              surface: _appColors.colorWhite,
+              onSurface: CooliColors.textDark,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (pickedTime == null || !mounted) return;
+
+    setState(() {
+      _scheduledTime = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        pickedTime.hour,
+        pickedTime.minute,
+      );
+    });
+  }
+
+  Future<void> _submitDestinationModeBooking(RideOption selectedOption) async {
+    if (_isSubmittingVehicleBooking) return;
+    if (_pickupLat == null ||
+        _pickupLng == null ||
+        _dropLat == null ||
+        _dropLng == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Valid pickup and destination locations are required.'),
+          backgroundColor: CooliColors.danger,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmittingVehicleBooking = true);
+
+    try {
+      final response = await _viewModel.createBooking(
+        selectedOption,
+        paymentMethod: _selectedPaymentMethod.toLowerCase(),
+      );
+
+      if (!mounted) return;
+
+      if (response != null && response.booking != null) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => RideSearchingDriverView(
+              selectedOption: selectedOption,
+              bookingData: response.booking,
+              bookingId: response.booking!.id,
+              pickupLocation: _pickupController.text.trim(),
+              dropLocation: _dropController.text.trim(),
+              pickupLat: _pickupLat,
+              pickupLng: _pickupLng,
+              dropLat: _dropLat,
+              dropLng: _dropLng,
+              fare: selectedOption.fare,
+              paymentMethod: _selectedPaymentMethod,
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _viewModel.bookingError ??
+                  'Unable to create booking. Please try again.',
+            ),
+            backgroundColor: CooliColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmittingVehicleBooking = false);
+      }
+    }
+  }
+
+  Widget _buildDestinationChooseVehicleScaffold(BuildContext context) {
+    final palette = Theme.of(context).extension<AppPalette>();
+    final primaryBlue = palette?.primaryBlue ?? CooliColors.rideBlue;
+    final softBlueTint = _appColors.colorEDF2FF;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final mapHeight = screenHeight * 0.30;
+
+    final shortPickup =
+        _shortPlaceLabel(_pickupController.text, fallback: 'Pickup');
+    final shortDrop =
+        _shortPlaceLabel(_dropController.text, fallback: 'Destination');
+
+    final initialTarget = _pickupLat != null && _pickupLng != null
+        ? LatLng(_pickupLat!, _pickupLng!)
+        : (_dropLat != null && _dropLng != null
+            ? LatLng(_dropLat!, _dropLng!)
+            : (_currentDeviceLocation ?? _defaultCurrentLocation));
+
+    return ChangeNotifierProvider.value(
+      value: _viewModel,
+      child: Scaffold(
+        backgroundColor: _appColors.colorWhite,
+        body: Consumer<RideViewModel>(
+          builder: (context, vm, _) {
+            final options = vm.journeyRideOptions;
+            final selectedOption = vm.selectedOption != null &&
+                    options.any((o) => o.id == vm.selectedOption!.id)
+                ? vm.selectedOption
+                : (options.isNotEmpty ? options.first : null);
+
+            final routeDist = vm.calculatedDistanceKm ?? _routeDistanceKm;
+            final routeMins =
+                selectedOption?.fareEstimate?.estimatedTravelTime ??
+                    _routeDurationMinutes;
+
+            final paymentIcon = _selectedPaymentMethod == 'UPI'
+                ? Icons.account_balance_rounded
+                : (_selectedPaymentMethod == 'Card'
+                    ? Icons.credit_card_rounded
+                    : Icons.payments_rounded);
+            final paymentColor = _selectedPaymentMethod == 'UPI'
+                ? primaryBlue
+                : (_selectedPaymentMethod == 'Card'
+                    ? CooliColors.textDark
+                    : CooliColors.success);
+
+            final canBook = !_isSubmittingVehicleBooking &&
+                !_isFetchingRoute &&
+                !vm.isLoadingJourneyRides &&
+                !vm.isCreatingBooking &&
+                selectedOption != null;
+
+            return Column(
+              children: [
+                // 1. Top 30% Interactive Google Map Section
+                SizedBox(
+                  height: mapHeight,
+                  width: double.infinity,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: GoogleMap(
+                          initialCameraPosition: CameraPosition(
+                            target: initialTarget,
+                            zoom: 13.5,
+                          ),
+                          onMapCreated: (controller) {
+                            _mapController = controller;
+                            _fitDestinationRouteBounds();
+                          },
+                          gestureRecognizers: <Factory<
+                              OneSequenceGestureRecognizer>>{
+                            Factory<OneSequenceGestureRecognizer>(
+                              () => EagerGestureRecognizer(),
+                            ),
+                          },
+                          markers: _buildDestinationMarkers(),
+                          polylines: _buildPolylines(),
+                          myLocationEnabled: true,
+                          myLocationButtonEnabled: false,
+                          zoomControlsEnabled: false,
+                          mapToolbarEnabled: false,
+                          compassEnabled: false,
+                        ),
+                      ),
+
+                      // Floating Back Button + Top Journey Pill
+                      SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Material(
+                                color: _appColors.colorWhite,
+                                shape: const CircleBorder(),
+                                elevation: 4,
+                                shadowColor:
+                                    Colors.black.withValues(alpha: 0.16),
+                                child: InkWell(
+                                  onTap: () => Navigator.maybePop(context),
+                                  customBorder: const CircleBorder(),
+                                  child: const SizedBox(
+                                    width: 42,
+                                    height: 42,
+                                    child: Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: CooliColors.textDark,
+                                      size: 21,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Center(
+                                  child: Container(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 240),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _appColors.colorWhite,
+                                      borderRadius: BorderRadius.circular(22),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.12),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 7,
+                                              height: 7,
+                                              decoration: BoxDecoration(
+                                                color: primaryBlue,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                shortPickup,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: CooliColors.textMuted,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 1),
+                                        Text(
+                                          shortDrop,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: CooliColors.textDark,
+                                            letterSpacing: -0.2,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 42),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Route Distance / Time Pill & Recenter Button on bottom edge of 30% Map
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 10,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (_isFetchingRoute)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _appColors.colorWhite,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: CooliShadows.soft,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: primaryBlue,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Text(
+                                      'Calculating route...',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: CooliColors.textDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else if (routeDist != null &&
+                                routeDist > 0 &&
+                                routeMins != null &&
+                                routeMins > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _appColors.colorWhite,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: CooliShadows.soft,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.route_rounded,
+                                      size: 14,
+                                      color: primaryBlue,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      '${routeDist.toStringAsFixed(1)} km • $routeMins min',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: CooliColors.textDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            Material(
+                              color: _appColors.colorWhite,
+                              shape: const CircleBorder(),
+                              elevation: 3,
+                              shadowColor: Colors.black.withValues(alpha: 0.14),
+                              child: InkWell(
+                                onTap: _fitDestinationRouteBounds,
+                                customBorder: const CircleBorder(),
+                                child: SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Icon(
+                                    Icons.my_location_rounded,
+                                    color: primaryBlue,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 2. Remaining 70% Screen: "Choose a ride" / Select Vehicle Sheet
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: _appColors.colorWhite,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 18,
+                          offset: const Offset(0, -4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 10),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: CooliColors.border,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Choose a ride',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: CooliColors.textDark,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1, color: CooliColors.borderLight),
+
+                        // Scrollable Vehicle Options
+                        Expanded(
+                          child: (_isFetchingRoute || vm.isLoadingJourneyRides)
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CircularProgressIndicator(
+                                        color: primaryBlue,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      const Text(
+                                        'Finding available rides and calculating fares...',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: CooliColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : (_destinationModeRouteError != null ||
+                                      vm.journeyRidesError != null ||
+                                      options.isEmpty)
+                                  ? Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 24,
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 52,
+                                              height: 52,
+                                              decoration: BoxDecoration(
+                                                color: softBlueTint,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Icon(
+                                                Icons.directions_car_outlined,
+                                                size: 26,
+                                                color: primaryBlue,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              _destinationModeRouteError ??
+                                                  vm.journeyRidesError ??
+                                                  'No vehicles available for this journey.',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: CooliColors.textDark,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 14),
+                                            OutlinedButton.icon(
+                                              onPressed:
+                                                  _loadDestinationModeRouteAndFares,
+                                              icon: Icon(
+                                                Icons.refresh_rounded,
+                                                color: primaryBlue,
+                                                size: 18,
+                                              ),
+                                              label: Text(
+                                                'Retry',
+                                                style: TextStyle(
+                                                  color: primaryBlue,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              style: OutlinedButton.styleFrom(
+                                                side: BorderSide(
+                                                  color: primaryBlue,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        12,
+                                        16,
+                                        12,
+                                      ),
+                                      itemCount: options.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(height: 8),
+                                      itemBuilder: (context, index) {
+                                        final option = options[index];
+                                        final isSelected =
+                                            selectedOption?.id == option.id;
+                                        final showGoodDeal =
+                                            _isGoodDealOption(option, options);
+                                        final etaLabel =
+                                            _buildChooseEtaText(option);
+
+                                        return Material(
+                                          color: _appColors.colorWhite,
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          child: InkWell(
+                                            onTap: () => vm.selectOption(option),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            child: AnimatedContainer(
+                                              duration: const Duration(
+                                                milliseconds: 180,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 12,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: isSelected
+                                                    ? softBlueTint.withValues(
+                                                        alpha: 0.35,
+                                                      )
+                                                    : _appColors.colorWhite,
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
+                                                border: Border.all(
+                                                  color: isSelected
+                                                      ? primaryBlue
+                                                      : Colors.transparent,
+                                                  width:
+                                                      isSelected ? 2.0 : 1.0,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  SizedBox(
+                                                    width: 68,
+                                                    height: 50,
+                                                    child: Image.asset(
+                                                      _vehicleAssetForChoose(
+                                                        option,
+                                                      ),
+                                                      fit: BoxFit.contain,
+                                                      filterQuality:
+                                                          FilterQuality.high,
+                                                      errorBuilder:
+                                                          (_, __, ___) => Icon(
+                                                        option.icon,
+                                                        size: 34,
+                                                        color: primaryBlue,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        if (showGoodDeal)
+                                                          Container(
+                                                            margin:
+                                                                const EdgeInsets
+                                                                    .only(
+                                                              bottom: 4,
+                                                            ),
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                              horizontal: 7,
+                                                              vertical: 2,
+                                                            ),
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: CooliColors
+                                                                  .success,
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                6,
+                                                              ),
+                                                            ),
+                                                            child: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Icon(
+                                                                  Icons
+                                                                      .star_rounded,
+                                                                  size: 11,
+                                                                  color: _appColors
+                                                                      .colorWhite,
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 3,
+                                                                ),
+                                                                Text(
+                                                                  'Good Deal',
+                                                                  style:
+                                                                      TextStyle(
+                                                                    fontSize:
+                                                                        10.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color: _appColors
+                                                                        .colorWhite,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        Row(
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                option.name,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize: 16.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color: CooliColors
+                                                                      .textDark,
+                                                                  letterSpacing:
+                                                                      -0.2,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 6,
+                                                            ),
+                                                            const Icon(
+                                                              Icons
+                                                                  .person_rounded,
+                                                              size: 13,
+                                                              color: CooliColors
+                                                                  .textMuted,
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 2,
+                                                            ),
+                                                            Text(
+                                                              option.capacity,
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                                color: CooliColors
+                                                                    .textMuted,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        if (etaLabel.isNotEmpty)
+                                                          Padding(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .only(
+                                                              top: 2,
+                                                            ),
+                                                            child: Text(
+                                                              etaLabel,
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 13,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w500,
+                                                                color: CooliColors
+                                                                    .textMuted,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.end,
+                                                    children: [
+                                                      Text(
+                                                        _formatChooseFare(
+                                                          option.fare,
+                                                        ),
+                                                        style: const TextStyle(
+                                                          fontSize: 17,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: CooliColors
+                                                              .textDark,
+                                                          letterSpacing: -0.3,
+                                                        ),
+                                                      ),
+                                                      if (option.originalFare !=
+                                                              null &&
+                                                          option.originalFare! >
+                                                              option.fare)
+                                                        Text(
+                                                          _formatChooseFare(
+                                                            option
+                                                                .originalFare!,
+                                                          ),
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11.5,
+                                                            color: CooliColors
+                                                                .textLight,
+                                                            decoration:
+                                                                TextDecoration
+                                                                    .lineThrough,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                        ),
+
+                        // Pinned Payment Selector + Booking Button Row
+                        Container(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            10,
+                            16,
+                            MediaQuery.of(context).padding.bottom + 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _appColors.colorWhite,
+                            border: const Border(
+                              top: BorderSide(color: CooliColors.borderLight),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 12,
+                                offset: const Offset(0, -3),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_scheduledTime != null)
+                                Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: softBlueTint,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.schedule_rounded,
+                                        size: 15,
+                                        color: primaryBlue,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'Scheduled for ${DateFormat('EEE, d MMM • h:mm a').format(_scheduledTime!)}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: primaryBlue,
+                                          ),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () =>
+                                            setState(() => _scheduledTime = null),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 15,
+                                          color: primaryBlue,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () =>
+                                      _showChoosePaymentSheet(primaryBlue),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                      horizontal: 4,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(7),
+                                          decoration: BoxDecoration(
+                                            color: paymentColor.withValues(
+                                              alpha: 0.14,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Icon(
+                                            paymentIcon,
+                                            size: 18,
+                                            color: paymentColor,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            _selectedPaymentMethod,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: CooliColors.textDark,
+                                            ),
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 22,
+                                          color: CooliColors.textMuted,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 10),
+
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SizedBox(
+                                      height: 52,
+                                      child: ElevatedButton(
+                                        onPressed: canBook
+                                            ? () =>
+                                                _submitDestinationModeBooking(
+                                                  selectedOption,
+                                                )
+                                            : null,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: primaryBlue,
+                                          foregroundColor:
+                                              _appColors.colorWhite,
+                                          disabledBackgroundColor:
+                                              CooliColors.textLight,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                        ),
+                                        child: _isSubmittingVehicleBooking ||
+                                                vm.isCreatingBooking
+                                            ? SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2.4,
+                                                  color: _appColors.colorWhite,
+                                                ),
+                                              )
+                                            : Text(
+                                                selectedOption != null
+                                                    ? 'Choose ${selectedOption.name}'
+                                                    : 'Choose Ride',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: -0.2,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Material(
+                                    color: _scheduledTime != null
+                                        ? softBlueTint
+                                        : CooliColors.surfaceAlt,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InkWell(
+                                      onTap: () => _pickScheduleTimeInChoose(
+                                        primaryBlue,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Container(
+                                        width: 52,
+                                        height: 52,
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: _scheduledTime != null
+                                                ? primaryBlue
+                                                : CooliColors.border,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.calendar_today_rounded,
+                                          size: 21,
+                                          color: _scheduledTime != null
+                                              ? primaryBlue
+                                              : CooliColors.textDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_hasPickedDestination) {
+      return _buildDestinationChooseVehicleScaffold(context);
+    }
+
     final bool hasBothLocations = _pickupLat != null && _dropLat != null;
+    final String screenTitle = (_selectedVehicleType != null &&
+            _selectedVehicleType!.trim().isNotEmpty)
+        ? '${_selectedVehicleType!.trim()} Booking'
+        : 'Search Ride Location';
 
     return ChangeNotifierProvider.value(
       value: _viewModel,
@@ -877,9 +2431,9 @@ class _RideBookingViewState extends State<RideBookingView> {
             ),
             onPressed: () => Navigator.maybePop(context),
           ),
-          title: const Text(
-            'Search Ride Location',
-            style: TextStyle(
+          title: Text(
+            screenTitle,
+            style: const TextStyle(
               color: Color(0xFF0F172A),
               fontSize: 18,
               fontWeight: FontWeight.w800,

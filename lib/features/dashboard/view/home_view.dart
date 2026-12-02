@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
 import 'package:cooli/features/ecommerce/view/ecommerce_home_view.dart';
 import 'package:cooli/features/ride/view/ride_booking_view.dart';
+import 'package:cooli/features/ride/view/ride_vehicle_selection_view.dart';
 import 'package:cooli/features/porter/view/porter_home_view.dart';
 import 'package:cooli/features/services/view/blackbuck_find_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_vehicle_selection_view.dart';
@@ -84,7 +85,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       textColor: Color(0xFF14532D),
       tagBgColor: Color(0xFFDCFCE7),
       tagTextColor: Color(0xFF15803D),
-      routeName: RideBookingView.routeName,
+      routeName: RideVehicleSelectionView.routeName,
     ),
     _HomeBannerItem(
       tag: 'INTERCITY FREIGHT',
@@ -871,7 +872,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                                   textColor: const Color(0xFF15803D),
                                   animationType: CardAnimationType.ride,
                                   onTap: () => Navigator.pushNamed(
-                                      context, RideBookingView.routeName),
+                                      context, RideVehicleSelectionView.routeName),
                                 ),
                               ),
                             ),

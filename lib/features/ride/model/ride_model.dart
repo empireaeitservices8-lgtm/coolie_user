@@ -80,13 +80,22 @@ class RideOption {
       tagColor = const Color(0xFFD97706);
       fare = 590.0;
       originalFare = 680.0;
+    } else if (nameLower.contains('rental')) {
+      icon = Icons.car_rental_rounded;
+      imageAsset = 'assets/images/ride_vehicle_rental.png';
+      capacity = '4';
+      eta = '';
+      tag = null;
+      tagColor = const Color(0xFF2563EB);
+      fare = 0.0;
+      originalFare = null;
     } else if (nameLower.contains('premium')) {
       icon = Icons.airport_shuttle_rounded;
-      imageAsset = 'assets/images/ride_premium_car.png';
+      imageAsset = 'assets/images/ride_vehicle_premium_car.png';
       capacity = '4';
       eta = '5 min away';
       tag = 'Top Rated';
-      tagColor = const Color(0xFF7C3AED);
+      tagColor = const Color(0xFF2563EB);
       fare = 340.0;
       originalFare = 390.0;
     } else {
@@ -101,10 +110,20 @@ class RideOption {
       originalFare = 260.0;
     }
 
-    if (json['base_fare'] is num) {
+    final hourlyRate = double.tryParse(json['hourly_rate']?.toString() ?? '');
+    final pricePerHour =
+        double.tryParse(json['price_per_hour']?.toString() ?? '');
+    if (hourlyRate != null) {
+      fare = hourlyRate;
+    } else if (pricePerHour != null) {
+      fare = pricePerHour;
+    } else if (json['base_fare'] is num) {
       fare = (json['base_fare'] as num).toDouble();
     } else if (json['estimated_fare'] is num) {
       fare = (json['estimated_fare'] as num).toDouble();
+    }
+    if (json['eta'] != null) {
+      eta = json['eta'].toString();
     }
 
     return RideOption(
@@ -198,10 +217,14 @@ class RideFareEstimate {
   factory RideFareEstimate.fromJson(Map<String, dynamic> json) {
     final vt = (json['vehicle_type'] is Map<String, dynamic>)
         ? json['vehicle_type'] as Map<String, dynamic>
-        : (json['vehicle_type'] is Map ? Map<String, dynamic>.from(json['vehicle_type'] as Map) : <String, dynamic>{});
+        : (json['vehicle_type'] is Map
+            ? Map<String, dynamic>.from(json['vehicle_type'] as Map)
+            : <String, dynamic>{});
 
     return RideFareEstimate(
-      vehicleTypeId: vt['id'] is int ? vt['id'] as int : int.tryParse(vt['id']?.toString() ?? '') ?? 0,
+      vehicleTypeId: vt['id'] is int
+          ? vt['id'] as int
+          : int.tryParse(vt['id']?.toString() ?? '') ?? 0,
       service: vt['service'] is int ? vt['service'] as int : null,
       vehicleName: vt['name']?.toString() ?? '',
       description: vt['description']?.toString() ?? '',
@@ -211,10 +234,12 @@ class RideFareEstimate {
       baseFare: (json['base_fare'] as num?)?.toDouble() ?? 0.0,
       distanceCharge: (json['distance_charge'] as num?)?.toDouble() ?? 0.0,
       surgeMultiplier: (json['surge_multiplier'] as num?)?.toDouble() ?? 1.0,
-      additionalServiceCharge: (json['additional_service_charge'] as num?)?.toDouble() ?? 0.0,
+      additionalServiceCharge:
+          (json['additional_service_charge'] as num?)?.toDouble() ?? 0.0,
       minimumFare: (json['minimum_fare'] as num?)?.toDouble() ?? 0.0,
       estimatedFare: (json['estimated_fare'] as num?)?.toDouble() ?? 0.0,
-      estimatedTravelTime: (json['estimated_travel_time'] as num?)?.toInt() ?? 0,
+      estimatedTravelTime:
+          (json['estimated_travel_time'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -237,7 +262,10 @@ class RideCalculateFareResponse {
   factory RideCalculateFareResponse.fromJson(Map<String, dynamic> json) {
     final rawEstimates = json['estimates'] as List?;
     final list = rawEstimates != null
-        ? rawEstimates.map((e) => RideFareEstimate.fromJson(Map<String, dynamic>.from(e as Map))).toList()
+        ? rawEstimates
+            .map((e) =>
+                RideFareEstimate.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList()
         : <RideFareEstimate>[];
 
     return RideCalculateFareResponse(
@@ -337,8 +365,12 @@ class RideBookingData {
 
   factory RideBookingData.fromJson(Map<String, dynamic> json) {
     return RideBookingData(
-      id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? '') ?? 0,
-      user: json['user'] is int ? json['user'] as int : int.tryParse(json['user']?.toString() ?? '') ?? 1,
+      id: json['id'] is int
+          ? json['id'] as int
+          : int.tryParse(json['id']?.toString() ?? '') ?? 0,
+      user: json['user'] is int
+          ? json['user'] as int
+          : int.tryParse(json['user']?.toString() ?? '') ?? 1,
       vehicleType: json['vehicle_type'] is int
           ? json['vehicle_type'] as int
           : int.tryParse(json['vehicle_type']?.toString() ?? '') ?? 10,
@@ -396,36 +428,36 @@ class RideBookingData {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'user': user,
-    'vehicle_type': vehicleType,
-    'pickup_address': pickupAddress,
-    'pickup_latitude': pickupLatitude,
-    'pickup_longitude': pickupLongitude,
-    'drop_address': dropAddress,
-    'drop_latitude': dropLatitude,
-    'drop_longitude': dropLongitude,
-    'number_of_passengers': numberOfPassengers,
-    'distance_km': distanceKm,
-    'estimated_fare': estimatedFare,
-    'estimated_travel_time': estimatedTravelTime,
-    'final_fare': finalFare,
-    'actual_distance_km': actualDistanceKm,
-    'actual_travel_time': actualTravelTime,
-    'status': status,
-    'created_at': createdAt,
-    'updated_at': updatedAt,
-    'user_mobile': userMobile,
-    'vehicle_type_name': vehicleTypeName,
-    'vehicle_type_service': vehicleTypeService,
-    if (pickupInstructions != null && pickupInstructions!.isNotEmpty)
-      'pickup_instructions': pickupInstructions,
-    if (dropInstructions != null && dropInstructions!.isNotEmpty)
-      'drop_instructions': dropInstructions,
-    'driver_name': driverName,
-    'driver_mobile': driverMobile,
-    'vehicle_number': vehicleNumber,
-  };
+        'id': id,
+        'user': user,
+        'vehicle_type': vehicleType,
+        'pickup_address': pickupAddress,
+        'pickup_latitude': pickupLatitude,
+        'pickup_longitude': pickupLongitude,
+        'drop_address': dropAddress,
+        'drop_latitude': dropLatitude,
+        'drop_longitude': dropLongitude,
+        'number_of_passengers': numberOfPassengers,
+        'distance_km': distanceKm,
+        'estimated_fare': estimatedFare,
+        'estimated_travel_time': estimatedTravelTime,
+        'final_fare': finalFare,
+        'actual_distance_km': actualDistanceKm,
+        'actual_travel_time': actualTravelTime,
+        'status': status,
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+        'user_mobile': userMobile,
+        'vehicle_type_name': vehicleTypeName,
+        'vehicle_type_service': vehicleTypeService,
+        if (pickupInstructions != null && pickupInstructions!.isNotEmpty)
+          'pickup_instructions': pickupInstructions,
+        if (dropInstructions != null && dropInstructions!.isNotEmpty)
+          'drop_instructions': dropInstructions,
+        'driver_name': driverName,
+        'driver_mobile': driverMobile,
+        'vehicle_number': vehicleNumber,
+      };
 
   String get statusBadgeLabel {
     switch (status.toLowerCase()) {
@@ -539,7 +571,8 @@ class RideBookingResponse {
   factory RideBookingResponse.fromJson(Map<String, dynamic> json) {
     RideBookingData? bookingData;
     if (json['booking'] is Map) {
-      bookingData = RideBookingData.fromJson(Map<String, dynamic>.from(json['booking'] as Map));
+      bookingData = RideBookingData.fromJson(
+          Map<String, dynamic>.from(json['booking'] as Map));
     } else if (json['id'] != null) {
       bookingData = RideBookingData.fromJson(json);
     }
@@ -561,7 +594,9 @@ class RideBookingResponse {
       }
     }
 
-    final hasError = json.containsKey('error') || json.containsKey('detail') || fieldError != null;
+    final hasError = json.containsKey('error') ||
+        json.containsKey('detail') ||
+        fieldError != null;
     final msg = json['message']?.toString() ??
         json['error']?.toString() ??
         json['detail']?.toString() ??
@@ -572,8 +607,8 @@ class RideBookingResponse {
       message: msg,
       booking: bookingData,
       success: !hasError && bookingData != null,
-      error: json['error']?.toString() ?? json['detail']?.toString() ?? fieldError,
+      error:
+          json['error']?.toString() ?? json['detail']?.toString() ?? fieldError,
     );
   }
 }
-
