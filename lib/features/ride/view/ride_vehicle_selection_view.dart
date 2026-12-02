@@ -57,41 +57,39 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
   DateTime? _scheduledDateTime;
   _SavedRideLocation? _prefSavedLocation;
 
-  static const List<_RideVehicleCategory> _topRowVehicles = [
+  static const List<_RideVehicleCategory> _gridVehicles = [
     _RideVehicleCategory(
       name: 'Bike',
       bookingRouteName: RideBookingView.bikeRouteName,
-      imageAsset: 'assets/images/ride_vehicle_bike.png',
+      imageAsset: 'assets/images/ride_vehicle_type_bike.png',
       fallbackIcon: Icons.two_wheeler_rounded,
     ),
     _RideVehicleCategory(
       name: 'Auto',
       bookingRouteName: RideBookingView.autoRouteName,
-      imageAsset: 'assets/images/ride_vehicle_auto.png',
+      imageAsset: 'assets/images/ride_vehicle_type_auto.png',
       fallbackIcon: Icons.electric_rickshaw_rounded,
     ),
     _RideVehicleCategory(
       name: 'Car',
       bookingRouteName: RideBookingView.carRouteName,
-      imageAsset: 'assets/images/ride_vehicle_car.png',
+      imageAsset: 'assets/images/ride_vehicle_type_car.png',
       fallbackIcon: Icons.directions_car_filled_rounded,
     ),
-  ];
-
-  static const List<_RideVehicleCategory> _bottomRowVehicles = [
     _RideVehicleCategory(
       name: 'Premium Car',
       bookingRouteName: RideBookingView.premiumCarRouteName,
-      imageAsset: 'assets/images/ride_vehicle_premium_car.png',
+      imageAsset: 'assets/images/ride_vehicle_type_premium_car.png',
       fallbackIcon: Icons.directions_car_rounded,
     ),
-    _RideVehicleCategory(
-      name: 'Rental',
-      bookingRouteName: RentalBookingView.routeName,
-      imageAsset: 'assets/images/ride_vehicle_rental.png',
-      fallbackIcon: Icons.car_rental_rounded,
-    ),
   ];
+
+  static const _RideVehicleCategory _centeredVehicle = _RideVehicleCategory(
+    name: 'Rental',
+    bookingRouteName: RentalBookingView.routeName,
+    imageAsset: 'assets/images/ride_vehicle_type_rental.png',
+    fallbackIcon: Icons.car_rental_rounded,
+  );
 
   static const _SavedRideLocation _fallbackSavedLocation = _SavedRideLocation(
     name: '',
@@ -337,8 +335,6 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
               builder: (context, constraints) {
                 final horizontalPadding =
                     constraints.maxWidth < 360 ? 16.0 : 20.0;
-                final topGridAspectRatio =
-                    constraints.maxWidth < 360 ? 0.76 : 0.80;
                 final bottomGridAspectRatio =
                     constraints.maxWidth < 360 ? 1.12 : 1.18;
 
@@ -393,34 +389,11 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
 
                       const SizedBox(height: 14),
 
-                      // 5. Row 1: Bike, Auto, Car (3 columns GridView)
+                      // 5. Vehicle cards in two columns.
                       GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _topRowVehicles.length,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: topGridAspectRatio,
-                        ),
-                        itemBuilder: (context, index) {
-                          return _buildVehicleCard(
-                            vehicle: _topRowVehicles[index],
-                            primaryBlue: primaryBlue,
-                            haloColor: softBlueHighlight,
-                            isLargeCard: false,
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // 6. Row 2: Premium Car, Rental (2 columns GridView)
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _bottomRowVehicles.length,
+                        itemCount: _gridVehicles.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           crossAxisSpacing: 12,
@@ -429,12 +402,34 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
                         ),
                         itemBuilder: (context, index) {
                           return _buildVehicleCard(
-                            vehicle: _bottomRowVehicles[index],
+                            vehicle: _gridVehicles[index],
                             primaryBlue: primaryBlue,
                             haloColor: softBlueHighlight,
                             isLargeCard: true,
                           );
                         },
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Center(
+                        child: SizedBox(
+                          width: (constraints.maxWidth -
+                                  (horizontalPadding * 2) -
+                                  12) /
+                              2,
+                          height: ((constraints.maxWidth -
+                                      (horizontalPadding * 2) -
+                                      12) /
+                                  2) /
+                              bottomGridAspectRatio,
+                          child: _buildVehicleCard(
+                            vehicle: _centeredVehicle,
+                            primaryBlue: primaryBlue,
+                            haloColor: softBlueHighlight,
+                            isLargeCard: true,
+                          ),
+                        ),
                       ),
                     ],
                   ),
