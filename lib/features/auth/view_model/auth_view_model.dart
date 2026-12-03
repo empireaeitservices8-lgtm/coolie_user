@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/features/auth/repo/auth_repo.dart';
 import 'package:cooli/providers/view_model.dart';
+import 'package:cooli/services/fcm_service.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/services/web_api_services.dart';
 
@@ -88,12 +89,55 @@ class AuthViewModel extends ViewModel {
     }
   }
 
+  Future<void> _persistSession({
+    required UserModel user,
+    String? token,
+  }) async {
+    var resolvedUser = user;
+    if (token != null &&
+        (resolvedUser.token == null || resolvedUser.token!.isEmpty)) {
+      resolvedUser = resolvedUser.copyWith(token: token);
+    }
+
+    _currentUser = resolvedUser;
+
+    await SessionManager().saveUserSession(
+      user: resolvedUser,
+      token: token,
+    );
+
+    if (resolvedUser.fullName.isNotEmpty && resolvedUser.fullName != 'User') {
+      await SessionManager().updateUserName(resolvedUser.fullName);
+    }
+
+    debugPrint('======================================================');
+    debugPrint('🔐 [AuthViewModel] SESSION ESTABLISHED');
+    debugPrint('🔑 Token: $token');
+    debugPrint(
+        '👤 User: ${resolvedUser.fullName} (${resolvedUser.phoneNumber})');
+    debugPrint('======================================================');
+
+    notifyListeners();
+  }
+
   Future<VerifyOtpResponse> verifyOtp(String phone, String otp) async {
     isLoading = true;
     notifyListeners();
     try {
       final res = await _repo.verifyOtp(phoneNumber: phone, otp: otp);
       debugPrint('✅ [AuthViewModel] Verify OTP Response: $res');
+      if (res.success && res.isRegistered) {
+        final tokenToSave = res.token ?? res.user?.token;
+        final user = res.user ??
+            UserModel(
+              id: '1',
+              fullName: 'User',
+              email: '',
+              phoneNumber: res.mobileNumber ?? phone,
+              token: tokenToSave,
+            );
+        await _persistSession(user: user, token: tokenToSave);
+      }
       return res;
     } catch (e) {
       debugPrint('❌ [AuthViewModel] Verify OTP Exception: $e');
@@ -107,15 +151,20 @@ class AuthViewModel extends ViewModel {
     }
   }
 
-  /// Logs in with mobile and OTP, saving the token and user session
+  /// Logs in with mobile and OTP, saving the token and user session only for registered users
   Future<LoginResponse> login(String phone, {required String otp}) async {
     isLoading = true;
     notifyListeners();
     try {
-      final res = await _repo.login(phoneNumber: phone, otp: otp);
-      if (res.success) {
+      final fcmToken = await NotificationService().getFCMToken();
+      final res = await _repo.login(
+        phoneNumber: phone,
+        otp: otp,
+        fcmToken: fcmToken,
+      );
+      if (res.success && !res.needsRegistration) {
         final tokenToSave = res.token ?? res.user?.token;
-        var user = res.user ??
+        final user = res.user ??
             UserModel(
               id: '1',
               fullName: 'User',
@@ -123,31 +172,7 @@ class AuthViewModel extends ViewModel {
               phoneNumber: phone,
               token: tokenToSave,
             );
-
-        if (tokenToSave != null &&
-            (user.token == null || user.token!.isEmpty)) {
-          user = user.copyWith(token: tokenToSave);
-        }
-
-        _currentUser = user;
-
-        // Persist token and complete user session
-        await SessionManager().saveUserSession(
-          user: user,
-          token: tokenToSave,
-        );
-
-        if (user.fullName.isNotEmpty && user.fullName != 'User') {
-          await SessionManager().updateUserName(user.fullName);
-        }
-
-        debugPrint('======================================================');
-        debugPrint('🔐 [AuthViewModel] LOGIN SESSION ESTABLISHED');
-        debugPrint('🔑 Token: $tokenToSave');
-        debugPrint('👤 User: ${user.fullName} (${user.phoneNumber})');
-        debugPrint('======================================================');
-
-        notifyListeners();
+        await _persistSession(user: user, token: tokenToSave);
       }
       return res;
     } catch (_) {
@@ -239,34 +264,27 @@ class AuthViewModel extends ViewModel {
     isLoading = true;
     notifyListeners();
     try {
-      final res = await _repo.register(request: request);
+      final fcmToken =
+          request.fcmToken ?? await NotificationService().getFCMToken();
+      final payloadRequest = (fcmToken != null && fcmToken.isNotEmpty)
+          ? request.copyWith(fcmToken: fcmToken)
+          : request;
+      final res = await _repo.register(request: payloadRequest);
       if (res.success) {
         final tokenToSave = res.token ?? res.user?.token;
         var user = res.user ??
             UserModel(
               id: '1',
-              fullName: request.name,
-              email: request.email,
-              phoneNumber: request.mobileNumber,
-              address: request.address,
+              fullName: payloadRequest.name,
+              email: payloadRequest.email,
+              phoneNumber: payloadRequest.mobileNumber,
+              address: payloadRequest.address,
               token: tokenToSave,
             );
         if (user.fullName.isEmpty || user.fullName == 'User') {
-          user = user.copyWith(fullName: request.name);
+          user = user.copyWith(fullName: payloadRequest.name);
         }
-        if (tokenToSave != null &&
-            (user.token == null || user.token!.isEmpty)) {
-          user = user.copyWith(token: tokenToSave);
-        }
-        _currentUser = user;
-        await SessionManager().saveUserSession(
-          user: user,
-          token: tokenToSave,
-        );
-        if (user.fullName.isNotEmpty && user.fullName != 'User') {
-          await SessionManager().updateUserName(user.fullName);
-        }
-        notifyListeners();
+        await _persistSession(user: user, token: tokenToSave);
       }
       return res;
     } catch (_) {
@@ -281,6 +299,7 @@ class AuthViewModel extends ViewModel {
   }
 
   Future<void> logout() async {
+    await NotificationService().deleteFCMToken();
     _currentUser = null;
     await SessionManager().clearSession();
     notifyListeners();

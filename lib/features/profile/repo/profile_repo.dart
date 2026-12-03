@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
+import 'package:cooli/services/fcm_service.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/services/web_api_services.dart';
 import 'package:cooli/utils/urls.dart';
@@ -45,6 +46,7 @@ class ProfileRepo {
 
       // 1. Send update to backend profile endpoint if reachable
       try {
+        final fcmToken = await NotificationService().getFCMToken();
         final payload = {
           'name': cleanName,
           'full_name': cleanName,
@@ -53,6 +55,7 @@ class ProfileRepo {
           'phone_number': cleanPhone,
           if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
           if (profilePhoto != null && profilePhoto.trim().isNotEmpty) 'profile_photo': profilePhoto.trim(),
+          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         };
 
         final response = await _dio.put(

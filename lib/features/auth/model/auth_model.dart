@@ -182,7 +182,14 @@ String? extractTokenFromMap(Map<dynamic, dynamic>? map) {
   }
 
   // 2. Check nested objects (e.g. { "data": { "token": "..." } } or { "tokens": { "access": "..." } })
-  final nestedContainers = ['data', 'user', 'tokens', 'response', 'auth', 'result'];
+  final nestedContainers = [
+    'data',
+    'user',
+    'tokens',
+    'response',
+    'auth',
+    'result'
+  ];
   for (final containerKey in nestedContainers) {
     if (map[containerKey] is Map) {
       final nestedToken = extractTokenFromMap(map[containerKey] as Map);
@@ -195,17 +202,51 @@ String? extractTokenFromMap(Map<dynamic, dynamic>? map) {
   return null;
 }
 
+bool _isExplicitFalse(dynamic value) {
+  if (value is bool) return !value;
+  if (value is String) {
+    final lower = value.trim().toLowerCase();
+    return lower == 'false' || lower == '0' || lower == 'no';
+  }
+  if (value is num) return value == 0;
+  return false;
+}
+
+bool _isExplicitTrue(dynamic value) {
+  if (value is bool) return value;
+  if (value is String) {
+    final lower = value.trim().toLowerCase();
+    return lower == 'true' || lower == '1' || lower == 'yes';
+  }
+  if (value is num) return value == 1;
+  return false;
+}
+
+bool _messageIndicatesNotRegistered(String? message) {
+  if (message == null || message.trim().isEmpty) return false;
+  final lower = message.toLowerCase();
+  return lower.contains('not registered') ||
+      lower.contains('unregistered') ||
+      lower.contains('not found') ||
+      lower.contains('does not exist') ||
+      lower.contains('no account') ||
+      lower.contains('please register') ||
+      lower.contains('register first');
+}
+
 class SendOtpResponse {
   final String message;
   final String? otpCode;
   final String? expiresIn;
   final bool success;
+  final bool isNotRegistered;
 
   const SendOtpResponse({
     required this.message,
     this.otpCode,
     this.expiresIn,
     this.success = true,
+    this.isNotRegistered = false,
   });
 
   factory SendOtpResponse.fromJson(Map<String, dynamic> json) {
@@ -215,12 +256,17 @@ class SendOtpResponse {
     final message = json['error']?.toString() ??
         json['message']?.toString() ??
         (hasError ? 'Failed to send OTP' : 'OTP sent successfully');
+    final isNotRegistered = _isExplicitFalse(json['is_registered']) ||
+        _isExplicitFalse(json['user_exists']) ||
+        _isExplicitTrue(json['is_new_user']) ||
+        (hasError && _messageIndicatesNotRegistered(message));
 
     return SendOtpResponse(
       message: message,
       otpCode: json['otp_code']?.toString(),
       expiresIn: json['expires_in']?.toString(),
       success: !hasError,
+      isNotRegistered: isNotRegistered,
     );
   }
 }
@@ -231,6 +277,7 @@ class VerifyOtpResponse {
   final String? token;
   final UserModel? user;
   final bool success;
+  final bool isRegistered;
 
   const VerifyOtpResponse({
     required this.message,
@@ -238,6 +285,7 @@ class VerifyOtpResponse {
     this.token,
     this.user,
     this.success = true,
+    this.isRegistered = false,
   });
 
   factory VerifyOtpResponse.fromJson(Map<String, dynamic> json) {
@@ -253,16 +301,37 @@ class VerifyOtpResponse {
 
     UserModel? parsedUser;
     if (json['user'] is Map) {
-      parsedUser = UserModel.fromJson(Map<String, dynamic>.from(json['user'] as Map));
+      parsedUser =
+          UserModel.fromJson(Map<String, dynamic>.from(json['user'] as Map));
     } else if (json['data'] is Map &&
         (json['data']['id'] != null ||
             json['data']['mobile_number'] != null ||
             json['data']['name'] != null)) {
-      parsedUser = UserModel.fromJson(Map<String, dynamic>.from(json['data'] as Map));
+      parsedUser =
+          UserModel.fromJson(Map<String, dynamic>.from(json['data'] as Map));
     }
 
-    if (parsedUser != null && extractedToken != null && (parsedUser.token == null || parsedUser.token!.isEmpty)) {
+    if (parsedUser != null &&
+        extractedToken != null &&
+        (parsedUser.token == null || parsedUser.token!.isEmpty)) {
       parsedUser = parsedUser.copyWith(token: extractedToken);
+    }
+
+    bool resolvedIsRegistered;
+    if (json.containsKey('is_registered')) {
+      resolvedIsRegistered = _isExplicitTrue(json['is_registered']);
+    } else if (json.containsKey('user_exists')) {
+      resolvedIsRegistered = _isExplicitTrue(json['user_exists']);
+    } else if (json.containsKey('is_new_user')) {
+      resolvedIsRegistered = !_isExplicitTrue(json['is_new_user']);
+    } else if (json.containsKey('profile_complete')) {
+      resolvedIsRegistered = _isExplicitTrue(json['profile_complete']);
+    } else {
+      final hasNamedUser = parsedUser != null &&
+          parsedUser.fullName.trim().isNotEmpty &&
+          parsedUser.fullName.trim().toLowerCase() != 'user';
+      resolvedIsRegistered =
+          hasNamedUser && (extractedToken != null && extractedToken.isNotEmpty);
     }
 
     return VerifyOtpResponse(
@@ -271,32 +340,57 @@ class VerifyOtpResponse {
       token: extractedToken ?? parsedUser?.token,
       user: parsedUser,
       success: !hasError,
+      isRegistered: resolvedIsRegistered,
     );
   }
 
   @override
   String toString() =>
-      'VerifyOtpResponse(message: $message, mobileNumber: $mobileNumber, token: $token, success: $success)';
+      'VerifyOtpResponse(message: $message, mobileNumber: $mobileNumber, token: $token, success: $success, isRegistered: $isRegistered)';
 }
 
 class RegisterRequest {
   final String name;
   final String mobileNumber;
   final String email;
-  final String address;
+  final String? address;
+  final String? profilePhoto;
+  final String? fcmToken;
 
   const RegisterRequest({
     required this.name,
     required this.mobileNumber,
     required this.email,
     required this.address,
+    this.profilePhoto,
+    this.fcmToken,
   });
+
+  RegisterRequest copyWith({
+    String? name,
+    String? mobileNumber,
+    String? email,
+    String? address,
+    String? profilePhoto,
+    String? fcmToken,
+  }) {
+    return RegisterRequest(
+      name: name ?? this.name,
+      mobileNumber: mobileNumber ?? this.mobileNumber,
+      email: email ?? this.email,
+      address: address ?? this.address,
+      profilePhoto: profilePhoto ?? this.profilePhoto,
+      fcmToken: fcmToken ?? this.fcmToken,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'mobile_number': mobileNumber,
         'name': name,
         'email': email,
+        'profile_photo': profilePhoto,
         'address': address,
+        if (fcmToken != null && fcmToken!.isNotEmpty) 'fcm_token': fcmToken,
       };
 }
 
@@ -326,17 +420,23 @@ class RegisterResponse {
 
     UserModel? parsedUser;
     if (json['user'] is Map) {
-      parsedUser = UserModel.fromJson(Map<String, dynamic>.from(json['user'] as Map));
+      parsedUser =
+          UserModel.fromJson(Map<String, dynamic>.from(json['user'] as Map));
     } else if (json['data'] is Map &&
         (json['data']['id'] != null ||
             json['data']['mobile_number'] != null ||
             json['data']['name'] != null)) {
-      parsedUser = UserModel.fromJson(Map<String, dynamic>.from(json['data'] as Map));
-    } else if (json['id'] != null || json['mobile_number'] != null || json['name'] != null) {
+      parsedUser =
+          UserModel.fromJson(Map<String, dynamic>.from(json['data'] as Map));
+    } else if (json['id'] != null ||
+        json['mobile_number'] != null ||
+        json['name'] != null) {
       parsedUser = UserModel.fromJson(json);
     }
 
-    if (parsedUser != null && extractedToken != null && (parsedUser.token == null || parsedUser.token!.isEmpty)) {
+    if (parsedUser != null &&
+        extractedToken != null &&
+        (parsedUser.token == null || parsedUser.token!.isEmpty)) {
       parsedUser = parsedUser.copyWith(token: extractedToken);
     }
 
@@ -355,6 +455,7 @@ class LoginResponse {
   final String? token;
   final String? refreshToken;
   final bool profileComplete;
+  final bool isRegistered;
   final bool success;
 
   const LoginResponse({
@@ -363,15 +464,23 @@ class LoginResponse {
     this.token,
     this.refreshToken,
     this.profileComplete = true,
+    this.isRegistered = true,
     this.success = true,
   });
 
+  bool get needsRegistration => !isRegistered || !profileComplete;
+
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
     final bool hasError = json.containsKey('error') ||
+        json.containsKey('detail') &&
+            !json.containsKey('user') &&
+            !json.containsKey('token') &&
+            !json.containsKey('access') ||
         json['status'] == false ||
         json['status'] == 'error' ||
         json['success'] == false;
     final message = json['error']?.toString() ??
+        json['detail']?.toString() ??
         json['message']?.toString() ??
         (hasError ? 'Login failed' : 'Login successful');
 
@@ -379,17 +488,18 @@ class LoginResponse {
 
     UserModel? parsedUser;
     if (json['user'] is Map) {
-      parsedUser = UserModel.fromJson(Map<String, dynamic>.from(json['user'] as Map));
+      parsedUser =
+          UserModel.fromJson(Map<String, dynamic>.from(json['user'] as Map));
     } else if (json['data'] is Map &&
         (json['data']['id'] != null ||
             json['data']['mobile_number'] != null ||
             json['data']['phone'] != null ||
             json['data']['name'] != null)) {
-      parsedUser = UserModel.fromJson(Map<String, dynamic>.from(json['data'] as Map));
+      parsedUser =
+          UserModel.fromJson(Map<String, dynamic>.from(json['data'] as Map));
     } else if (json['id'] != null ||
-        json['mobile_number'] != null ||
-        json['phone'] != null ||
-        json['name'] != null) {
+        json['name'] != null ||
+        json['profile'] is Map) {
       parsedUser = UserModel.fromJson(json);
     }
 
@@ -402,13 +512,37 @@ class LoginResponse {
     final refreshToken = json['refresh']?.toString() ??
         (json['tokens'] is Map ? json['tokens']['refresh']?.toString() : null);
 
+    final bool resolvedProfileComplete = json.containsKey('profile_complete')
+        ? _isExplicitTrue(json['profile_complete'])
+        : true;
+
+    bool resolvedIsRegistered;
+    if (json.containsKey('is_registered')) {
+      resolvedIsRegistered = _isExplicitTrue(json['is_registered']);
+    } else if (json.containsKey('user_exists')) {
+      resolvedIsRegistered = _isExplicitTrue(json['user_exists']);
+    } else if (json.containsKey('registered')) {
+      resolvedIsRegistered = _isExplicitTrue(json['registered']);
+    } else if (json.containsKey('is_new_user')) {
+      resolvedIsRegistered = !_isExplicitTrue(json['is_new_user']);
+    } else if (json.containsKey('profile_complete')) {
+      resolvedIsRegistered = resolvedProfileComplete;
+    } else if (hasError) {
+      resolvedIsRegistered = !_messageIndicatesNotRegistered(message);
+    } else {
+      final hasNamedProfile = parsedUser != null &&
+          parsedUser.fullName.trim().isNotEmpty &&
+          parsedUser.fullName.trim().toLowerCase() != 'user';
+      resolvedIsRegistered = hasNamedProfile;
+    }
+
     return LoginResponse(
       message: message,
       user: parsedUser,
       token: extractedToken ?? parsedUser?.token,
       refreshToken: refreshToken,
-      profileComplete:
-          json['profile_complete'] == true || json['profile_complete'] == null,
+      profileComplete: resolvedProfileComplete,
+      isRegistered: resolvedIsRegistered,
       success: !hasError,
     );
   }

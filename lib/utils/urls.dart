@@ -31,8 +31,10 @@ String urlRideBookingsList = "${urlBase}ride/bookings/list/";
 // Transport (BlackBuck Model)
 String urlTransportLoads = "${urlBase}transport/loads/";
 String urlTransportLoadsList = "${urlBase}transport/loads/list/";
-String urlTransportLoadsListByLocation = "${urlBase}transport/loads/list-by-location/";
-String urlTransportLoadsListByTruckType = "${urlBase}transport/loads/list-by-truck-type/";
+String urlTransportLoadsListByLocation =
+    "${urlBase}transport/loads/list-by-location/";
+String urlTransportLoadsListByTruckType =
+    "${urlBase}transport/loads/list-by-truck-type/";
 String urlTransportBids = "${urlBase}transport/bids/";
 String urlTransportBidsList = "${urlBase}transport/bids/list/";
 String urlTransportBookings = "${urlBase}transport/bookings/";
@@ -57,7 +59,8 @@ String urlPaymentsList = "${urlBase}payments/list/";
 String urlWallet = "${urlBase}wallet/";
 String urlWalletAddFunds = "${urlBase}wallet/add-funds/";
 String urlWalletTransactions = "${urlBase}wallet/transactions/";
-String urlNotifications = "${urlBase}notifications/";
+// String urlNotifications = "${urlBase}notifications/";
+// String urlSaveFcmToken = "${urlBase}notifications/fcm-token/";
 String urlSupportTickets = "${urlBase}support/tickets/";
 
 //Register (Legacy / Fallback)

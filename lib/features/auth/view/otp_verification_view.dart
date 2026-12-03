@@ -28,10 +28,8 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
   late Animation<double> _floatAnimation;
   late Animation<double> _fadeAnimation;
 
-  final List<TextEditingController> _controllers =
-      List.generate(_otpLength, (_) => TextEditingController());
-  final List<FocusNode> _focusNodes =
-      List.generate(_otpLength, (_) => FocusNode());
+  final TextEditingController _otpController = TextEditingController();
+  final FocusNode _otpFocusNode = FocusNode();
 
   int _resendSeconds = 30;
   Timer? _timer;
@@ -64,14 +62,12 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNodes[0].requestFocus();
+      if (mounted) _otpFocusNode.requestFocus();
     });
 
-    for (int i = 0; i < _focusNodes.length; i++) {
-      _focusNodes[i].addListener(() {
-        if (mounted) setState(() {});
-      });
-    }
+    _otpFocusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -101,18 +97,12 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
     _timer?.cancel();
     _illustrationController.dispose();
     _fadeController.dispose();
-    for (var c in _controllers) {
-      c.dispose();
-    }
-    for (var f in _focusNodes) {
-      f.dispose();
-    }
+    _otpController.dispose();
+    _otpFocusNode.dispose();
     super.dispose();
   }
 
-  String _getOtp() {
-    return _controllers.map((c) => c.text).join();
-  }
+  String _getOtp() => _otpController.text;
 
   OtpVerificationArgs _getArgs() {
     final rawArgs = ModalRoute.of(context)?.settings.arguments;
@@ -144,69 +134,53 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
 
     final args = _getArgs();
 
-    if (args.isRegisterFlow) {
-      // 1. If Register Flow: Verify OTP via POST /auth/verify-otp/, then proceed to enter Name, Address, Email
-      final res = await _viewModel.verifyOtp(args.phoneNumber, otp);
-      debugPrint(
-          '📩 [OtpVerificationView] Verify OTP Response: message=${res.message}, success=${res.success}, mobileNumber=${res.mobileNumber}');
-      if (!mounted) return;
+    // Unified Login-OTP Verification via POST /auth/login/ for both login & registration
+    final res = await _viewModel.login(
+      args.phoneNumber,
+      otp: otp,
+    );
+    debugPrint(
+        '📩 [OtpVerificationView] Login / Verify OTP Response: message=${res.message}, success=${res.success}, isRegistered=${res.isRegistered}, profileComplete=${res.profileComplete}, user=${res.user?.fullName}');
+    if (!mounted) return;
 
-      if (res.success) {
-        showCooliToast(
-          context,
-          message: res.message,
-          icon: Icons.check_circle_rounded,
-          iconColor: const Color(0xFF10B981),
-        );
-
-        Navigator.pushReplacementNamed(
-          context,
-          RegisterDetailsView.routeName,
-          arguments: RegisterDetailsArgs(
-            phoneNumber: res.mobileNumber ?? args.phoneNumber,
-            verifiedOtp: otp,
-          ),
-        );
-      } else {
-        showCooliToast(
-          context,
-          message: res.message,
-          icon: Icons.error_outline_rounded,
-          iconColor: Colors.redAccent,
-        );
-      }
-    } else {
-      // 2. If Login Flow: complete login flow via POST /auth/login/
-      final res = await _viewModel.login(
-        args.phoneNumber,
-        otp: otp,
+    if (res.success && !res.needsRegistration) {
+      showCooliToast(
+        context,
+        message: res.message,
+        icon: Icons.check_circle_rounded,
+        iconColor: const Color(0xFF10B981),
       );
-      debugPrint(
-          '📩 [OtpVerificationView] Login / Verify OTP Response: message=${res.message}, success=${res.success}, user=${res.user?.fullName}');
-      if (!mounted) return;
 
-      if (res.success) {
-        showCooliToast(
-          context,
-          message: res.message,
-          icon: Icons.check_circle_rounded,
-          iconColor: const Color(0xFF10B981),
-        );
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        MainNavigationView.routeName,
+        (route) => false,
+      );
+    } else if ((res.success && res.needsRegistration) ||
+        (!res.success && !res.isRegistered)) {
+      showCooliToast(
+        context,
+        message: 'Account not registered. Please complete registration.',
+        icon: Icons.person_add_alt_1_rounded,
+        iconColor: const Color(0xFF2563EB),
+      );
 
-        // Always proceed directly to main navigation on login
-        Navigator.pushNamedAndRemoveUntil(
-          context,
-          MainNavigationView.routeName,
-          (route) => false,
-        );
-      } else {
-        showCooliToast(
-          context,
-          message: res.message,
-          icon: Icons.error_outline_rounded,
-          iconColor: Colors.redAccent,
-        );
-      }
+      Navigator.pushReplacementNamed(
+        context,
+        RegisterDetailsView.routeName,
+        arguments: RegisterDetailsArgs(
+          phoneNumber: args.phoneNumber,
+          verifiedOtp: otp,
+        ),
+      );
+    } else {
+      showCooliToast(
+        context,
+        message: res.message,
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      _focusOtpAtEnd();
     }
   }
 
@@ -214,9 +188,7 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
     if (_resendSeconds > 0) return;
     _startResendTimer();
     final args = _getArgs();
-    final res = args.isRegisterFlow
-        ? await _viewModel.sendOtp(args.phoneNumber)
-        : await _viewModel.sendLoginOtp(args.phoneNumber);
+    final res = await _viewModel.sendLoginOtp(args.phoneNumber);
     if (!mounted) return;
     showCooliToast(
       context,
@@ -228,37 +200,28 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
     );
   }
 
-  void _onDigitChanged(String value, int index) {
-    if (value.length > 1) {
-      final digits = value.replaceAll(RegExp(r'\D'), '');
-      if (digits.isNotEmpty) {
-        for (int i = 0; i < _otpLength; i++) {
-          if (i < digits.length) {
-            _controllers[i].text = digits[i];
-          }
-        }
-        final targetIndex =
-            (digits.length < _otpLength) ? digits.length : _otpLength - 1;
-        _focusNodes[targetIndex].requestFocus();
-        setState(() {});
-        if (digits.length >= _otpLength) {
-          _handleVerify();
-        }
-        return;
-      }
+  void _onOtpChanged(String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    final clamped =
+        digits.length > _otpLength ? digits.substring(0, _otpLength) : digits;
+    if (_otpController.text != clamped) {
+      _otpController.value = TextEditingValue(
+        text: clamped,
+        selection: TextSelection.collapsed(offset: clamped.length),
+      );
     }
-
     setState(() {});
-    if (value.isNotEmpty) {
-      if (index < _otpLength - 1) {
-        _focusNodes[index + 1].requestFocus();
-      } else {
-        _focusNodes[index].unfocus();
-        if (_getOtp().length == _otpLength) {
-          _handleVerify();
-        }
-      }
+    if (clamped.length == _otpLength && !_viewModel.isLoading) {
+      _otpFocusNode.unfocus();
+      _handleVerify();
     }
+  }
+
+  void _focusOtpAtEnd() {
+    _otpFocusNode.requestFocus();
+    _otpController.selection = TextSelection.collapsed(
+      offset: _otpController.text.length,
+    );
   }
 
   @override
@@ -415,105 +378,151 @@ class _OtpVerificationViewState extends State<OtpVerificationView>
                                     ),
                                     const SizedBox(height: 26),
 
-                                    // 4 OTP Input Boxes (Perfect spacious squircle boxes)
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children:
-                                          List.generate(_otpLength, (index) {
-                                        final isFilled =
-                                            _controllers[index].text.isNotEmpty;
-                                        final isFocused =
-                                            _focusNodes[index].hasFocus;
+                                    // 4 OTP Input Boxes backed by a single TextField for seamless typing & backspace
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.translucent,
+                                      onTap: _focusOtpAtEnd,
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: List.generate(
+                                                _otpLength, (index) {
+                                              final otpText =
+                                                  _otpController.text;
+                                              final digit =
+                                                  index < otpText.length
+                                                      ? otpText[index]
+                                                      : '';
+                                              final isFilled = digit.isNotEmpty;
+                                              final activeIndex = otpText.length
+                                                  .clamp(0, _otpLength - 1);
+                                              final isFocused =
+                                                  _otpFocusNode.hasFocus &&
+                                                      index == activeIndex;
 
-                                        return Container(
-                                          width: 60,
-                                          height: 60,
-                                          margin: const EdgeInsets.symmetric(
-                                              horizontal: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                            border: Border.all(
-                                              color: isFocused
-                                                  ? const Color(0xFF3852E8)
-                                                  : isFilled
-                                                      ? const Color(0xFFC7D2FE)
-                                                      : const Color(0xFFE2E8F0),
-                                              width: isFocused ? 1.8 : 1.2,
-                                            ),
-                                            boxShadow: isFocused
-                                                ? [
-                                                    BoxShadow(
-                                                      color: const Color(
-                                                              0xFF3852E8)
-                                                          .withValues(
-                                                              alpha: 0.18),
-                                                      blurRadius: 10,
-                                                      offset:
-                                                          const Offset(0, 3),
-                                                    ),
-                                                  ]
-                                                : [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                              alpha: 0.04),
-                                                      blurRadius: 6,
-                                                      offset:
-                                                          const Offset(0, 2),
-                                                    ),
-                                                  ],
-                                          ),
-                                          child: Center(
-                                            child: TextField(
-                                              controller: _controllers[index],
-                                              focusNode: _focusNodes[index],
-                                              textAlign: TextAlign.center,
-                                              textAlignVertical:
-                                                  TextAlignVertical.center,
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              inputFormatters: [
-                                                FilteringTextInputFormatter
-                                                    .digitsOnly,
-                                              ],
-                                              maxLength: 1,
-                                              style: const TextStyle(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF181E28),
-                                                height: 1.0,
-                                              ),
-                                              decoration: const InputDecoration(
-                                                counterText: '',
-                                                border: InputBorder.none,
-                                                enabledBorder: InputBorder.none,
-                                                focusedBorder: InputBorder.none,
-                                                errorBorder: InputBorder.none,
-                                                disabledBorder:
-                                                    InputBorder.none,
-                                                filled: false,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.zero,
-                                              ),
-                                              onChanged: (val) =>
-                                                  _onDigitChanged(val, index),
-                                              onTap: () {
-                                                _controllers[index].selection =
-                                                    TextSelection.fromPosition(
-                                                  TextPosition(
-                                                    offset: _controllers[index]
-                                                        .text
-                                                        .length,
+                                              return Container(
+                                                width: 60,
+                                                height: 60,
+                                                margin:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                  border: Border.all(
+                                                    color: isFocused
+                                                        ? const Color(
+                                                            0xFF3852E8)
+                                                        : isFilled
+                                                            ? const Color(
+                                                                0xFFC7D2FE)
+                                                            : const Color(
+                                                                0xFFE2E8F0),
+                                                    width:
+                                                        isFocused ? 1.8 : 1.2,
                                                   ),
-                                                );
-                                              },
+                                                  boxShadow: isFocused
+                                                      ? [
+                                                          BoxShadow(
+                                                            color: const Color(
+                                                                    0xFF3852E8)
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.18),
+                                                            blurRadius: 10,
+                                                            offset:
+                                                                const Offset(
+                                                                    0, 3),
+                                                          ),
+                                                        ]
+                                                      : [
+                                                          BoxShadow(
+                                                            color: Colors.black
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.04),
+                                                            blurRadius: 6,
+                                                            offset:
+                                                                const Offset(
+                                                                    0, 2),
+                                                          ),
+                                                        ],
+                                                ),
+                                                child: Center(
+                                                  child: Text(
+                                                    digit,
+                                                    style: const TextStyle(
+                                                      fontSize: 22,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: Color(0xFF181E28),
+                                                      height: 1.0,
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          ),
+                                          Positioned.fill(
+                                            child: Theme(
+                                              data: Theme.of(context).copyWith(
+                                                textSelectionTheme:
+                                                    const TextSelectionThemeData(
+                                                  selectionColor:
+                                                      Colors.transparent,
+                                                  selectionHandleColor:
+                                                      Colors.transparent,
+                                                  cursorColor:
+                                                      Colors.transparent,
+                                                ),
+                                              ),
+                                              child: TextField(
+                                                controller: _otpController,
+                                                focusNode: _otpFocusNode,
+                                                keyboardType:
+                                                    TextInputType.number,
+                                                autofillHints: const [
+                                                  AutofillHints.oneTimeCode,
+                                                ],
+                                                inputFormatters: [
+                                                  FilteringTextInputFormatter
+                                                      .digitsOnly,
+                                                ],
+                                                maxLength: _otpLength,
+                                                showCursor: false,
+                                                cursorColor: Colors.transparent,
+                                                style: const TextStyle(
+                                                  color: Colors.transparent,
+                                                  fontSize: 1,
+                                                  height: 1,
+                                                ),
+                                                decoration:
+                                                    const InputDecoration(
+                                                  counterText: '',
+                                                  border: InputBorder.none,
+                                                  enabledBorder:
+                                                      InputBorder.none,
+                                                  focusedBorder:
+                                                      InputBorder.none,
+                                                  errorBorder: InputBorder.none,
+                                                  disabledBorder:
+                                                      InputBorder.none,
+                                                  filled: false,
+                                                  fillColor: Colors.transparent,
+                                                  contentPadding:
+                                                      EdgeInsets.zero,
+                                                ),
+                                                onChanged: _onOtpChanged,
+                                                onTap: _focusOtpAtEnd,
+                                              ),
                                             ),
                                           ),
-                                        );
-                                      }),
+                                        ],
+                                      ),
                                     ),
 
                                     const SizedBox(height: 22),

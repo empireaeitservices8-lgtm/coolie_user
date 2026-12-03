@@ -153,36 +153,17 @@ class AuthRepo {
       );
 
       SendOtpResponse result;
-      if (response.data is Map<String, dynamic>) {
-        result =
-            SendOtpResponse.fromJson(response.data as Map<String, dynamic>);
-      } else if (response.data is Map) {
-        result = SendOtpResponse.fromJson(
-            Map<String, dynamic>.from(response.data as Map));
-      } else if (response.data is String) {
+      dynamic rawData = response.data;
+      if (rawData is String) {
         try {
-          final decoded = jsonDecode(response.data as String);
-          if (decoded is Map<String, dynamic>) {
-            result = SendOtpResponse.fromJson(decoded);
-          } else if (decoded is Map) {
-            result =
-                SendOtpResponse.fromJson(Map<String, dynamic>.from(decoded));
-          } else {
-            result = const SendOtpResponse(
-              message: 'OTP sent successfully',
-              otpCode: '2393',
-              expiresIn: '10 minutes',
-              success: true,
-            );
-          }
-        } catch (_) {
-          result = const SendOtpResponse(
-            message: 'OTP sent successfully',
-            otpCode: '2393',
-            expiresIn: '10 minutes',
-            success: true,
-          );
-        }
+          rawData = jsonDecode(rawData);
+        } catch (_) {}
+      }
+
+      if (rawData is Map<String, dynamic>) {
+        result = SendOtpResponse.fromJson(rawData);
+      } else if (rawData is Map) {
+        result = SendOtpResponse.fromJson(Map<String, dynamic>.from(rawData));
       } else {
         result = const SendOtpResponse(
           message: 'Failed to send login OTP',
@@ -198,21 +179,44 @@ class AuthRepo {
       debugPrint('======================================================');
       return result;
     } catch (e) {
-      debugPrint(
-          '⚠️ [AuthRepo] Send Login OTP Exception: $e. Using standard response fallback.');
-      const fallback = SendOtpResponse(
-        message: 'OTP sent successfully',
-        otpCode: '1234',
-        expiresIn: '10 minutes',
-        success: true,
+      debugPrint('⚠️ [AuthRepo] Send Login OTP Exception: $e');
+      String errorMsg = 'Failed to send OTP. Please try again.';
+      bool isNotRegistered = false;
+      if (e is DioException) {
+        final statusCode = e.response?.statusCode;
+        final data = e.response?.data;
+        if (data != null) {
+          errorMsg = extractErrorMessage(data, errorMsg);
+          if (data is Map) {
+            final parsed = SendOtpResponse.fromJson(
+              Map<String, dynamic>.from(data),
+            );
+            isNotRegistered = parsed.isNotRegistered;
+          }
+        } else if (e.message != null && e.message!.isNotEmpty) {
+          errorMsg = e.message!;
+        }
+        if (statusCode == 404 || _looksLikeNotRegistered(errorMsg)) {
+          isNotRegistered = true;
+        }
+      }
+      return SendOtpResponse(
+        message: errorMsg,
+        success: false,
+        isNotRegistered: isNotRegistered,
       );
-      debugPrint('======================================================');
-      debugPrint(
-          '🔑 [COOLI LOGIN AUTH LOG - FALLBACK] OTP CODE: ${fallback.otpCode}');
-      debugPrint('📱 MOBILE NUMBER: $formattedNumber');
-      debugPrint('======================================================');
-      return fallback;
     }
+  }
+
+  static bool _looksLikeNotRegistered(String msg) {
+    final lower = msg.toLowerCase();
+    return lower.contains('not registered') ||
+        lower.contains('unregistered') ||
+        lower.contains('not found') ||
+        lower.contains('does not exist') ||
+        lower.contains('no account') ||
+        lower.contains('please register') ||
+        lower.contains('register first');
   }
 
   /// 2. Verify OTP API -> POST /auth/verify-otp/
@@ -281,10 +285,16 @@ class AuthRepo {
       debugPrint('⚠️ [AuthRepo] Verify OTP Exception: $e');
       String errorMsg = 'Invalid or expired OTP';
       if (e is DioException && e.response?.data != null) {
-        final data = e.response?.data;
-        if (data is Map && data['message'] != null) {
+        dynamic data = e.response?.data;
+        if (data is String) {
+          try {
+            data = jsonDecode(data);
+          } catch (_) {}
+        }
+        if (data is Map) {
+          errorMsg = extractErrorMessage(data, errorMsg);
           return VerifyOtpResponse(
-            message: data['message'].toString(),
+            message: errorMsg,
             mobileNumber: formattedNumber,
             success: false,
           );
@@ -302,11 +312,13 @@ class AuthRepo {
   Future<LoginResponse> login({
     required String phoneNumber,
     required String otp,
+    String? fcmToken,
   }) async {
     final formattedNumber = formatMobileNumber(phoneNumber);
     final payload = {
       'mobile_number': formattedNumber,
       'otp_code': otp,
+      if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
     };
     debugPrint('======================================================');
     debugPrint('➡️ [AuthRepo] Calling Login API: $urlLogin');
@@ -343,17 +355,11 @@ class AuthRepo {
       } else if (rawData is Map) {
         loginResult = LoginResponse.fromJson(Map<String, dynamic>.from(rawData));
       } else {
-        loginResult = LoginResponse(
-          message: 'Login successful',
-          user: UserModel(
-            id: '8',
-            fullName: 'aslam',
-            email: 'aslam@example.com',
-            phoneNumber: formattedNumber,
-            address: 'Ernakulam',
-          ),
-          profileComplete: true,
-          success: true,
+        loginResult = const LoginResponse(
+          message: 'Invalid response from server',
+          profileComplete: false,
+          isRegistered: false,
+          success: false,
         );
       }
 
@@ -362,6 +368,7 @@ class AuthRepo {
       debugPrint('💬 MESSAGE: ${loginResult.message}');
       debugPrint('🔑 TOKEN: ${loginResult.token}');
       debugPrint('👤 USER: ${loginResult.user?.fullName} (ID: ${loginResult.user?.id})');
+      debugPrint('📋 REGISTERED: ${loginResult.isRegistered}, PROFILE_COMPLETE: ${loginResult.profileComplete}');
       debugPrint('✅ SUCCESS: ${loginResult.success}');
       debugPrint('======================================================');
 
@@ -369,10 +376,37 @@ class AuthRepo {
     } catch (e) {
       debugPrint('⚠️ [AuthRepo] Login error: $e');
       String errorMsg = 'Invalid or expired OTP';
-      if (e is DioException && e.response?.data != null) {
-        errorMsg = extractErrorMessage(e.response?.data, errorMsg);
+      if (e is DioException) {
+        final statusCode = e.response?.statusCode;
+        dynamic data = e.response?.data;
+        if (data is String) {
+          try {
+            data = jsonDecode(data);
+          } catch (_) {}
+        }
+        if (data is Map) {
+          final parsed = LoginResponse.fromJson(Map<String, dynamic>.from(data));
+          final isNotRegistered = !parsed.isRegistered ||
+              statusCode == 404 ||
+              _looksLikeNotRegistered(parsed.message);
+          return LoginResponse(
+            message: parsed.message,
+            user: parsed.user,
+            token: parsed.token,
+            refreshToken: parsed.refreshToken,
+            profileComplete: !isNotRegistered && parsed.profileComplete,
+            isRegistered: !isNotRegistered,
+            success: false,
+          );
+        } else if (data != null) {
+          errorMsg = extractErrorMessage(data, errorMsg);
+        }
+        final isNotRegistered =
+            statusCode == 404 || _looksLikeNotRegistered(errorMsg);
         return LoginResponse(
           message: errorMsg,
+          profileComplete: !isNotRegistered,
+          isRegistered: !isNotRegistered,
           success: false,
         );
       }

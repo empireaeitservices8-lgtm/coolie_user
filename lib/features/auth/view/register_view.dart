@@ -59,7 +59,7 @@ class _RegisterViewState extends State<RegisterView> {
     }
 
     final formattedPhone = AuthRepo.formatMobileNumber(digits);
-    final response = await _viewModel.sendOtp(formattedPhone);
+    final response = await _viewModel.sendLoginOtp(formattedPhone);
 
     if (mounted) {
       if (response.success) {
@@ -75,7 +75,7 @@ class _RegisterViewState extends State<RegisterView> {
           OtpVerificationView.routeName,
           arguments: OtpVerificationArgs(
             phoneNumber: formattedPhone,
-            isRegisterFlow: true,
+            isRegisterFlow: false,
             serverOtp: response.otpCode,
           ),
         );

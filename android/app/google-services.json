@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "265021418998",
+    "project_id": "cooliedriver-a4bcf",
+    "storage_bucket": "cooliedriver-a4bcf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:265021418998:android:dfad8156a66182c97aebd7",
+        "android_client_info": {
+          "package_name": "com.cooli.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAx8v9IY6S0PombRYxs7uzqMI8ZqWjAWLM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:265021418998:android:c1874074b2943e417aebd7",
+        "android_client_info": {
+          "package_name": "com.example.cooli_partner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAx8v9IY6S0PombRYxs7uzqMI8ZqWjAWLM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
