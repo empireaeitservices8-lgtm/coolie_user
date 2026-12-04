@@ -4,8 +4,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
-import 'package:cooli/features/ride/view/ride_completed_view.dart';
+import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class RideTrackingView extends StatefulWidget {
   static const String routeName = '/ride-tracking';
@@ -33,6 +34,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
   double? _dropLng;
   double? _fare;
   String _paymentMethod = 'Cash';
+  String _driverPhone = '+91 98765 43210';
   RideOption? _selectedOption;
 
   List<LatLng> _routePoints = [];
@@ -92,6 +94,14 @@ class _RideTrackingViewState extends State<RideTrackingView>
         _fare = args['fare'] as double?;
         _paymentMethod = args['paymentMethod']?.toString() ?? 'Cash';
         _selectedOption = args['selectedOption'] as RideOption?;
+        final bookingData = args['bookingData'];
+        final argPhone = args['driverPhone']?.toString().trim() ??
+            (bookingData is RideBookingData
+                ? bookingData.driverMobile?.trim()
+                : null);
+        if (argPhone != null && argPhone.isNotEmpty) {
+          _driverPhone = argPhone;
+        }
       }
 
       _pickupLat ??= _viewModel.pickupLat ?? 9.9816;
@@ -101,6 +111,108 @@ class _RideTrackingViewState extends State<RideTrackingView>
 
       _loadRouteAndInitTracking();
     }
+  }
+
+  Future<void> _callDriver() async {
+    final sanitized = _driverPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (sanitized.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Driver phone number is not available'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri(scheme: 'tel', path: sanitized);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open phone dialer'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open phone dialer'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _editLocation({required bool isPickup}) async {
+    final result = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RideMapPickerView(
+          isPickup: isPickup,
+          singleLocationOnly: false,
+          initialPickupAddress: _pickupTitle,
+          initialDropAddress: _dropTitle,
+          initialPickupLat: _pickupLat,
+          initialPickupLng: _pickupLng,
+          initialDropLat: _dropLat,
+          initialDropLng: _dropLng,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+
+    bool updated = false;
+    if (result is RideMapSelectionResult) {
+      if (result.pickup.title.trim().isNotEmpty) {
+        _pickupTitle = result.pickup.fullAddress;
+        _pickupLat = result.pickup.latitude;
+        _pickupLng = result.pickup.longitude;
+        _viewModel.setPickup(_pickupTitle, lat: _pickupLat, lng: _pickupLng);
+        updated = true;
+      }
+      if (result.drop.title.trim().isNotEmpty) {
+        _dropTitle = result.drop.fullAddress;
+        _dropLat = result.drop.latitude;
+        _dropLng = result.drop.longitude;
+        _viewModel.setDrop(_dropTitle, lat: _dropLat, lng: _dropLng);
+        updated = true;
+      }
+    } else if (result is LocationResult && result.title.trim().isNotEmpty) {
+      if (isPickup) {
+        _pickupTitle = result.fullAddress;
+        _pickupLat = result.latitude;
+        _pickupLng = result.longitude;
+        _viewModel.setPickup(_pickupTitle, lat: _pickupLat, lng: _pickupLng);
+      } else {
+        _dropTitle = result.fullAddress;
+        _dropLat = result.latitude;
+        _dropLng = result.longitude;
+        _viewModel.setDrop(_dropTitle, lat: _dropLat, lng: _dropLng);
+      }
+      updated = true;
+    }
+
+    if (!updated) return;
+
+    setState(() {});
+    await _loadRouteAndInitTracking();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isPickup ? 'Pickup point updated' : 'Drop-off location updated',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _loadRouteAndInitTracking() async {
@@ -584,7 +696,175 @@ class _RideTrackingViewState extends State<RideTrackingView>
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+
+                  // Pickup Point & Drop-off Location Card with Edit option
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF10B981),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Pickup point',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    _pickupTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () => _editLocation(isPickup: true),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.edit_rounded,
+                                      size: 13,
+                                      color: Color(0xFF2563EB),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Edit',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+                        ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF4444),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Drop-off location',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    _dropTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () => _editLocation(isPickup: false),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.edit_rounded,
+                                      size: 13,
+                                      color: Color(0xFF2563EB),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Edit',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
 
                   // 3 Action Buttons: Call, OTP, Chat
                   Row(
@@ -593,15 +873,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
                         child: _buildActionTile(
                           icon: Icons.phone_rounded,
                           label: 'Call',
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Calling Rahul Kumar (+91 98765 43210)...'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
-                          },
+                          onTap: _callDriver,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -629,41 +901,6 @@ class _RideTrackingViewState extends State<RideTrackingView>
                         ),
                       ),
                     ],
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // Complete Ride Button (Takes user to Ride Completed)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pushReplacementNamed(
-                          context,
-                          RideCompletedView.routeName,
-                          arguments: {
-                            'fare': _fare,
-                            'paymentMethod': _paymentMethod,
-                          },
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                      child: const Text(
-                        'Simulate Arrival / End Ride',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
                   ),
 
                   const SizedBox(height: 6),

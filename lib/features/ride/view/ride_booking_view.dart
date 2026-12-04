@@ -1456,25 +1456,59 @@ class _RideBookingViewState extends State<RideBookingView> {
       final response = await _viewModel.createBooking(
         selectedOption,
         paymentMethod: _selectedPaymentMethod.toLowerCase(),
+        pickupAddress: _pickupController.text.trim(),
+        pickupLat: _pickupLat,
+        pickupLng: _pickupLng,
+        pickupInstructions: '',
+        dropAddress: _dropController.text.trim(),
+        dropLat: _dropLat,
+        dropLng: _dropLng,
+        dropInstructions: '',
+        numberOfPassengers: int.tryParse(selectedOption.capacity) ?? 1,
+        scheduledPickupTime: _scheduledTime,
       );
 
       if (!mounted) return;
 
       if (response != null && response.booking != null) {
+        final booking = response.booking!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              response.message.isNotEmpty
+                  ? response.message
+                  : 'Ride booking created successfully',
+            ),
+            backgroundColor: CooliColors.success,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => RideSearchingDriverView(
               selectedOption: selectedOption,
-              bookingData: response.booking,
-              bookingId: response.booking!.id,
-              pickupLocation: _pickupController.text.trim(),
-              dropLocation: _dropController.text.trim(),
-              pickupLat: _pickupLat,
-              pickupLng: _pickupLng,
-              dropLat: _dropLat,
-              dropLng: _dropLng,
-              fare: selectedOption.fare,
+              bookingData: booking,
+              bookingId: booking.id,
+              pickupLocation: booking.pickupAddress.isNotEmpty
+                  ? booking.pickupAddress
+                  : _pickupController.text.trim(),
+              dropLocation: booking.dropAddress.isNotEmpty
+                  ? booking.dropAddress
+                  : _dropController.text.trim(),
+              pickupLat: booking.pickupLatitude != 0.0
+                  ? booking.pickupLatitude
+                  : _pickupLat,
+              pickupLng: booking.pickupLongitude != 0.0
+                  ? booking.pickupLongitude
+                  : _pickupLng,
+              dropLat:
+                  booking.dropLatitude != 0.0 ? booking.dropLatitude : _dropLat,
+              dropLng: booking.dropLongitude != 0.0
+                  ? booking.dropLongitude
+                  : _dropLng,
+              fare: booking.estimatedFare ?? selectedOption.fare,
               paymentMethod: _selectedPaymentMethod,
             ),
           ),

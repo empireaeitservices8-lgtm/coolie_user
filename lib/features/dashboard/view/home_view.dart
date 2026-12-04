@@ -862,7 +862,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                                 position: _rideSlide,
                                 child: _InteractiveServiceCard(
                                   title: 'Rides',
-                                  subtitle: 'Cabs & Auto',
+                                  subtitle: 'Cabs, Bike & Auto',
                                   imagePath:
                                       'assets/images/dash_ride_car_clean.png',
                                   fallbackIcon:
@@ -883,7 +883,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                               child: SlideTransition(
                                 position: _courierSlide,
                                 child: _InteractiveServiceCard(
-                                  title: "Your Consignment",
+                                  title: "Consignment",
                                   // title: 'Truck & Courier',
                                   subtitle: 'Mini-Trucks & Cargo',
                                   imagePath:

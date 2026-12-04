@@ -348,8 +348,21 @@ class RideViewModel extends ViewModel {
   String? _bookingError;
   String? get bookingError => _bookingError;
 
-  Future<RideBookingResponse?> createBooking(RideOption option,
-      {int? customUserId, String? paymentMethod}) async {
+  Future<RideBookingResponse?> createBooking(
+    RideOption option, {
+    int? customUserId,
+    String? paymentMethod,
+    String? pickupAddress,
+    double? pickupLat,
+    double? pickupLng,
+    String? pickupInstructions,
+    String? dropAddress,
+    double? dropLat,
+    double? dropLng,
+    String? dropInstructions,
+    int? numberOfPassengers,
+    DateTime? scheduledPickupTime,
+  }) async {
     if (_isCreatingBooking) {
       debugPrint(
           '[RideViewModel] createBooking is already in progress, avoiding duplicate call.');
@@ -369,20 +382,36 @@ class RideViewModel extends ViewModel {
       debugPrint(
           '[RideViewModel] Creating ride booking for logged-in User ID: $effectiveUserId');
 
-      double formatCoord(double val) => double.parse(val.toStringAsFixed(6));
+      String formatCoord(double val) => val.toStringAsFixed(6);
 
-      final payload = {
+      final effectivePickupAddress =
+          (pickupAddress != null && pickupAddress.trim().isNotEmpty)
+              ? pickupAddress.trim()
+              : _pickupLocation;
+      final effectiveDropAddress =
+          (dropAddress != null && dropAddress.trim().isNotEmpty)
+              ? dropAddress.trim()
+              : _dropLocation;
+      final effectivePickupLat = pickupLat ?? _pickupLat ?? 12.9716;
+      final effectivePickupLng = pickupLng ?? _pickupLng ?? 77.5946;
+      final effectiveDropLat = dropLat ?? _dropLat ?? 0.0;
+      final effectiveDropLng = dropLng ?? _dropLng ?? 0.0;
+
+      final payload = <String, dynamic>{
         'user': effectiveUserId,
         'vehicle_type': int.tryParse(option.id) ?? 10,
-        'pickup_address': _pickupLocation.isNotEmpty ? _pickupLocation : '',
-        'pickup_latitude':
-            _pickupLat != null ? formatCoord(_pickupLat!) : 12.9716,
-        'pickup_longitude':
-            _pickupLng != null ? formatCoord(_pickupLng!) : 77.5946,
-        'drop_address': _dropLocation.isNotEmpty ? _dropLocation : '',
-        'drop_latitude': _dropLat != null ? formatCoord(_dropLat!) : 0.00,
-        'drop_longitude': _dropLng != null ? formatCoord(_dropLng!) : 0.00,
-        'number_of_passengers': int.tryParse(option.capacity) ?? 1,
+        'pickup_address': effectivePickupAddress,
+        'pickup_latitude': formatCoord(effectivePickupLat),
+        'pickup_longitude': formatCoord(effectivePickupLng),
+        'pickup_instructions': pickupInstructions ?? '',
+        'drop_address': effectiveDropAddress,
+        'drop_latitude': formatCoord(effectiveDropLat),
+        'drop_longitude': formatCoord(effectiveDropLng),
+        'drop_instructions': dropInstructions ?? '',
+        'number_of_passengers':
+            numberOfPassengers ?? int.tryParse(option.capacity) ?? 1,
+        if (scheduledPickupTime != null)
+          'scheduled_pickup_time': scheduledPickupTime.toIso8601String(),
       };
 
       debugPrint(

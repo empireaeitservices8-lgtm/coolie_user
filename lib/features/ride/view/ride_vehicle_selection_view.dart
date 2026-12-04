@@ -487,32 +487,32 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
             const SizedBox(width: 12),
 
             // Coolie Logo & App Name
-            ClipRRect(
-              borderRadius: BorderRadius.circular(11),
-              child: Image.asset(
-                'assets/images/cooli_logo.png',
-                width: 38,
-                height: 38,
-                fit: BoxFit.cover,
-                filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: primaryBlue,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(
-                    Icons.directions_car_filled_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
+            // ClipRRect(
+            //   borderRadius: BorderRadius.circular(11),
+            //   child: Image.asset(
+            //     'assets/images/cooli_logo.png',
+            //     width: 38,
+            //     height: 38,
+            //     fit: BoxFit.cover,
+            //     filterQuality: FilterQuality.high,
+            //     errorBuilder: (_, __, ___) => Container(
+            //       width: 38,
+            //       height: 38,
+            //       decoration: BoxDecoration(
+            //         color: primaryBlue,
+            //         borderRadius: BorderRadius.circular(11),
+            //       ),
+            //       child: const Icon(
+            //         Icons.directions_car_filled_rounded,
+            //         color: Colors.white,
+            //         size: 20,
+            //       ),
+            //     ),
+            //   ),
+            // ),
             const SizedBox(width: 9),
             Text(
-              'Cooli',
+              'Rides',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,

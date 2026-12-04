@@ -119,9 +119,11 @@ class RideRepo {
     'pickup_address',
     'pickup_latitude',
     'pickup_longitude',
+    'pickup_instructions',
     'drop_address',
     'drop_latitude',
     'drop_longitude',
+    'drop_instructions',
     'number_of_passengers',
     'scheduled_pickup_time',
   };
@@ -152,8 +154,8 @@ class RideRepo {
         'drop_longitude'
       ]) {
         if (sanitizedPayload[key] is num) {
-          sanitizedPayload[key] = double.parse(
-              (sanitizedPayload[key] as num).toDouble().toStringAsFixed(6));
+          sanitizedPayload[key] =
+              (sanitizedPayload[key] as num).toDouble().toStringAsFixed(6);
         }
       }
 
