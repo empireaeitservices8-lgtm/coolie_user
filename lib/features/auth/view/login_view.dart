@@ -82,26 +82,32 @@ class _LoginViewState extends State<LoginView> {
 
     final formattedPhone = AuthRepo.formatMobileNumber(digits);
     final response = await _viewModel.sendLoginOtp(formattedPhone);
+    if (!mounted) return;
 
-    if (mounted) {
-      if (response.success) {
-        showCooliToast(
-          context,
-          message: response.message,
-          icon: Icons.mark_email_read_outlined,
-          iconColor: const Color(0xFF2563EB),
-        );
+    if (response.success) {
+      showCooliToast(
+        context,
+        message: response.message,
+        icon: Icons.mark_email_read_outlined,
+        iconColor: const Color(0xFF2563EB),
+      );
 
-        Navigator.pushNamed(
-          context,
-          OtpVerificationView.routeName,
-          arguments: OtpVerificationArgs(
-            phoneNumber: formattedPhone,
-            isRegisterFlow: false,
-            serverOtp: response.otpCode,
-          ),
-        );
-      }
+      Navigator.pushNamed(
+        context,
+        OtpVerificationView.routeName,
+        arguments: OtpVerificationArgs(
+          phoneNumber: formattedPhone,
+          isRegisterFlow: false,
+          serverOtp: response.otpCode,
+        ),
+      );
+    } else {
+      showCooliToast(
+        context,
+        message: response.message,
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
     }
   }
 

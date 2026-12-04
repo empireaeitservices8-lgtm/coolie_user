@@ -1,6 +1,7 @@
 import 'package:adaptive_theme/adaptive_theme.dart';
 import 'package:cooli/config/app_config.dart';
 import 'package:cooli/l10n/app_localizations.dart';
+import 'package:cooli/services/fcm_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,10 +28,19 @@ import 'utils/localization.dart';
 import 'utils/routes.dart';
 import 'utils/themes.dart';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cooli/services/session_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    await NotificationService().getFCMToken();
+  } catch (e) {
+    debugPrint('⚠️ [main] Firebase/Notification init skipped: $e');
+  }
   await SessionManager().init();
   runApp(
     const MyApp(),
@@ -105,8 +115,8 @@ class MyApp extends StatelessWidget {
             return MaterialApp(
               navigatorKey: AppConfig.navKey,
               title: AppConfig.appName,
-               debugShowCheckedModeBanner: false,
-               themeMode: context.watch<ThemeProvider>().themeMode,
+              debugShowCheckedModeBanner: false,
+              themeMode: context.watch<ThemeProvider>().themeMode,
               localizationsDelegates: const [
                 AppLocalizations.delegate,
                 GlobalMaterialLocalizations.delegate,
