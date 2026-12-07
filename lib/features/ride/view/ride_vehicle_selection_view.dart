@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cooli/features/address/view_model/address_view_model.dart';
+import 'package:cooli/features/dashboard/model/dashboard_model.dart';
+import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
 import 'package:cooli/features/ride/view/plan_your_ride_view.dart';
 import 'package:cooli/features/ride/view/ride_booking_view.dart';
 import 'package:cooli/features/ride/view/rental_booking_view.dart';
@@ -12,13 +14,17 @@ import 'package:cooli/utils/colors.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 
 class _RideVehicleCategory {
+  final int? id;
   final String name;
+  final String description;
   final String bookingRouteName;
   final String imageAsset;
   final IconData fallbackIcon;
 
   const _RideVehicleCategory({
+    this.id,
     required this.name,
+    this.description = '',
     required this.bookingRouteName,
     required this.imageAsset,
     required this.fallbackIcon,
@@ -44,7 +50,9 @@ class _SavedRideLocation {
 class RideVehicleSelectionView extends StatefulWidget {
   static const String routeName = '/ride-vehicle-selection';
 
-  const RideVehicleSelectionView({super.key});
+  final HomeServiceItem? service;
+
+  const RideVehicleSelectionView({super.key, this.service});
 
   @override
   State<RideVehicleSelectionView> createState() =>
@@ -57,41 +65,93 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
   DateTime? _scheduledDateTime;
   _SavedRideLocation? _prefSavedLocation;
 
-  static const List<_RideVehicleCategory> _topRowVehicles = [
+  static const List<_RideVehicleCategory> _fallbackVehicles = [
     _RideVehicleCategory(
+      id: 10,
       name: 'Bike',
+      description: 'Two-wheeler ride',
       bookingRouteName: RideBookingView.bikeRouteName,
       imageAsset: 'assets/images/ride_vehicle_type_bike.png',
       fallbackIcon: Icons.two_wheeler_rounded,
     ),
     _RideVehicleCategory(
+      id: 11,
       name: 'Auto',
+      description: 'Three-wheeler auto rickshaw',
       bookingRouteName: RideBookingView.autoRouteName,
       imageAsset: 'assets/images/ride_vehicle_type_auto.png',
       fallbackIcon: Icons.electric_rickshaw_rounded,
     ),
     _RideVehicleCategory(
+      id: 12,
       name: 'Car',
+      description: 'Standard car ride',
       bookingRouteName: RideBookingView.carRouteName,
       imageAsset: 'assets/images/ride_vehicle_type_car.png',
       fallbackIcon: Icons.directions_car_filled_rounded,
     ),
-  ];
-
-  static const List<_RideVehicleCategory> _bottomRowVehicles = [
     _RideVehicleCategory(
-      name: 'Premium Car',
+      id: 13,
+      name: 'Premium car',
+      description: 'Premium car ride',
       bookingRouteName: RideBookingView.premiumCarRouteName,
       imageAsset: 'assets/images/ride_vehicle_type_premium_car.png',
       fallbackIcon: Icons.directions_car_rounded,
     ),
-    _RideVehicleCategory(
-      name: 'Rental',
-      bookingRouteName: RentalBookingView.routeName,
-      imageAsset: 'assets/images/ride_vehicle_type_rental.png',
-      fallbackIcon: Icons.car_rental_rounded,
-    ),
   ];
+
+  _RideVehicleCategory _mapHomeVehicle(HomeVehicleTypeItem item) {
+    final lowerName = item.name.toLowerCase();
+    final lowerIcon = item.icon.toLowerCase();
+    if (lowerName.contains('bike') || lowerIcon == 'bike') {
+      return _RideVehicleCategory(
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        bookingRouteName: RideBookingView.bikeRouteName,
+        imageAsset: 'assets/images/ride_vehicle_type_bike.png',
+        fallbackIcon: Icons.two_wheeler_rounded,
+      );
+    }
+    if (lowerName.contains('auto') || lowerIcon == 'auto') {
+      return _RideVehicleCategory(
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        bookingRouteName: RideBookingView.autoRouteName,
+        imageAsset: 'assets/images/ride_vehicle_type_auto.png',
+        fallbackIcon: Icons.electric_rickshaw_rounded,
+      );
+    }
+    if (lowerName.contains('premium') || lowerIcon == 'premium_car') {
+      return _RideVehicleCategory(
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        bookingRouteName: RideBookingView.premiumCarRouteName,
+        imageAsset: 'assets/images/ride_vehicle_type_premium_car.png',
+        fallbackIcon: Icons.directions_car_rounded,
+      );
+    }
+    if (lowerName.contains('rental') || lowerIcon == 'rental') {
+      return _RideVehicleCategory(
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        bookingRouteName: RentalBookingView.routeName,
+        imageAsset: 'assets/images/ride_vehicle_type_rental.png',
+        fallbackIcon: Icons.car_rental_rounded,
+      );
+    }
+    return _RideVehicleCategory(
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      bookingRouteName: RideBookingView.carRouteName,
+      imageAsset: 'assets/images/ride_vehicle_type_car.png',
+      fallbackIcon: Icons.directions_car_filled_rounded,
+    );
+  }
 
   static const _SavedRideLocation _fallbackSavedLocation = _SavedRideLocation(
     name: '',
@@ -279,15 +339,13 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
   }
 
   void _navigateToVehicleBooking(_RideVehicleCategory vehicle) {
-    final usePlanYourRide = vehicle.name == 'Bike' ||
-        vehicle.name == 'Auto' ||
-        vehicle.name == 'Car' ||
-        vehicle.name == 'Premium Car';
+    final usePlanYourRide = !vehicle.name.toLowerCase().contains('rental');
     Navigator.pushNamed(
       context,
       usePlanYourRide ? PlanYourRideView.routeName : vehicle.bookingRouteName,
       arguments: <String, dynamic>{
         'vehicleType': vehicle.name,
+        if (vehicle.id != null) 'vehicleTypeId': vehicle.id,
         'bookingRouteName': vehicle.bookingRouteName,
         if (_scheduledDateTime != null) 'scheduledTime': _scheduledDateTime,
       },
@@ -305,6 +363,33 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
     try {
       addressVm = context.watch<AddressViewModel>();
     } catch (_) {}
+
+    HomeServiceItem? rideService = widget.service;
+    if (rideService == null) {
+      try {
+        final dashboardServices =
+            context.watch<DashboardViewModel>().homeData.services;
+        final matches = dashboardServices
+            .where((s) => s.name.toLowerCase() == 'ride' && s.isActive);
+        if (matches.isNotEmpty) {
+          rideService = matches.first;
+        }
+      } catch (_) {}
+    }
+
+    final headerTitle = (rideService != null &&
+            rideService.displayName.trim().isNotEmpty)
+        ? rideService.displayName.trim()
+        : 'Ride';
+
+    final activeHomeVehicles = rideService?.vehicleTypes
+            .where((v) => v.isActive)
+            .map(_mapHomeVehicle)
+            .toList() ??
+        [];
+    final vehicles = activeHomeVehicles.isNotEmpty
+        ? activeHomeVehicles
+        : _fallbackVehicles;
 
     final savedLocation = _resolveSavedLocation(addressVm);
 
@@ -354,7 +439,7 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 1. Header: Back navigation, Coolie Logo & Name, Notification Bell
-                      _buildHeader(primaryBlue),
+                      _buildHeader(primaryBlue, headerTitle),
 
                       const SizedBox(height: 20),
 
@@ -393,46 +478,25 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
 
                       const SizedBox(height: 14),
 
-                      // 5. Row 1: Bike, Auto, Car (3 columns GridView)
+                      // 5. Dynamic Vehicle Categories Grid from /home/ API
                       GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _topRowVehicles.length,
+                        itemCount: vehicles.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
+                          crossAxisCount: vehicles.length == 3 ? 3 : 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          childAspectRatio: topGridAspectRatio,
+                          childAspectRatio: vehicles.length == 3
+                              ? topGridAspectRatio
+                              : (constraints.maxWidth < 360 ? 0.96 : 1.04),
                         ),
                         itemBuilder: (context, index) {
                           return _buildVehicleCard(
-                            vehicle: _topRowVehicles[index],
+                            vehicle: vehicles[index],
                             primaryBlue: primaryBlue,
                             haloColor: softBlueHighlight,
-                            isLargeCard: false,
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // 6. Row 2: Premium Car, Rental (2 columns GridView)
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _bottomRowVehicles.length,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: bottomGridAspectRatio,
-                        ),
-                        itemBuilder: (context, index) {
-                          return _buildVehicleCard(
-                            vehicle: _bottomRowVehicles[index],
-                            primaryBlue: primaryBlue,
-                            haloColor: softBlueHighlight,
-                            isLargeCard: true,
+                            isLargeCard: vehicles.length != 3,
                           );
                         },
                       ),
@@ -447,7 +511,7 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
     );
   }
 
-  Widget _buildHeader(Color primaryBlue) {
+  Widget _buildHeader(Color primaryBlue, String title) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -512,7 +576,7 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
             // ),
             const SizedBox(width: 9),
             Text(
-              'Rides',
+              title,
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
@@ -894,6 +958,20 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
                     ),
                   ),
                 ),
+                if (vehicle.description.isNotEmpty && isLargeCard) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    vehicle.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: CooliColors.textMuted,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

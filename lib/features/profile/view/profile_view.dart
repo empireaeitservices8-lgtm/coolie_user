@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/features/profile/view_model/profile_view_model.dart';
-import 'package:cooli/features/profile/view/edit_profile_view.dart';
+import 'package:cooli/features/profile/view/settings_view.dart';
 import 'package:cooli/features/auth/view/login_view.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/utils/cooli_theme.dart';
@@ -37,12 +37,12 @@ class _ProfileViewState extends State<ProfileView> {
     });
   }
 
-  Future<void> _openEditProfile() async {
-    final updated = await Navigator.pushNamed(
+  Future<void> _openSettings() async {
+    await Navigator.pushNamed(
       context,
-      EditProfileView.routeName,
+      SettingsView.routeName,
     );
-    if (updated == true && mounted) {
+    if (mounted) {
       context.read<ProfileViewModel>().loadUser();
     }
   }
@@ -113,103 +113,79 @@ class _ProfileViewState extends State<ProfileView> {
                       border: Border.all(
                           color: CooliColors.border.withValues(alpha: 0.8)),
                     ),
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: _openEditProfile,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 58,
-                                height: 58,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: CooliColors.primaryGradient,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: CooliColors.primary
-                                          .withValues(alpha: 0.25),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: _buildProfileAvatar(user, initials),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            displayName,
-                                            style: const TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w800,
-                                              color: CooliColors.textDark,
-                                              letterSpacing: -0.2,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        const Icon(
-                                          Icons.verified_rounded,
-                                          size: 16,
-                                          color: CooliColors.primary,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.phone_iphone_rounded,
-                                          size: 14,
-                                          color: CooliColors.textMuted,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          displayPhone,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: CooliColors.textMuted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: CooliColors.primaryGradient,
+                              boxShadow: [
+                                BoxShadow(
                                   color: CooliColors.primary
-                                      .withValues(alpha: 0.08),
-                                  shape: BoxShape.circle,
+                                      .withValues(alpha: 0.25),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
                                 ),
-                                child: IconButton(
-                                  padding: EdgeInsets.zero,
-                                  icon: const Icon(Icons.edit_outlined,
-                                      color: CooliColors.primary, size: 19),
-                                  tooltip: 'Edit Profile',
-                                  onPressed: _openEditProfile,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: _buildProfileAvatar(user, initials),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        displayName,
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                          color: CooliColors.textDark,
+                                          letterSpacing: -0.2,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      size: 16,
+                                      color: CooliColors.primary,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.phone_iphone_rounded,
+                                      size: 14,
+                                      color: CooliColors.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      displayPhone,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: CooliColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -217,7 +193,7 @@ class _ProfileViewState extends State<ProfileView> {
                   const SizedBox(height: 14),
 
                   // Saved Addresses Quick Preview Card
-                  _buildAddressPreviewCard(context),
+                  //  _buildAddressPreviewCard(context),
 
                   const SizedBox(height: 16),
 
@@ -232,14 +208,6 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                     child: Column(
                       children: [
-                        _buildMenuItem(
-                          Icons.person_outline_rounded,
-                          'Edit Profile',
-                          CooliColors.primary,
-                          subtitle: 'Name, email, phone & address',
-                          onTap: _openEditProfile,
-                        ),
-                        _buildDivider(),
                         _buildMenuItem(
                           Icons.inventory_2_outlined,
                           'My Orders',
@@ -256,13 +224,13 @@ class _ProfileViewState extends State<ProfileView> {
                         _buildDivider(),
                         _buildMenuItem(
                           Icons.local_shipping_outlined,
-                          'My Shipments',
+                          'My Consignment',
                           CooliColors.primary,
                           onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const MyBookingsView(),
+                                builder: (context) => const MyShipmentsView(),
                               ),
                             );
                             // Navigator.push(
@@ -296,7 +264,7 @@ class _ProfileViewState extends State<ProfileView> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const MyShipmentsView(),
+                                builder: (context) => const MyBookingsView(),
                               ),
                             );
                           },
@@ -345,9 +313,9 @@ class _ProfileViewState extends State<ProfileView> {
                             );
                           },
                         ),
-                        _buildDivider(),
-                        _buildMenuItem(Icons.credit_card_outlined,
-                            'Payment Methods', Colors.indigo),
+                        // _buildDivider(),
+                        // _buildMenuItem(Icons.credit_card_outlined,
+                        //     'Payment Methods', Colors.indigo),
                         _buildDivider(),
                         _buildMenuItem(
                           Icons.account_balance_wallet_outlined,
@@ -362,15 +330,20 @@ class _ProfileViewState extends State<ProfileView> {
                             );
                           },
                         ),
-                        _buildDivider(),
-                        _buildMenuItem(Icons.notifications_none_rounded,
-                            'Notifications', Colors.amber.shade800),
+                        // _buildDivider(),
+                        // _buildMenuItem(Icons.notifications_none_rounded,
+                        //     'Notifications', Colors.amber.shade800),
                         _buildDivider(),
                         _buildMenuItem(Icons.help_outline_rounded,
                             'Help & Support', Colors.blueGrey),
                         _buildDivider(),
-                        _buildMenuItem(Icons.settings_outlined, 'Settings',
-                            Colors.grey.shade700),
+                        _buildMenuItem(
+                          Icons.settings_outlined,
+                          'Settings',
+                          Colors.grey.shade700,
+                          //  subtitle: 'Edit profile, About & account',
+                          onTap: _openSettings,
+                        ),
                         _buildDivider(),
                         _buildMenuItem(
                           Icons.logout_rounded,
@@ -589,7 +562,7 @@ class _ProfileViewState extends State<ProfileView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Delivery Addresses',
+                                'Delivery Address',
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,

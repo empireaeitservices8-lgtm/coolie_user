@@ -275,6 +275,13 @@ class SessionManager {
       await sp.remove(sp_keys.keyUseMobile);
       await sp.remove(sp_keys.keyEmail);
       await sp.remove(sp_keys.keyUserAddress);
+      await sp.remove(sp_keys.keyWalletBalance);
+      await sp.remove(sp_keys.keyWalletTransactions);
+      for (final key in sp.getKeys().toList()) {
+        if (key.startsWith('${sp_keys.keyWalletBalance}_')) {
+          await sp.remove(key);
+        }
+      }
 
       // Clear secure storage token
       await SpHelper.saveString(sp_keys.keyToken, '', secure: true);

@@ -58,4 +58,20 @@ class ProfileViewModel extends ViewModel {
       notifyListeners();
     }
   }
+
+  Future<bool> deleteAccount() async {
+    isLoading = true;
+    notifyListeners();
+    try {
+      final success = await _repo.deleteAccount();
+      if (success) {
+        _user = null;
+        notifyListeners();
+      }
+      return success;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
 }

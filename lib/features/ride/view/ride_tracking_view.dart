@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
+import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
@@ -11,7 +13,14 @@ import 'package:url_launcher/url_launcher.dart';
 class RideTrackingView extends StatefulWidget {
   static const String routeName = '/ride-tracking';
 
-  const RideTrackingView({super.key});
+  final RideRepo? rideRepo;
+  final Duration pollInterval;
+
+  const RideTrackingView({
+    super.key,
+    this.rideRepo,
+    this.pollInterval = const Duration(seconds: 5),
+  });
 
   @override
   State<RideTrackingView> createState() => _RideTrackingViewState();
@@ -23,6 +32,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
   final RideLocationService _locationService = RideLocationService();
 
   late RideViewModel _viewModel;
+  late final RideRepo _repo;
   late AnimationController _carAnimController;
   late Animation<double> _carProgress;
 
@@ -34,8 +44,12 @@ class _RideTrackingViewState extends State<RideTrackingView>
   double? _dropLng;
   double? _fare;
   String _paymentMethod = 'Cash';
-  String _driverPhone = '+91 98765 43210';
+  String _driverPhone = '';
   RideOption? _selectedOption;
+  int? _bookingId;
+  RideBookingData? _bookingData;
+  Timer? _bookingPollTimer;
+  bool _isRefreshingBooking = false;
 
   List<LatLng> _routePoints = [];
   LatLng? _currentCarPosition;
@@ -66,6 +80,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
   @override
   void initState() {
     super.initState();
+    _repo = widget.rideRepo ?? RideRepo();
 
     _carAnimController = AnimationController(
       vsync: this,
@@ -75,6 +90,63 @@ class _RideTrackingViewState extends State<RideTrackingView>
     _carProgress = Tween<double>(begin: 0.02, end: 0.98).animate(
       CurvedAnimation(parent: _carAnimController, curve: Curves.easeInOut),
     )..addListener(_updateCarPosition);
+  }
+
+  void _applyBookingData(RideBookingData data) {
+    _bookingData = data;
+    if (data.id > 0) {
+      _bookingId = data.id;
+    }
+    if (data.pickupAddress.trim().isNotEmpty) {
+      _pickupTitle = data.pickupAddress.trim();
+    }
+    if (data.dropAddress.trim().isNotEmpty) {
+      _dropTitle = data.dropAddress.trim();
+    }
+    if (data.pickupLatitude != 0.0) {
+      _pickupLat = data.pickupLatitude;
+    }
+    if (data.pickupLongitude != 0.0) {
+      _pickupLng = data.pickupLongitude;
+    }
+    if (data.dropLatitude != 0.0) {
+      _dropLat = data.dropLatitude;
+    }
+    if (data.dropLongitude != 0.0) {
+      _dropLng = data.dropLongitude;
+    }
+    final liveFare = data.finalFare ?? data.estimatedFare;
+    if (liveFare != null && liveFare > 0) {
+      _fare = liveFare;
+    }
+    final mobile = data.driverMobile?.trim() ?? '';
+    if (mobile.isNotEmpty) {
+      _driverPhone = mobile;
+    }
+  }
+
+  Future<void> _refreshBookingDetails() async {
+    final bookingId = _bookingId;
+    if (!mounted ||
+        _isRefreshingBooking ||
+        bookingId == null ||
+        bookingId <= 0) {
+      return;
+    }
+    _isRefreshingBooking = true;
+    try {
+      final latest = await _repo.fetchRideBookingDetails(bookingId);
+      if (!mounted || latest == null) return;
+      setState(() {
+        _applyBookingData(latest);
+      });
+      final st = latest.status.toLowerCase().trim();
+      if (st == 'completed' || st == 'cancelled') {
+        _bookingPollTimer?.cancel();
+      }
+    } finally {
+      _isRefreshingBooking = false;
+    }
   }
 
   @override
@@ -87,18 +159,24 @@ class _RideTrackingViewState extends State<RideTrackingView>
       if (args is Map) {
         _pickupTitle = args['pickup']?.toString() ?? 'Pickup Location';
         _dropTitle = args['drop']?.toString() ?? 'Destination';
-        _pickupLat = args['pickupLat'] as double?;
-        _pickupLng = args['pickupLng'] as double?;
-        _dropLat = args['dropLat'] as double?;
-        _dropLng = args['dropLng'] as double?;
-        _fare = args['fare'] as double?;
+        _pickupLat = (args['pickupLat'] as num?)?.toDouble();
+        _pickupLng = (args['pickupLng'] as num?)?.toDouble();
+        _dropLat = (args['dropLat'] as num?)?.toDouble();
+        _dropLng = (args['dropLng'] as num?)?.toDouble();
+        _fare = (args['fare'] as num?)?.toDouble();
         _paymentMethod = args['paymentMethod']?.toString() ?? 'Cash';
         _selectedOption = args['selectedOption'] as RideOption?;
+        final argBookingId = args['bookingId'];
+        if (argBookingId is int) {
+          _bookingId = argBookingId;
+        } else if (argBookingId != null) {
+          _bookingId = int.tryParse(argBookingId.toString());
+        }
         final bookingData = args['bookingData'];
-        final argPhone = args['driverPhone']?.toString().trim() ??
-            (bookingData is RideBookingData
-                ? bookingData.driverMobile?.trim()
-                : null);
+        if (bookingData is RideBookingData) {
+          _applyBookingData(bookingData);
+        }
+        final argPhone = args['driverPhone']?.toString().trim();
         if (argPhone != null && argPhone.isNotEmpty) {
           _driverPhone = argPhone;
         }
@@ -110,6 +188,15 @@ class _RideTrackingViewState extends State<RideTrackingView>
       _dropLng ??= _viewModel.dropLng ?? 76.3419;
 
       _loadRouteAndInitTracking();
+
+      if (_bookingId != null && _bookingId! > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _refreshBookingDetails();
+        });
+        _bookingPollTimer = Timer.periodic(widget.pollInterval, (_) {
+          _refreshBookingDetails();
+        });
+      }
     }
   }
 
@@ -330,6 +417,8 @@ class _RideTrackingViewState extends State<RideTrackingView>
 
     // Moving Driver Car Marker along real road route
     if (_currentCarPosition != null) {
+      final dName = _resolvedDriverName();
+      final vLabel = _resolvedVehicleLabel();
       markers.add(
         Marker(
           markerId: const MarkerId('driver_car'),
@@ -339,7 +428,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
           anchor: const Offset(0.5, 0.5),
           icon:
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
-          infoWindow: const InfoWindow(title: 'Rahul Kumar (Toyota Etios)'),
+          infoWindow: InfoWindow(title: '$dName ($vLabel)'),
         ),
       );
     }
@@ -365,10 +454,38 @@ class _RideTrackingViewState extends State<RideTrackingView>
 
   @override
   void dispose() {
+    _bookingPollTimer?.cancel();
     _carProgress.removeListener(_updateCarPosition);
     _carAnimController.dispose();
     _mapController?.dispose();
     super.dispose();
+  }
+
+  String _resolvedDriverName() {
+    final name = _bookingData?.driverName?.trim() ?? '';
+    return name.isNotEmpty ? name : 'Assigned Driver';
+  }
+
+  String _resolvedVehicleLabel() {
+    final vName = _bookingData?.vehicleTypeName?.trim() ?? '';
+    if (vName.isNotEmpty) return vName;
+    return _selectedOption?.name ?? 'Vehicle';
+  }
+
+  String _resolvedStatusLabel() {
+    final display = _bookingData?.statusDisplay?.trim() ?? '';
+    if (display.isNotEmpty) return display;
+    final status = _bookingData?.status.trim() ?? '';
+    if (status.isEmpty) return 'On the way';
+    return status
+        .split('_')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
+  String _formatFareText(double fare) {
+    return fare % 1 == 0 ? '₹${fare.toStringAsFixed(0)}' : '₹${fare.toStringAsFixed(2)}';
   }
 
   @override
@@ -485,9 +602,9 @@ class _RideTrackingViewState extends State<RideTrackingView>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                'On the way',
-                                style: TextStyle(
+                              Text(
+                                _resolvedStatusLabel(),
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
@@ -596,44 +713,70 @@ class _RideTrackingViewState extends State<RideTrackingView>
                         ),
                       ),
                       const SizedBox(width: 14),
-                      // Driver Name, Star Rating & Vehicle
+                      // Driver Name, Status & Vehicle
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              children: const [
-                                Text(
-                                  'Rahul Kumar',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
-                                    letterSpacing: -0.2,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _resolvedDriverName(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                      letterSpacing: -0.2,
+                                    ),
                                   ),
                                 ),
-                                SizedBox(width: 8),
-                                Icon(Icons.star_rounded,
-                                    color: Color(0xFFF59E0B), size: 18),
-                                SizedBox(width: 2),
-                                Text(
-                                  '4.9',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                        color: const Color(0xFFA7F3D0)),
+                                  ),
+                                  child: Text(
+                                    _resolvedStatusLabel(),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF047857),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              '${_selectedOption?.name ?? "Toyota Etios"}  •  KL 07 AB 1234',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w500,
-                              ),
+                            Builder(
+                              builder: (context) {
+                                final vehicleLabel = _resolvedVehicleLabel();
+                                final vehicleNumber =
+                                    _bookingData?.vehicleNumber?.trim() ?? '';
+                                final driverMobile = _driverPhone.trim();
+                                final parts = <String>[
+                                  vehicleLabel,
+                                  if (vehicleNumber.isNotEmpty) vehicleNumber,
+                                  if (driverMobile.isNotEmpty) driverMobile,
+                                ];
+                                return Text(
+                                  parts.join('  •  '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
@@ -643,55 +786,82 @@ class _RideTrackingViewState extends State<RideTrackingView>
 
                   const SizedBox(height: 16),
 
-                  // ETA Banner: "Arriving in 4 min"
+                  // ETA / Distance / Fare Banner
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 12),
                     decoration: BoxDecoration(
                       color: const Color(0xFFEEF2FF),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Center(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: Color(0xFF1E1B4B),
-                            fontWeight: FontWeight.w600,
-                          ),
-                          children: [
-                            const TextSpan(text: 'Arriving in '),
-                            const TextSpan(
-                              text: '4 min',
-                              style: TextStyle(
-                                color: Color(0xFF4F46E5),
-                                fontWeight: FontWeight.w800,
+                      child: Builder(
+                        builder: (context) {
+                          final travelMin = _bookingData?.estimatedTravelTime;
+                          final distKm = _bookingData?.distanceKm;
+                          final effectiveFare = _bookingData?.finalFare ??
+                              _bookingData?.estimatedFare ??
+                              _fare;
+
+                          return RichText(
+                            textAlign: TextAlign.center,
+                            text: TextSpan(
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF1E1B4B),
+                                fontWeight: FontWeight.w600,
                               ),
-                            ),
-                            if (_fare != null) ...[
-                              const TextSpan(text: '  •  '),
-                              TextSpan(
-                                text: '₹${_fare!.toStringAsFixed(0)}',
-                                style: const TextStyle(
-                                  color: Color(0xFF059669),
-                                  fontWeight: FontWeight.w800,
+                              children: [
+                                if (travelMin != null && travelMin > 0) ...[
+                                  const TextSpan(text: 'Arriving in '),
+                                  TextSpan(
+                                    text: '$travelMin min',
+                                    style: const TextStyle(
+                                      color: Color(0xFF4F46E5),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ] else
+                                  TextSpan(
+                                    text: _resolvedStatusLabel(),
+                                    style: const TextStyle(
+                                      color: Color(0xFF4F46E5),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                if (distKm != null && distKm > 0) ...[
+                                  const TextSpan(text: '  •  '),
+                                  TextSpan(
+                                    text: '${distKm.toStringAsFixed(2)} km',
+                                  ),
+                                ],
+                                if (effectiveFare != null) ...[
+                                  const TextSpan(text: '  •  '),
+                                  TextSpan(
+                                    text: _formatFareText(effectiveFare),
+                                    style: const TextStyle(
+                                      color: Color(0xFF059669),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                                const TextSpan(text: '  •  '),
+                                TextSpan(
+                                  text: _paymentMethod,
+                                  style: TextStyle(
+                                    color: _paymentMethod == 'Coolie Wallet'
+                                        ? Colors.purple
+                                        : (_paymentMethod == 'UPI'
+                                            ? const Color(0xFF2563EB)
+                                            : const Color(0xFF16A34A)),
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                              ),
-                            ],
-                            const TextSpan(text: '  •  '),
-                            TextSpan(
-                              text: _paymentMethod,
-                              style: TextStyle(
-                                color: _paymentMethod == 'Coolie Wallet'
-                                    ? Colors.purple
-                                    : (_paymentMethod == 'UPI'
-                                        ? const Color(0xFF2563EB)
-                                        : const Color(0xFF16A34A)),
-                                fontWeight: FontWeight.w800,
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -880,7 +1050,12 @@ class _RideTrackingViewState extends State<RideTrackingView>
                       Expanded(
                         child: _buildActionTile(
                           icon: Icons.pin_rounded,
-                          label: 'OTP: 4219',
+                          label: _bookingData?.otpVerified == true
+                              ? 'OTP Verified'
+                              : ((_bookingData?.startOtp?.trim().isNotEmpty ==
+                                      true)
+                                  ? 'OTP: ${_bookingData!.startOtp!.trim()}'
+                                  : 'OTP: Pending'),
                           isHighlighted: true,
                           onTap: () {},
                         ),

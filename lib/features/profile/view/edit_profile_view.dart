@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/profile/view_model/profile_view_model.dart';
 import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
@@ -23,10 +22,7 @@ class _EditProfileViewState extends State<EditProfileView> {
   late final TextEditingController _emailController;
   late final TextEditingController _addressController;
 
-  final FocusNode _nameFocusNode = FocusNode();
-  final FocusNode _phoneFocusNode = FocusNode();
   final FocusNode _emailFocusNode = FocusNode();
-  final FocusNode _addressFocusNode = FocusNode();
 
   String? _selectedImagePath;
   bool _isSaving = false;
@@ -47,10 +43,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     _addressController = TextEditingController(text: user?.address ?? '');
     _selectedImagePath = user?.profilePhoto;
 
-    _nameFocusNode.addListener(() => setState(() {}));
-    _phoneFocusNode.addListener(() => setState(() {}));
     _emailFocusNode.addListener(() => setState(() {}));
-    _addressFocusNode.addListener(() => setState(() {}));
   }
 
   @override
@@ -59,149 +52,32 @@ class _EditProfileViewState extends State<EditProfileView> {
     _phoneController.dispose();
     _emailController.dispose();
     _addressController.dispose();
-    _nameFocusNode.dispose();
-    _phoneFocusNode.dispose();
     _emailFocusNode.dispose();
-    _addressFocusNode.dispose();
     super.dispose();
   }
 
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: source,
-        maxWidth: 800,
-        maxHeight: 800,
-        imageQuality: 85,
-      );
-      if (picked != null) {
-        setState(() {
-          _selectedImagePath = picked.path;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error picking image: $e');
-    }
-  }
-
-  void _showImagePickerSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Profile Photo',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: CooliColors.textDark,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: CooliColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.camera_alt_rounded,
-                        color: CooliColors.primary),
-                  ),
-                  title: const Text('Take Photo',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _pickImage(ImageSource.camera);
-                  },
-                ),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.photo_library_rounded,
-                        color: Colors.green),
-                  ),
-                  title: const Text('Choose from Gallery',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _pickImage(ImageSource.gallery);
-                  },
-                ),
-                if (_selectedImagePath != null && _selectedImagePath!.isNotEmpty)
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.delete_outline_rounded,
-                          color: Colors.red),
-                    ),
-                    title: const Text('Remove Photo',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, color: Colors.red)),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      setState(() {
-                        _selectedImagePath = '';
-                      });
-                    },
-                  ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Future<void> _handleSave() async {
-    final name = _nameController.text.trim();
+    final user = context.read<ProfileViewModel>().user;
+    final name = (user?.fullName.trim().isNotEmpty ?? false)
+        ? user!.fullName.trim()
+        : _nameController.text.trim();
     final email = _emailController.text.trim();
-    final phone = _phoneController.text.trim();
-    final address = _addressController.text.trim();
+    final phone = user?.phoneNumber.trim() ?? _phoneController.text.trim();
+    final address = user?.address?.trim() ?? _addressController.text.trim();
 
-    if (name.isEmpty) {
+    if (email.isEmpty) {
       showCooliToast(
         context,
-        message: 'Please enter your full name',
+        message: 'Please enter your email address',
         icon: Icons.error_outline_rounded,
         iconColor: Colors.redAccent,
       );
-      _nameFocusNode.requestFocus();
+      _emailFocusNode.requestFocus();
       return;
     }
 
-    if (email.isNotEmpty && (!email.contains('@') || !email.contains('.'))) {
+    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+    if (!emailRegex.hasMatch(email)) {
       showCooliToast(
         context,
         message: 'Please enter a valid email address',
@@ -217,14 +93,13 @@ class _EditProfileViewState extends State<EditProfileView> {
     });
 
     try {
-      final success =
-          await context.read<ProfileViewModel>().updateUserProfile(
-                fullName: name,
-                email: email,
-                phoneNumber: phone,
-                address: address,
-                profilePhoto: _selectedImagePath,
-              );
+      final success = await context.read<ProfileViewModel>().updateUserProfile(
+            fullName: name,
+            email: email,
+            phoneNumber: phone,
+            address: address,
+            profilePhoto: _selectedImagePath,
+          );
 
       if (mounted) {
         try {
@@ -234,7 +109,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         if (success) {
           showCooliToast(
             context,
-            message: 'Profile updated successfully',
+            message: 'Email updated successfully',
             icon: Icons.check_circle_rounded,
             iconColor: CooliColors.success,
           );
@@ -295,76 +170,57 @@ class _EditProfileViewState extends State<EditProfileView> {
             key: _formKey,
             child: Column(
               children: [
-                // 1. Avatar Picker Section
+                // 1. Read-only Avatar Section
                 Center(
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 104,
-                        height: 104,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: CooliColors.primaryGradient,
-                          boxShadow: [
-                            BoxShadow(
-                              color: CooliColors.primary.withValues(alpha: 0.25),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                          border: Border.all(color: Colors.white, width: 3.5),
+                  child: Container(
+                    width: 104,
+                    height: 104,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: CooliColors.primaryGradient,
+                      boxShadow: [
+                        BoxShadow(
+                          color: CooliColors.primary.withValues(alpha: 0.25),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
                         ),
-                        child: ClipOval(
-                          child: _buildAvatarImage(initials),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: _showImagePickerSheet,
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: CooliColors.primary,
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white, width: 2.5),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              size: 17,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _showImagePickerSheet,
-                  child: const Text(
-                    'Change Profile Photo',
-                    style: TextStyle(
-                      color: CooliColors.primary,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
+                      ],
+                      border: Border.all(color: Colors.white, width: 3.5),
+                    ),
+                    child: ClipOval(
+                      child: _buildAvatarImage(initials),
                     ),
                   ),
                 ),
 
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
+
+                // Container(
+                //   padding:
+                //       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                //   decoration: BoxDecoration(
+                //     color: CooliColors.primarySoft,
+                //     borderRadius: BorderRadius.circular(20),
+                //   ),
+                //   child: const Row(
+                //     mainAxisSize: MainAxisSize.min,
+                //     children: [
+                //       Icon(Icons.info_outline_rounded,
+                //           size: 14, color: CooliColors.primary),
+                //       SizedBox(width: 6),
+                //       Text(
+                //         'Only your email address can be edited',
+                //         style: TextStyle(
+                //           fontSize: 12,
+                //           fontWeight: FontWeight.w600,
+                //           color: CooliColors.primary,
+                //         ),
+                //       ),
+                //     ],
+                //   ),
+                // ),
+
+                // const SizedBox(height: 18),
 
                 // 2. Personal Information Card
                 Container(
@@ -391,32 +247,30 @@ class _EditProfileViewState extends State<EditProfileView> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Full Name
+                      // Full Name (non-editable)
                       _buildFormField(
                         label: 'Full Name',
-                        hintText: 'Enter your full name',
+                        hintText: 'Not provided',
                         controller: _nameController,
-                        focusNode: _nameFocusNode,
                         prefixIcon: Icons.person_outline_rounded,
-                        keyboardType: TextInputType.name,
-                        textCapitalization: TextCapitalization.words,
+                        readOnly: true,
                       ),
 
                       const SizedBox(height: 16),
 
-                      // Phone Number (with verified badge)
+                      // Phone Number (non-editable, with verified badge)
                       _buildFormField(
                         label: 'Mobile Number',
-                        hintText: 'Enter your phone number',
+                        hintText: 'Not provided',
                         controller: _phoneController,
-                        focusNode: _phoneFocusNode,
                         prefixIcon: Icons.phone_iphone_rounded,
-                        keyboardType: TextInputType.phone,
+                        readOnly: true,
                         suffixWidget: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Row(
@@ -440,7 +294,7 @@ class _EditProfileViewState extends State<EditProfileView> {
 
                       const SizedBox(height: 16),
 
-                      // Email Address
+                      // Email Address (editable)
                       _buildFormField(
                         label: 'Email Address',
                         hintText: 'Enter your email address',
@@ -452,16 +306,15 @@ class _EditProfileViewState extends State<EditProfileView> {
 
                       const SizedBox(height: 16),
 
-                      // Address
-                      _buildFormField(
-                        label: 'Home / Delivery Address',
-                        hintText: 'Enter your primary address',
-                        controller: _addressController,
-                        focusNode: _addressFocusNode,
-                        prefixIcon: Icons.location_on_outlined,
-                        keyboardType: TextInputType.streetAddress,
-                        maxLines: 2,
-                      ),
+                      // Address (non-editable)
+                      // _buildFormField(
+                      //   label: 'Home / Delivery Address',
+                      //   hintText: 'Not provided',
+                      //   controller: _addressController,
+                      //   prefixIcon: Icons.location_on_outlined,
+                      //   maxLines: 2,
+                      //   readOnly: true,
+                      // ),
                     ],
                   ),
                 ),
@@ -566,34 +419,51 @@ class _EditProfileViewState extends State<EditProfileView> {
     required String label,
     required String hintText,
     required TextEditingController controller,
-    required FocusNode focusNode,
     required IconData prefixIcon,
+    FocusNode? focusNode,
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization textCapitalization = TextCapitalization.none,
     int maxLines = 1,
+    bool readOnly = false,
     Widget? suffixWidget,
   }) {
-    final isFocused = focusNode.hasFocus;
+    final isFocused = !readOnly && (focusNode?.hasFocus ?? false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF64748B),
-          ),
+        Row(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            if (readOnly) ...[
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 13,
+                color: Color(0xFF94A3B8),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 6),
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: readOnly ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isFocused ? CooliColors.primary : const Color(0xFFE2E8F0),
+              color: isFocused
+                  ? CooliColors.primary
+                  : (readOnly
+                      ? const Color(0xFFE2E8F0)
+                      : CooliColors.primary.withValues(alpha: 0.35)),
               width: isFocused ? 1.8 : 1.2,
             ),
             boxShadow: isFocused
@@ -618,9 +488,8 @@ class _EditProfileViewState extends State<EditProfileView> {
                 child: Icon(
                   prefixIcon,
                   size: 20,
-                  color: isFocused
-                      ? CooliColors.primary
-                      : const Color(0xFF94A3B8),
+                  color:
+                      isFocused ? CooliColors.primary : const Color(0xFF94A3B8),
                 ),
               ),
               const SizedBox(width: 10),
@@ -628,13 +497,17 @@ class _EditProfileViewState extends State<EditProfileView> {
                 child: TextField(
                   controller: controller,
                   focusNode: focusNode,
+                  enabled: !readOnly,
+                  readOnly: readOnly,
                   keyboardType: keyboardType,
                   textCapitalization: textCapitalization,
                   maxLines: maxLines,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: CooliColors.textDark,
+                    color: readOnly
+                        ? const Color(0xFF64748B)
+                        : CooliColors.textDark,
                   ),
                   decoration: InputDecoration(
                     hintText: hintText,

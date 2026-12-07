@@ -86,7 +86,7 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
         title: Row(
           children: [
             const Text(
-              'My Shipments',
+              'My Consignment',
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,

@@ -184,16 +184,6 @@ const List<HomeServiceItem> initialHomeServices = [
         serviceName: 'ride',
         serviceDisplayName: 'Ride',
       ),
-      HomeVehicleTypeItem(
-        id: 24,
-        serviceId: 8,
-        name: 'BMW',
-        description: 'VIP RIDE',
-        icon: '',
-        isActive: true,
-        serviceName: 'ride',
-        serviceDisplayName: 'Ride',
-      ),
     ],
   ),
   HomeServiceItem(

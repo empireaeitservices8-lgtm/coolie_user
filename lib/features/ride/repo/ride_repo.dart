@@ -185,6 +185,31 @@ class RideRepo {
     return null;
   }
 
+  /// Fetch Ride Booking Details: GET /ride/bookings/{booking_id}/
+  Future<RideBookingData?> fetchRideBookingDetails(int bookingId) async {
+    try {
+      final response = await _dio.get(
+        '$urlRideBookings$bookingId/',
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      if (response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        if (map['booking'] is Map) {
+          return RideBookingData.fromJson(
+              Map<String, dynamic>.from(map['booking'] as Map));
+        }
+        return RideBookingData.fromJson(map);
+      }
+    } catch (e) {
+      debugPrint('[RideRepo] fetchRideBookingDetails error: $e');
+    }
+    return null;
+  }
+
   /// Fetch User Ride Bookings: GET /ride/bookings/list/?user_id={userId}
   Future<List<RideBookingData>> fetchRideBookings({int? userId}) async {
     final uid = (userId != null && userId > 0) ? userId : 1;

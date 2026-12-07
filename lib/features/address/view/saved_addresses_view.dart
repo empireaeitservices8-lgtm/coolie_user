@@ -107,7 +107,7 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
         title: Row(
           children: [
             const Text(
-              'Saved Addresses',
+              'Saved Address',
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
@@ -115,33 +115,33 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
                 letterSpacing: -0.3,
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.purple.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${addresses.length}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.purple,
-                ),
-              ),
-            ),
+            // const SizedBox(width: 8),
+            // Container(
+            //   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            //   decoration: BoxDecoration(
+            //     color: Colors.purple.withValues(alpha: 0.12),
+            //     borderRadius: BorderRadius.circular(12),
+            //   ),
+            //   child: Text(
+            //     '${addresses.length}',
+            //     style: const TextStyle(
+            //       fontSize: 12,
+            //       fontWeight: FontWeight.w700,
+            //       color: Colors.purple,
+            //     ),
+            //   ),
+            // ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh Addresses',
-            icon:
-                const Icon(Icons.refresh_rounded, color: CooliColors.textDark),
-            onPressed: () => context.read<AddressViewModel>().fetchAddresses(),
-          ),
-          const SizedBox(width: 4),
-        ],
+        // actions: [
+        //   IconButton(
+        //     tooltip: 'Refresh Addresses',
+        //     icon:
+        //         const Icon(Icons.refresh_rounded, color: CooliColors.textDark),
+        //     onPressed: () => context.read<AddressViewModel>().fetchAddresses(),
+        //   ),
+        //   const SizedBox(width: 4),
+        // ],
       ),
       body: RefreshIndicator(
         color: Colors.purple,
@@ -183,19 +183,19 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        onPressed: () {
-          _showAddOptionsBottomSheet(context);
-        },
-        icon: const Icon(Icons.add_location_alt_rounded),
-        label: const Text(
-          'Add Address',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-        ),
-      ),
+      // floatingActionButton: FloatingActionButton.extended(
+      //   backgroundColor: Colors.purple,
+      //   foregroundColor: Colors.white,
+      //   elevation: 4,
+      //   onPressed: () {
+      //     _showAddOptionsBottomSheet(context);
+      //   },
+      //   icon: const Icon(Icons.add_location_alt_rounded),
+      //   label: const Text(
+      //     'Add Address',
+      //     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+      //   ),
+      // ),
     );
   }
 
@@ -249,7 +249,6 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
               // Option 1: Google Map
@@ -307,51 +306,51 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
                 ),
               ),
 
-              const SizedBox(width: 12),
+              // const SizedBox(width: 12),
 
-              // Option 2: Type Manually
-              Expanded(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => _navigateToAdd(openMap: false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 14, horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: CooliColors.border),
-                      ),
-                      child: const Column(
-                        children: [
-                          Icon(Icons.edit_note_rounded,
-                              color: CooliColors.textDark, size: 22),
-                          SizedBox(height: 6),
-                          Text(
-                            'Type Manually',
-                            style: TextStyle(
-                              color: CooliColors.textDark,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Enter street, city, pin',
-                            style: TextStyle(
-                              color: CooliColors.textMuted,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              // // Option 2: Type Manually
+              // Expanded(
+              //   child: Material(
+              //     color: Colors.transparent,
+              //     child: InkWell(
+              //       borderRadius: BorderRadius.circular(14),
+              //       onTap: () => _navigateToAdd(openMap: false),
+              //       child: Container(
+              //         padding: const EdgeInsets.symmetric(
+              //             vertical: 14, horizontal: 12),
+              //         decoration: BoxDecoration(
+              //           color: const Color(0xFFF1F5F9),
+              //           borderRadius: BorderRadius.circular(14),
+              //           border: Border.all(color: CooliColors.border),
+              //         ),
+              //         child: const Column(
+              //           children: [
+              //             Icon(Icons.edit_note_rounded,
+              //                 color: CooliColors.textDark, size: 22),
+              //             SizedBox(height: 6),
+              //             Text(
+              //               'Type Manually',
+              //               style: TextStyle(
+              //                 color: CooliColors.textDark,
+              //                 fontSize: 12.5,
+              //                 fontWeight: FontWeight.w700,
+              //               ),
+              //               textAlign: TextAlign.center,
+              //             ),
+              //             SizedBox(height: 2),
+              //             Text(
+              //               'Enter street, city, pin',
+              //               style: TextStyle(
+              //                 color: CooliColors.textMuted,
+              //                 fontSize: 10,
+              //               ),
+              //             ),
+              //           ],
+              //         ),
+              //       ),
+              //     ),
+              //   ),
+              // ),
             ],
           ),
         ],
@@ -361,7 +360,9 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
 
   // Filter Chips Bar
   Widget _buildFilterChips(AddressViewModel addressVM) {
-    final filters = ['All', 'Home', 'Work', 'Other'];
+    final filters = [
+      'All',
+    ];
     return Row(
       children: filters.map((f) {
         final isSelected = addressVM.activeFilter == f;

@@ -13,6 +13,7 @@ import 'package:cooli/features/profile/view_model/profile_view_model.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/features/auth/view_model/auth_view_model.dart';
 import 'package:cooli/features/dashboard/model/dashboard_model.dart';
+import 'package:cooli/features/dashboard/view/service_sub_categories_view.dart';
 import 'package:cooli/services/session_manager.dart';
 
 class HomeView extends StatefulWidget {
@@ -387,673 +388,575 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               return '${word[0].toUpperCase()}${word.substring(1)}';
             }).join(' ');
 
-              return RefreshIndicator(
-                  color: const Color(0xFF2563EB),
-                  onRefresh: () async {
-                    try {
-                      await context.read<ProfileViewModel>().loadUser();
-                    } catch (_) {}
-                    await Future.wait([
-                      vm.refreshUserData(),
-                      vm.fetchHomeScreen(),
-                    ]);
-                    await _loadInitialUserName();
-                  },
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18.0, vertical: 12.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 1. Top Header: "Good Morning" & User Name 👋 & Notification + Avatar
-                        FadeTransition(
-                          opacity: _headerFade,
-                          child: SlideTransition(
-                            position: _headerSlide,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _getTimeBasedGreeting(),
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        color: Color(0xFF64748B),
-                                        fontWeight: FontWeight.w500,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            maxWidth: MediaQuery.of(context)
-                                                    .size
-                                                    .width *
-                                                0.55,
-                                          ),
-                                          child: Text(
-                                            displayName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 22,
-                                              fontWeight: FontWeight.w900,
-                                              color: Color(0xFF0F172A),
-                                              letterSpacing: -0.5,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        AnimatedBuilder(
-                                          animation: _handWaveController,
-                                          builder: (context, child) =>
-                                              Transform.rotate(
-                                            angle: _handWaveAngle.value,
-                                            alignment: Alignment.bottomRight,
-                                            child: child,
-                                          ),
-                                          child: const Text('👋',
-                                              style: TextStyle(fontSize: 20)),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  children: [
-                                    // Notification Button
-                                    GestureDetector(
-                                      onTap: () {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content:
-                                                Text('No new notifications'),
-                                            duration: Duration(seconds: 1),
-                                          ),
-                                        );
-                                      },
-                                      child: Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                              color: const Color(0xFFE2E8F0)),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black
-                                                  .withValues(alpha: 0.04),
-                                              blurRadius: 8,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ],
-                                        ),
-                                        child: Stack(
-                                          alignment: Alignment.center,
-                                          children: [
-                                            const Icon(
-                                              Icons.notifications_none_rounded,
-                                              color: Color(0xFF1E293B),
-                                              size: 22,
-                                            ),
-                                            Positioned(
-                                              top: 10,
-                                              right: 11,
-                                              child: Container(
-                                                width: 7,
-                                                height: 7,
-                                                decoration: const BoxDecoration(
-                                                  color: Color(0xFFEF4444),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    // User Avatar -> Navigates to Profile
-                                    GestureDetector(
-                                      onTap: () async {
-                                        await Navigator.pushNamed(
-                                            context, ProfileView.routeName);
-                                        if (mounted) {
-                                          _loadInitialUserName();
-                                          vm.refreshUserData();
-                                        }
-                                      },
-                                      child: Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                              color: const Color(0xFFE2E8F0),
-                                              width: 1.5),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black
-                                                  .withValues(alpha: 0.04),
-                                              blurRadius: 6,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ],
-                                        ),
-                                        child: ClipOval(
-                                          child: Image.asset(
-                                            'assets/images/home_user_avatar.png',
-                                            fit: BoxFit.cover,
-                                            filterQuality: FilterQuality.high,
-                                            errorBuilder: (_, __, ___) =>
-                                                const Icon(
-                                              Icons.person_rounded,
-                                              color: Color(0xFF4F46E5),
-                                              size: 26,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // 2. Search Bar
-                        FadeTransition(
-                          opacity: _searchFade,
-                          child: SlideTransition(
-                            position: _searchSlide,
-                            child: Container(
-                              height: 50,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(25),
-                                border:
-                                    Border.all(color: const Color(0xFFE2E8F0)),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.02),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                children: const [
-                                  Icon(
-                                    Icons.search_rounded,
-                                    color: Color(0xFF94A3B8),
-                                    size: 22,
-                                  ),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: TextField(
-                                      decoration: InputDecoration(
-                                        hintText: 'Search services...',
-                                        hintStyle: TextStyle(
-                                          fontSize: 14,
-                                          color: Color(0xFF94A3B8),
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                        border: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                        focusedBorder: InputBorder.none,
-                                        errorBorder: InputBorder.none,
-                                        disabledBorder: InputBorder.none,
-                                        filled: false,
-                                        fillColor: Colors.transparent,
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // 3. Hero Carousel: 4 Animated Service Banners with Floating Suspension & Indicator Dots
-                        FadeTransition(
-                          opacity: _heroFade,
-                          child: ScaleTransition(
-                            scale: _heroScale,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  height: 142,
-                                  child: PageView.builder(
-                                    controller: _bannerController,
-                                    onPageChanged: (index) {
-                                      setState(() {
-                                        _currentBannerIndex = index;
-                                      });
-                                    },
-                                    itemCount: _bannerItems.length,
-                                    itemBuilder: (context, index) {
-                                      final item = _bannerItems[index];
-                                      return GestureDetector(
-                                        onTap: () {
-                                          Navigator.pushNamed(
-                                              context, item.routeName);
-                                        },
-                                        child: Container(
-                                          width: double.infinity,
-                                          height: 142,
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: item.gradientColors,
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(22),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: item.accentColor
-                                                    .withValues(alpha: 0.10),
-                                                blurRadius: 14,
-                                                offset: const Offset(0, 4),
-                                              ),
-                                            ],
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 16.0,
-                                                vertical: 14.0),
-                                            child: Row(
-                                              children: [
-                                                Expanded(
-                                                  flex: 6,
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.center,
-                                                    children: [
-                                                      Text(
-                                                        item.title,
-                                                        style: TextStyle(
-                                                          color: item.textColor,
-                                                          fontSize: 16,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                          height: 1.25,
-                                                          letterSpacing: -0.3,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(height: 12),
-                                                      Container(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                horizontal: 14,
-                                                                vertical: 6),
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color:
-                                                              item.accentColor,
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(20),
-                                                          boxShadow: [
-                                                            BoxShadow(
-                                                              color: item
-                                                                  .accentColor
-                                                                  .withValues(
-                                                                      alpha:
-                                                                          0.3),
-                                                              blurRadius: 6,
-                                                              offset:
-                                                                  const Offset(
-                                                                      0, 2),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                        child: Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Text(
-                                                              item.buttonText,
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: Colors
-                                                                    .white,
-                                                                fontSize: 11,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                              ),
-                                                            ),
-                                                            const SizedBox(
-                                                                width: 4),
-                                                            const Icon(
-                                                              Icons
-                                                                  .arrow_forward_rounded,
-                                                              size: 12,
-                                                              color:
-                                                                  Colors.white,
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                // 3D HD Clean Asset with Floating Suspension Animation
-                                                Expanded(
-                                                  flex: 5,
-                                                  child: Center(
-                                                    child: AnimatedBuilder(
-                                                      animation:
-                                                          _heroTruckFloat,
-                                                      builder:
-                                                          (context, child) =>
-                                                              Transform
-                                                                  .translate(
-                                                        offset: Offset(
-                                                            0,
-                                                            _heroTruckFloat
-                                                                .value),
-                                                        child: child,
-                                                      ),
-                                                      child: Image.asset(
-                                                        item.imagePath,
-                                                        fit: BoxFit.contain,
-                                                        filterQuality:
-                                                            FilterQuality.high,
-                                                        errorBuilder:
-                                                            (_, __, ___) =>
-                                                                item.fallbackImagePath !=
-                                                                        null
-                                                                    ? Image
-                                                                        .asset(
-                                                                        item.fallbackImagePath!,
-                                                                        fit: BoxFit
-                                                                            .contain,
-                                                                      )
-                                                                    : const SizedBox
-                                                                        .shrink(),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                // Modern Animated Carousel Dots Indicator
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: List.generate(
-                                    _bannerItems.length,
-                                    (dotIndex) {
-                                      final isSelected =
-                                          dotIndex == _currentBannerIndex;
-                                      return AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 300),
-                                        curve: Curves.easeInOut,
-                                        margin: const EdgeInsets.symmetric(
-                                            horizontal: 3),
-                                        width: isSelected ? 22 : 6,
-                                        height: 5,
-                                        decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? _bannerItems[
-                                                      _currentBannerIndex]
-                                                  .accentColor
-                                              : const Color(0xFFCBD5E1),
-                                          borderRadius:
-                                              BorderRadius.circular(3),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        // 4. 2x2 Service Cards Grid with Staggered Right-to-Left Cascade Entrance
-                        GridView.count(
-                          crossAxisCount: 2,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: 0.96,
-                          children: [
-                            // 2. Rides / Uber (2nd: Right-to-Left Slide & Cruising Glide)
-                            FadeTransition(
-                              opacity: _rideFade,
-                              child: SlideTransition(
-                                position: _rideSlide,
-                                child: _InteractiveServiceCard(
-                                  title: 'Rides',
-                                  subtitle: 'Cabs, Bike & Auto',
-                                  imagePath:
-                                      'assets/images/dash_ride_car_clean.png',
-                                  fallbackIcon:
-                                      Icons.directions_car_filled_rounded,
-                                  bgColor: const Color(0xFFF0FDF4),
-                                  borderColor: const Color(0xFFDCFCE7),
-                                  textColor: const Color(0xFF15803D),
-                                  animationType: CardAnimationType.ride,
-                                  onTap: () => Navigator.pushNamed(
-                                      context, RideVehicleSelectionView.routeName),
-                                ),
-                              ),
-                            ),
-
-                            // 3. Truck & Courier (3rd: Right-to-Left Slide & Suspension Hop)
-                            FadeTransition(
-                              opacity: _courierFade,
-                              child: SlideTransition(
-                                position: _courierSlide,
-                                child: _InteractiveServiceCard(
-                                  title: "Consignment",
-                                  // title: 'Truck & Courier',
-                                  subtitle: 'Mini-Trucks & Cargo',
-                                  imagePath:
-                                      'assets/images/dash_courier_van_clean.png',
-                                  fallbackIcon: Icons.local_shipping_rounded,
-                                  bgColor: const Color(0xFFEFF6FF),
-                                  borderColor: const Color(0xFFDBEAFE),
-                                  textColor: const Color(0xFF1D4ED8),
-                                  animationType: CardAnimationType.courier,
-                                  onTap: () => Navigator.pushNamed(
-                                      context, PorterHomeView.routeName),
-                                ),
-                              ),
-                            ),
-
-                            // 4. BlackBuck (4th: Right-to-Left Slide & Heavy Diesel Rumble)
-                            FadeTransition(
-                              opacity: _blackbuckFade,
-                              child: SlideTransition(
-                                position: _blackbuckSlide,
-                                child: _InteractiveServiceCard(
-                                  title: 'Hire Truck',
-                                  subtitle: 'Full Truckload (FTL)',
-                                  imagePath:
-                                      'assets/images/dash_blackbuck_clean.png',
-                                  fallbackIcon: Icons.local_shipping_rounded,
-                                  bgColor: const Color(0xFFF0FDFA),
-                                  borderColor: const Color(0xFFCCFBF1),
-                                  textColor: const Color(0xFF0F766E),
-                                  animationType: CardAnimationType.truck,
-                                  onTap: () => Navigator.pushNamed(context,
-                                      BlackbuckFindLoadsView.routeName),
-                                ),
-                              ),
-                            ),
-                            // 1. E-Commerce (1st: Right-to-Left Slide & Levitation)
-                            FadeTransition(
-                              opacity: _ecomFade,
-                              child: SlideTransition(
-                                position: _ecomSlide,
-                                child: _InteractiveServiceCard(
-                                  title: 'E-Commerce',
-                                  subtitle: 'Sand & Bricks',
-                                  imagePath:
-                                      'assets/images/dash_ecom_bricks_clean.png',
-                                  fallbackIcon: Icons.view_in_ar_rounded,
-                                  bgColor: const Color(0xFFFFF7ED),
-                                  borderColor: const Color(0xFFFFEDD5),
-                                  textColor: const Color(0xFFC2410C),
-                                  animationType: CardAnimationType.ecom,
-                                  onTap: () => Navigator.pushNamed(
-                                      context, EcommerceHomeView.routeName),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // 5. Recent Activity Header & List with Smooth Fade
-                        FadeTransition(
-                          opacity: _recentFade,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+            return RefreshIndicator(
+                color: const Color(0xFF2563EB),
+                onRefresh: () async {
+                  try {
+                    await context.read<ProfileViewModel>().loadUser();
+                  } catch (_) {}
+                  await Future.wait([
+                    vm.refreshUserData(),
+                    vm.fetchHomeScreen(),
+                  ]);
+                  await _loadInitialUserName();
+                },
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 18.0, vertical: 12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. Top Header: "Good Morning" & User Name 👋 & Notification + Avatar
+                      FadeTransition(
+                        opacity: _headerFade,
+                        child: SlideTransition(
+                          position: _headerSlide,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              // Row(
-                              //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              //   children: [
-                              //     const Text(
-                              //       'Activity & Orders',
-                              //       style: TextStyle(
-                              //         fontSize: 17,
-                              //         fontWeight: FontWeight.w800,
-                              //         color: Color(0xFF0F172A),
-                              //         letterSpacing: -0.3,
-                              //       ),
-                              //     ),
-                              //     GestureDetector(
-                              //       onTap: () {
-                              //         Navigator.pushNamed(
-                              //             context, ActivityView.routeName);
-                              //       },
-                              //       child: const Text(
-                              //         'See all',
-                              //         style: TextStyle(
-                              //           fontSize: 13,
-                              //           fontWeight: FontWeight.w700,
-                              //           color: Color(0xFF4F46E5),
-                              //         ),
-                              //       ),
-                              //     ),
-                              //   ],
-                              // ),
-
-                              const SizedBox(height: 12),
-
-                              // Activity List Card
-                              // Container(
-                              //   decoration: BoxDecoration(
-                              //     color: Colors.white,
-                              //     borderRadius: BorderRadius.circular(20),
-                              //     border:
-                              //         Border.all(color: const Color(0xFFE2E8F0)),
-                              //     boxShadow: [
-                              //       BoxShadow(
-                              //         color: Colors.black.withValues(alpha: 0.03),
-                              //         blurRadius: 10,
-                              //         offset: const Offset(0, 2),
-                              //       ),
-                              //     ],
-                              //   ),
-                              //   clipBehavior: Clip.antiAlias,
-                              //   child: vm.recentActivities.isEmpty
-                              //       ? Padding(
-                              //           padding: const EdgeInsets.symmetric(
-                              //               vertical: 24.0),
-                              //           child: Center(
-                              //             child: Text(
-                              //               'No recent activity yet',
-                              //               style: TextStyle(
-                              //                 fontSize: 13,
-                              //                 color: Colors.grey.shade500,
-                              //                 fontWeight: FontWeight.w500,
-                              //               ),
-                              //             ),
-                              //           ),
-                              //         )
-                              //       : ListView.separated(
-                              //           shrinkWrap: true,
-                              //           physics:
-                              //               const NeverScrollableScrollPhysics(),
-                              //           padding: const EdgeInsets.symmetric(
-                              //               vertical: 4.0),
-                              //           itemCount: vm.recentActivities.length,
-                              //           separatorBuilder: (context, index) =>
-                              //               const Divider(
-                              //             color: Color(0xFFF1F5F9),
-                              //             height: 1,
-                              //             indent: 16,
-                              //             endIndent: 16,
-                              //           ),
-                              //           itemBuilder: (context, index) {
-                              //             final item = vm.recentActivities[index];
-                              //             return _buildActivityTile(
-                              //               context: context,
-                              //               item: item,
-                              //               onTap: () {
-                              //                 Navigator.pushNamed(
-                              //                     context, ActivityView.routeName);
-                              //               },
-                              //             );
-                              //           },
-                              //         ),
-                              // ),
-
-                              const SizedBox(height: 28),
-
-                              // 6. Available Fleets & Services from API GET /api/home/ (Below Recent Activity)
-                              _buildHomeServicesSection(context, vm),
-
-                              const SizedBox(height: 28),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _getTimeBasedGreeting(),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      color: Color(0xFF64748B),
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: MediaQuery.of(context)
+                                                  .size
+                                                  .width *
+                                              0.55,
+                                        ),
+                                        child: Text(
+                                          displayName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFF0F172A),
+                                            letterSpacing: -0.5,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      AnimatedBuilder(
+                                        animation: _handWaveController,
+                                        builder: (context, child) =>
+                                            Transform.rotate(
+                                          angle: _handWaveAngle.value,
+                                          alignment: Alignment.bottomRight,
+                                          child: child,
+                                        ),
+                                        child: const Text('👋',
+                                            style: TextStyle(fontSize: 20)),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  // Notification Button
+                                  GestureDetector(
+                                    onTap: () {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text('No new notifications'),
+                                          duration: Duration(seconds: 1),
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: const Color(0xFFE2E8F0)),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.04),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          const Icon(
+                                            Icons.notifications_none_rounded,
+                                            color: Color(0xFF1E293B),
+                                            size: 22,
+                                          ),
+                                          Positioned(
+                                            top: 10,
+                                            right: 11,
+                                            child: Container(
+                                              width: 7,
+                                              height: 7,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFFEF4444),
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  // User Avatar -> Navigates to Profile
+                                  GestureDetector(
+                                    onTap: () async {
+                                      await Navigator.pushNamed(
+                                          context, ProfileView.routeName);
+                                      if (mounted) {
+                                        _loadInitialUserName();
+                                        vm.refreshUserData();
+                                      }
+                                    },
+                                    child: Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: const Color(0xFFE2E8F0),
+                                            width: 1.5),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.04),
+                                            blurRadius: 6,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: ClipOval(
+                                        child: Image.asset(
+                                          'assets/images/home_user_avatar.png',
+                                          fit: BoxFit.cover,
+                                          filterQuality: FilterQuality.high,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(
+                                            Icons.person_rounded,
+                                            color: Color(0xFF4F46E5),
+                                            size: 26,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ));
-            },
-          ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // 2. Search Bar
+                      FadeTransition(
+                        opacity: _searchFade,
+                        child: SlideTransition(
+                          position: _searchSlide,
+                          child: Container(
+                            height: 50,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(25),
+                              border:
+                                  Border.all(color: const Color(0xFFE2E8F0)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.02),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.search_rounded,
+                                  color: Color(0xFF94A3B8),
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextField(
+                                    onChanged: vm.setSearchQuery,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Search services...',
+                                      hintStyle: TextStyle(
+                                        fontSize: 14,
+                                        color: Color(0xFF94A3B8),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      errorBorder: InputBorder.none,
+                                      disabledBorder: InputBorder.none,
+                                      filled: false,
+                                      fillColor: Colors.transparent,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // 3. Hero Carousel: 4 Animated Service Banners with Floating Suspension & Indicator Dots
+                      FadeTransition(
+                        opacity: _heroFade,
+                        child: ScaleTransition(
+                          scale: _heroScale,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 142,
+                                child: PageView.builder(
+                                  controller: _bannerController,
+                                  onPageChanged: (index) {
+                                    setState(() {
+                                      _currentBannerIndex = index;
+                                    });
+                                  },
+                                  itemCount: _bannerItems.length,
+                                  itemBuilder: (context, index) {
+                                    final item = _bannerItems[index];
+                                    return GestureDetector(
+                                      onTap: () {
+                                        Navigator.pushNamed(
+                                            context, item.routeName);
+                                      },
+                                      child: Container(
+                                        width: double.infinity,
+                                        height: 142,
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: item.gradientColors,
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(22),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: item.accentColor
+                                                  .withValues(alpha: 0.10),
+                                              blurRadius: 14,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 16.0, vertical: 14.0),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                flex: 6,
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    Text(
+                                                      item.title,
+                                                      style: TextStyle(
+                                                        color: item.textColor,
+                                                        fontSize: 16,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        height: 1.25,
+                                                        letterSpacing: -0.3,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 12),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 14,
+                                                          vertical: 6),
+                                                      decoration: BoxDecoration(
+                                                        color: item.accentColor,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(20),
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: item
+                                                                .accentColor
+                                                                .withValues(
+                                                                    alpha: 0.3),
+                                                            blurRadius: 6,
+                                                            offset:
+                                                                const Offset(
+                                                                    0, 2),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Text(
+                                                            item.buttonText,
+                                                            style:
+                                                                const TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 11,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 4),
+                                                          const Icon(
+                                                            Icons
+                                                                .arrow_forward_rounded,
+                                                            size: 12,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              // 3D HD Clean Asset with Floating Suspension Animation
+                                              Expanded(
+                                                flex: 5,
+                                                child: Center(
+                                                  child: AnimatedBuilder(
+                                                    animation: _heroTruckFloat,
+                                                    builder: (context, child) =>
+                                                        Transform.translate(
+                                                      offset: Offset(
+                                                          0,
+                                                          _heroTruckFloat
+                                                              .value),
+                                                      child: child,
+                                                    ),
+                                                    child: Image.asset(
+                                                      item.imagePath,
+                                                      fit: BoxFit.contain,
+                                                      filterQuality:
+                                                          FilterQuality.high,
+                                                      errorBuilder: (_, __,
+                                                              ___) =>
+                                                          item.fallbackImagePath !=
+                                                                  null
+                                                              ? Image.asset(
+                                                                  item.fallbackImagePath!,
+                                                                  fit: BoxFit
+                                                                      .contain,
+                                                                )
+                                                              : const SizedBox
+                                                                  .shrink(),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              // Modern Animated Carousel Dots Indicator
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(
+                                  _bannerItems.length,
+                                  (dotIndex) {
+                                    final isSelected =
+                                        dotIndex == _currentBannerIndex;
+                                    return AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 300),
+                                      curve: Curves.easeInOut,
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 3),
+                                      width: isSelected ? 22 : 6,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? _bannerItems[_currentBannerIndex]
+                                                .accentColor
+                                            : const Color(0xFFCBD5E1),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // 4 main cards driven by GET /home/ services (display_name)
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        childAspectRatio: 0.96,
+                        children: _buildDynamicServiceCards(context, vm),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // 5. Recent Activity Header & List with Smooth Fade
+                      FadeTransition(
+                        opacity: _recentFade,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Row(
+                            //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            //   children: [
+                            //     const Text(
+                            //       'Activity & Orders',
+                            //       style: TextStyle(
+                            //         fontSize: 17,
+                            //         fontWeight: FontWeight.w800,
+                            //         color: Color(0xFF0F172A),
+                            //         letterSpacing: -0.3,
+                            //       ),
+                            //     ),
+                            //     GestureDetector(
+                            //       onTap: () {
+                            //         Navigator.pushNamed(
+                            //             context, ActivityView.routeName);
+                            //       },
+                            //       child: const Text(
+                            //         'See all',
+                            //         style: TextStyle(
+                            //           fontSize: 13,
+                            //           fontWeight: FontWeight.w700,
+                            //           color: Color(0xFF4F46E5),
+                            //         ),
+                            //       ),
+                            //     ),
+                            //   ],
+                            // ),
+
+                            const SizedBox(height: 12),
+
+                            // Activity List Card
+                            // Container(
+                            //   decoration: BoxDecoration(
+                            //     color: Colors.white,
+                            //     borderRadius: BorderRadius.circular(20),
+                            //     border:
+                            //         Border.all(color: const Color(0xFFE2E8F0)),
+                            //     boxShadow: [
+                            //       BoxShadow(
+                            //         color: Colors.black.withValues(alpha: 0.03),
+                            //         blurRadius: 10,
+                            //         offset: const Offset(0, 2),
+                            //       ),
+                            //     ],
+                            //   ),
+                            //   clipBehavior: Clip.antiAlias,
+                            //   child: vm.recentActivities.isEmpty
+                            //       ? Padding(
+                            //           padding: const EdgeInsets.symmetric(
+                            //               vertical: 24.0),
+                            //           child: Center(
+                            //             child: Text(
+                            //               'No recent activity yet',
+                            //               style: TextStyle(
+                            //                 fontSize: 13,
+                            //                 color: Colors.grey.shade500,
+                            //                 fontWeight: FontWeight.w500,
+                            //               ),
+                            //             ),
+                            //           ),
+                            //         )
+                            //       : ListView.separated(
+                            //           shrinkWrap: true,
+                            //           physics:
+                            //               const NeverScrollableScrollPhysics(),
+                            //           padding: const EdgeInsets.symmetric(
+                            //               vertical: 4.0),
+                            //           itemCount: vm.recentActivities.length,
+                            //           separatorBuilder: (context, index) =>
+                            //               const Divider(
+                            //             color: Color(0xFFF1F5F9),
+                            //             height: 1,
+                            //             indent: 16,
+                            //             endIndent: 16,
+                            //           ),
+                            //           itemBuilder: (context, index) {
+                            //             final item = vm.recentActivities[index];
+                            //             return _buildActivityTile(
+                            //               context: context,
+                            //               item: item,
+                            //               onTap: () {
+                            //                 Navigator.pushNamed(
+                            //                     context, ActivityView.routeName);
+                            //               },
+                            //             );
+                            //           },
+                            //         ),
+                            // ),
+
+                            const SizedBox(height: 28),
+
+                            // 6. Available Fleets & Services from API GET /api/home/ (Below Recent Activity)
+                            //    _buildHomeServicesSection(context, vm),
+
+                            const SizedBox(height: 28),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ));
+          },
+        ),
       ),
     );
   }
@@ -1133,6 +1036,186 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  List<Widget> _buildDynamicServiceCards(
+      BuildContext context, DashboardViewModel vm) {
+    final query = vm.searchQuery.trim().toLowerCase();
+    final activeServices =
+        vm.homeData.services.where((s) => s.isActive).toList();
+
+    final filteredServices = query.isEmpty
+        ? activeServices
+        : activeServices.where((s) {
+            if (s.displayName.toLowerCase().contains(query) ||
+                s.name.toLowerCase().contains(query) ||
+                s.description.toLowerCase().contains(query)) {
+              return true;
+            }
+            return s.vehicleTypes.any((v) =>
+                v.isActive &&
+                (v.name.toLowerCase().contains(query) ||
+                    v.description.toLowerCase().contains(query)));
+          }).toList();
+
+    final fadeAnims = [_rideFade, _courierFade, _blackbuckFade, _ecomFade];
+    final slideAnims = [_rideSlide, _courierSlide, _blackbuckSlide, _ecomSlide];
+
+    final cards = <Widget>[];
+    for (int i = 0; i < filteredServices.length; i++) {
+      final service = filteredServices[i];
+      final style = _resolveServiceCardStyle(service);
+      final title = service.displayName.trim().isNotEmpty
+          ? service.displayName.trim()
+          : service.name;
+      final activeVehicleCount =
+          service.vehicleTypes.where((v) => v.isActive).length;
+      final subtitle = service.description.trim().isNotEmpty
+          ? service.description.trim()
+          : '$activeVehicleCount ${activeVehicleCount == 1 ? 'option' : 'options'}';
+
+      final card = _InteractiveServiceCard(
+        title: title,
+        subtitle: subtitle,
+        imagePath: style.imagePath,
+        fallbackIcon: style.fallbackIcon,
+        bgColor: style.bgColor,
+        borderColor: style.borderColor,
+        textColor: style.textColor,
+        animationType: style.animationType,
+        onTap: () => _openServiceSubCategories(context, service),
+      );
+
+      if (i < fadeAnims.length) {
+        cards.add(
+          FadeTransition(
+            opacity: fadeAnims[i],
+            child: SlideTransition(
+              position: slideAnims[i],
+              child: card,
+            ),
+          ),
+        );
+      } else {
+        cards.add(card);
+      }
+    }
+
+    final hasEcommerceInApi = activeServices.any(
+      (s) => s.name.toLowerCase().contains('ecom'),
+    );
+    final ecomMatchesSearch = query.isEmpty ||
+        'e-commerce'.contains(query) ||
+        'ecommerce'.contains(query) ||
+        'sand & bricks'.contains(query);
+
+    if (!hasEcommerceInApi && ecomMatchesSearch) {
+      final idx = cards.length;
+      final ecomCard = _InteractiveServiceCard(
+        title: 'E-Commerce',
+        subtitle: 'Sand & Bricks',
+        imagePath: 'assets/images/dash_ecom_bricks_clean.png',
+        fallbackIcon: Icons.view_in_ar_rounded,
+        bgColor: const Color(0xFFFFF7ED),
+        borderColor: const Color(0xFFFFEDD5),
+        textColor: const Color(0xFFC2410C),
+        animationType: CardAnimationType.ecom,
+        onTap: () => Navigator.pushNamed(context, EcommerceHomeView.routeName),
+      );
+      if (idx < fadeAnims.length) {
+        cards.add(
+          FadeTransition(
+            opacity: fadeAnims[idx],
+            child: SlideTransition(
+              position: slideAnims[idx],
+              child: ecomCard,
+            ),
+          ),
+        );
+      } else {
+        cards.add(ecomCard);
+      }
+    }
+
+    return cards;
+  }
+
+  _ServiceCardStyle _resolveServiceCardStyle(HomeServiceItem service) {
+    final name = service.name.toLowerCase();
+    final icon = service.icon.toLowerCase();
+
+    if (name == 'ride' || icon == 'car') {
+      return const _ServiceCardStyle(
+        imagePath: 'assets/images/dash_ride_car_clean.png',
+        fallbackIcon: Icons.directions_car_filled_rounded,
+        bgColor: Color(0xFFF0FDF4),
+        borderColor: Color(0xFFDCFCE7),
+        textColor: Color(0xFF15803D),
+        animationType: CardAnimationType.ride,
+      );
+    }
+    if (name == 'goods' || icon == 'box') {
+      return const _ServiceCardStyle(
+        imagePath: 'assets/images/dash_courier_van_clean.png',
+        fallbackIcon: Icons.local_shipping_rounded,
+        bgColor: Color(0xFFEFF6FF),
+        borderColor: Color(0xFFDBEAFE),
+        textColor: Color(0xFF1D4ED8),
+        animationType: CardAnimationType.courier,
+      );
+    }
+    if (name == 'transport' || icon == 'truck') {
+      return const _ServiceCardStyle(
+        imagePath: 'assets/images/dash_blackbuck_clean.png',
+        fallbackIcon: Icons.local_shipping_rounded,
+        bgColor: Color(0xFFF0FDFA),
+        borderColor: Color(0xFFCCFBF1),
+        textColor: Color(0xFF0F766E),
+        animationType: CardAnimationType.truck,
+      );
+    }
+    if (name.contains('ecom')) {
+      return const _ServiceCardStyle(
+        imagePath: 'assets/images/dash_ecom_bricks_clean.png',
+        fallbackIcon: Icons.view_in_ar_rounded,
+        bgColor: Color(0xFFFFF7ED),
+        borderColor: Color(0xFFFFEDD5),
+        textColor: Color(0xFFC2410C),
+        animationType: CardAnimationType.ecom,
+      );
+    }
+    return const _ServiceCardStyle(
+      imagePath: 'assets/images/cooli_truck_exact.png',
+      fallbackIcon: Icons.category_rounded,
+      bgColor: Color(0xFFEEF2FF),
+      borderColor: Color(0xFFE0E7FF),
+      textColor: Color(0xFF4338CA),
+      animationType: CardAnimationType.ecom,
+    );
+  }
+
+  void _openServiceSubCategories(
+      BuildContext context, HomeServiceItem service) {
+    final sName = service.name.toLowerCase();
+    if (sName == 'ride') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RideVehicleSelectionView(service: service),
+        ),
+      );
+      return;
+    }
+    if (sName.contains('ecom')) {
+      Navigator.pushNamed(context, EcommerceHomeView.routeName);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServiceSubCategoriesView(service: service),
       ),
     );
   }
@@ -1438,8 +1521,8 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     return Material(
       color: Colors.transparent,
       child: ListTile(
-        onTap: () =>
-            _navigateToService(context, service.name, vehicleName: vehicle.name),
+        onTap: () => _navigateToService(context, service.name,
+            vehicleName: vehicle.name),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
         leading: Container(
@@ -1861,6 +1944,24 @@ class _InteractiveServiceCardState extends State<_InteractiveServiceCard>
       ),
     );
   }
+}
+
+class _ServiceCardStyle {
+  final String imagePath;
+  final IconData fallbackIcon;
+  final Color bgColor;
+  final Color borderColor;
+  final Color textColor;
+  final CardAnimationType animationType;
+
+  const _ServiceCardStyle({
+    required this.imagePath,
+    required this.fallbackIcon,
+    required this.bgColor,
+    required this.borderColor,
+    required this.textColor,
+    required this.animationType,
+  });
 }
 
 class _HomeVehicleListItem {

@@ -23,7 +23,7 @@ class _BookServiceViewState extends State<BookServiceView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<WalletViewModel>().loadWalletData(userId: 1);
+        context.read<WalletViewModel>().loadWalletData();
       }
     });
   }

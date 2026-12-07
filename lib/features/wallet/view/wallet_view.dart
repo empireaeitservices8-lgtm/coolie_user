@@ -183,7 +183,8 @@ class _WalletViewState extends State<WalletView> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                        children: ['100', '500', '1000', '2000', '5000'].map((amt) {
+                        children:
+                            ['100', '500', '1000', '2000', '5000'].map((amt) {
                           final isSelected =
                               amountController.text.trim() == amt;
                           return Padding(
@@ -245,8 +246,8 @@ class _WalletViewState extends State<WalletView> {
                       icon: Icons.account_balance_wallet_rounded,
                       iconColor: const Color(0xFF0F9D58),
                       isSelected: selectedMethod == 'Google Pay (UPI)',
-                      onTap: () =>
-                          setSheetState(() => selectedMethod = 'Google Pay (UPI)'),
+                      onTap: () => setSheetState(
+                          () => selectedMethod = 'Google Pay (UPI)'),
                     ),
                     const SizedBox(height: 8),
                     _buildPaymentMethodTile(
@@ -275,8 +276,8 @@ class _WalletViewState extends State<WalletView> {
                       icon: Icons.account_balance_rounded,
                       iconColor: const Color(0xFFD97706),
                       isSelected: selectedMethod == 'Net Banking',
-                      onTap: () => setSheetState(
-                          () => selectedMethod = 'Net Banking'),
+                      onTap: () =>
+                          setSheetState(() => selectedMethod = 'Net Banking'),
                     ),
                     const SizedBox(height: 24),
 
@@ -301,11 +302,12 @@ class _WalletViewState extends State<WalletView> {
                                 }
 
                                 setSheetState(() => isAdding = true);
-                                final result =
-                                    await context.read<WalletViewModel>().addFunds(
-                                          amount: parsed,
-                                          paymentMethod: selectedMethod,
-                                        );
+                                final result = await context
+                                    .read<WalletViewModel>()
+                                    .addFunds(
+                                      amount: parsed,
+                                      paymentMethod: selectedMethod,
+                                    );
 
                                 if (!mounted) return;
                                 setSheetState(() => isAdding = false);
@@ -647,7 +649,8 @@ class _WalletViewState extends State<WalletView> {
                     iconColor: primaryBlue,
                   );
                 },
-                icon: const Icon(Icons.copy_rounded, size: 16, color: primaryBlue),
+                icon: const Icon(Icons.copy_rounded,
+                    size: 16, color: primaryBlue),
                 label: const Text(
                   'Copy Transaction ID',
                   style: TextStyle(
@@ -708,7 +711,7 @@ class _WalletViewState extends State<WalletView> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Cooli Wallet',
+          'Wallet',
           style: TextStyle(
             color: CooliColors.textDark,
             fontSize: 18,
@@ -875,7 +878,8 @@ class _WalletViewState extends State<WalletView> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFF10B981).withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
@@ -948,7 +952,8 @@ class _WalletViewState extends State<WalletView> {
               onPressed: () {
                 showCooliToast(
                   context,
-                  message: 'Transfer feature available soon for verified accounts',
+                  message:
+                      'Transfer feature available soon for verified accounts',
                   icon: Icons.info_outline_rounded,
                   iconColor: primaryBlue,
                 );

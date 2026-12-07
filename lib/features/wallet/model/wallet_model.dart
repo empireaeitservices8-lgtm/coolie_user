@@ -13,7 +13,7 @@ class WalletModel {
     this.transactionCount = 0,
   });
 
-  factory WalletModel.initial({double initialBalance = 2450.00, int? userId}) {
+  factory WalletModel.initial({double initialBalance = 0.0, int? userId}) {
     return WalletModel(
       balance: initialBalance,
       currency: '₹',
@@ -24,18 +24,27 @@ class WalletModel {
   }
 
   factory WalletModel.fromJson(Map<String, dynamic> json) {
-    final rawBalance = json['balance'] ?? json['wallet_balance'] ?? json['amount'];
+    final Map<String, dynamic> source = json['wallet'] is Map
+        ? Map<String, dynamic>.from(json['wallet'] as Map)
+        : (json['data'] is Map
+            ? Map<String, dynamic>.from(json['data'] as Map)
+            : json);
+
+    final rawBalance =
+        source['balance'] ?? source['wallet_balance'] ?? source['amount'];
     final parsedBalance = double.tryParse(rawBalance?.toString() ?? '') ?? 0.0;
-    final userId = int.tryParse(json['user_id']?.toString() ?? json['user']?.toString() ?? '');
+    final userId = int.tryParse(
+        source['user_id']?.toString() ?? source['user']?.toString() ?? '');
 
     return WalletModel(
       balance: parsedBalance,
-      currency: json['currency']?.toString() ?? '₹',
-      updatedAt: json['updated_at'] != null
-          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
+      currency: source['currency']?.toString() ?? '₹',
+      updatedAt: source['updated_at'] != null
+          ? DateTime.tryParse(source['updated_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
       userId: userId,
-      transactionCount: int.tryParse(json['transaction_count']?.toString() ?? '') ?? 0,
+      transactionCount:
+          int.tryParse(source['transaction_count']?.toString() ?? '') ?? 0,
     );
   }
 
@@ -73,7 +82,8 @@ class WalletTransactionModel {
   final String type; // 'credit' | 'debit'
   final DateTime date;
   final String status; // 'Completed' | 'Pending' | 'Failed'
-  final String category; // 'Top Up' | 'Freight' | 'Ride' | 'Refund' | 'Cashback'
+  final String
+      category; // 'Top Up' | 'Freight' | 'Ride' | 'Refund' | 'Cashback'
   final String paymentMethod;
   final String? referenceId;
 

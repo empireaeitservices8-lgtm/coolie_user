@@ -33,8 +33,7 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
   bool _isDefault = true;
   String _selectedType = 'home';
 
-  static const String _sampleAddress =
-      '123 Main St, Apt 4B, Near Metro Station, Bangalore, Karnataka 560001';
+  static const String _sampleAddress = '';
 
   @override
   void initState() {
@@ -321,8 +320,10 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
                             Row(
                               children: [
                                 ActionChip(
-                                  avatar: const Icon(Icons.content_paste_rounded,
-                                      size: 14, color: Color(0xFF6366F1)),
+                                  avatar: const Icon(
+                                      Icons.content_paste_rounded,
+                                      size: 14,
+                                      color: Color(0xFF6366F1)),
                                   label: const Text('Paste'),
                                   labelStyle: const TextStyle(
                                     fontSize: 11.5,
@@ -337,8 +338,10 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
                                 ),
                                 const SizedBox(width: 8),
                                 ActionChip(
-                                  avatar: const Icon(Icons.lightbulb_outline_rounded,
-                                      size: 14, color: Colors.purple),
+                                  avatar: const Icon(
+                                      Icons.lightbulb_outline_rounded,
+                                      size: 14,
+                                      color: Colors.purple),
                                   label: const Text('Sample'),
                                   labelStyle: const TextStyle(
                                     fontSize: 11.5,
@@ -390,8 +393,7 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
                         isLoading: _isAnalyzing,
                         icon: Icons.auto_awesome_rounded,
                         backgroundColor: const Color(0xFF8B5CF6),
-                        onTap: () =>
-                            _processAiAddress(_textController.text),
+                        onTap: () => _processAiAddress(_textController.text),
                       ),
 
                       if (_parsedAddress != null) ...[
@@ -416,7 +418,8 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
+        border:
+            Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF8B5CF6).withValues(alpha: 0.08),
@@ -432,7 +435,8 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFDCFCE7),
                   borderRadius: BorderRadius.circular(8),
@@ -467,7 +471,8 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isSelected ? Colors.white : CooliColors.textDark,
+                          color:
+                              isSelected ? Colors.white : CooliColors.textDark,
                         ),
                       ),
                       selected: isSelected,
@@ -524,7 +529,8 @@ class _AiAddAddressSheetState extends State<AiAddAddressSheet> {
           // Default address switch
           Row(
             children: [
-              const Icon(Icons.star_rounded, color: Color(0xFFD97706), size: 20),
+              const Icon(Icons.star_rounded,
+                  color: Color(0xFFD97706), size: 20),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(

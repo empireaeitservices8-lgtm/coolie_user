@@ -18,6 +18,10 @@ class PorterViewModel extends ViewModel {
   PorterVehicleType? _selectedVehicle;
   PorterVehicleType? get selectedVehicle => _selectedVehicle;
 
+  String? _preferredVehicleId;
+  String? _preferredVehicleName;
+  String _preferredVehicleDescription = '';
+
   String _pickup = '';
   String get pickup => _pickup;
 
@@ -70,15 +74,81 @@ class PorterViewModel extends ViewModel {
   String? _bookingDetailsError;
   String? get bookingDetailsError => _bookingDetailsError;
 
+  void setPreferredVehicle({
+    String? id,
+    String? name,
+    String description = '',
+  }) {
+    _preferredVehicleId = id?.trim();
+    _preferredVehicleName = name?.trim();
+    _preferredVehicleDescription = description.trim();
+    _applyPreferredVehicleSelection();
+  }
+
+  bool _applyPreferredVehicleSelection() {
+    final prefId = _preferredVehicleId;
+    final prefName = _preferredVehicleName?.toLowerCase();
+    if ((prefId == null || prefId.isEmpty) &&
+        (prefName == null || prefName.isEmpty)) {
+      return false;
+    }
+
+    PorterVehicleType? match;
+    if (_vehicles.isNotEmpty) {
+      if (prefId != null && prefId.isNotEmpty) {
+        final byId = _vehicles.where((v) => v.id == prefId);
+        if (byId.isNotEmpty) match = byId.first;
+      }
+      if (match == null && prefName != null && prefName.isNotEmpty) {
+        final byName = _vehicles.where(
+          (v) => v.name.toLowerCase().trim() == prefName,
+        );
+        if (byName.isNotEmpty) {
+          match = byName.first;
+        } else {
+          final partial = _vehicles.where((v) {
+            final vn = v.name.toLowerCase();
+            return vn.contains(prefName) || prefName.contains(vn);
+          });
+          if (partial.isNotEmpty) match = partial.first;
+        }
+      }
+    }
+
+    if (match == null &&
+        _preferredVehicleName != null &&
+        _preferredVehicleName!.isNotEmpty) {
+      match = PorterVehicleType.fromJson({
+        'id': prefId ?? '1',
+        'name': _preferredVehicleName,
+        'description': _preferredVehicleDescription.isNotEmpty
+            ? _preferredVehicleDescription
+            : 'Goods delivery',
+      });
+      _vehicles = [match, ..._vehicles];
+    }
+
+    if (match != null) {
+      _selectedVehicle = match;
+      notifyListeners();
+      _recalculateFare();
+      return true;
+    }
+    return false;
+  }
+
   void loadVehicles() async {
     final live = await _repo.fetchVehicleTypes();
     if (live.isNotEmpty) {
       _vehicles = live;
-      if (_selectedVehicle == null || !_vehicles.any((v) => v.id == _selectedVehicle!.id)) {
-        _selectedVehicle = _vehicles.first;
+      if (!_applyPreferredVehicleSelection()) {
+        if (_selectedVehicle == null ||
+            !_vehicles.any((v) => v.id == _selectedVehicle!.id)) {
+          _selectedVehicle = _vehicles.first;
+        }
+        notifyListeners();
+        _recalculateFare();
       }
-      notifyListeners();
-      _recalculateFare();
     }
   }
 

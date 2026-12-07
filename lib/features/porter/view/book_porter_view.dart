@@ -74,8 +74,25 @@ class _BookPorterViewState extends State<BookPorterView> {
     _viewModel = context.read<PorterViewModel>();
     if (!_didInit) {
       _didInit = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      String? preferredId;
+      String? preferredName;
+      String preferredDesc = '';
+      if (args is Map) {
+        preferredId = args['vehicleId']?.toString();
+        preferredName = args['vehicleName']?.toString();
+        preferredDesc = args['vehicleDescription']?.toString() ?? '';
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if ((preferredId != null && preferredId.isNotEmpty) ||
+            (preferredName != null && preferredName.isNotEmpty)) {
+          _viewModel.setPreferredVehicle(
+            id: preferredId,
+            name: preferredName,
+            description: preferredDesc,
+          );
+        }
         _viewModel.setPickup(_pickupCtrl.text,
             lat: _pickupLat, lng: _pickupLng);
       });

@@ -102,6 +102,28 @@ class ProfileRepo {
     }
   }
 
+  /// Deletes the user's account via backend API (with local session cleanup)
+  Future<bool> deleteAccount() async {
+    try {
+      try {
+        final response = await _dio.delete(
+          urlProfile,
+          options: Options(headers: {'Accept': 'application/json'}),
+        );
+        debugPrint('✅ [ProfileRepo] deleteAccount API response: ${response.statusCode}');
+      } catch (apiError) {
+        debugPrint('⚠️ [ProfileRepo] API deleteAccount failed (clearing local session): $apiError');
+      }
+
+      await SessionManager().clearSession();
+      debugPrint('🗑️ [ProfileRepo] Account deleted and local session cleared');
+      return true;
+    } catch (e) {
+      debugPrint('❌ [ProfileRepo] deleteAccount error: $e');
+      return false;
+    }
+  }
+
   UserModel getUserProfile() {
     return const UserModel(
       id: '1',

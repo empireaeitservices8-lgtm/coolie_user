@@ -118,26 +118,18 @@ class RideViewModel extends ViewModel {
     _isCalculatingFare = true;
     notifyListeners();
 
-    final pAddress =
-        _pickupLocation.isNotEmpty ? _pickupLocation : 'MG Road, Bangalore';
-    final dAddress =
-        _dropLocation.isNotEmpty ? _dropLocation : 'Indiranagar, Bangalore';
-    final pLat = _pickupLat != null
-        ? double.parse(_pickupLat!.toStringAsFixed(6))
-        : 12.9716;
-    final pLng = _pickupLng != null
-        ? double.parse(_pickupLng!.toStringAsFixed(6))
-        : 77.5946;
-    final dLat =
-        _dropLat != null ? double.parse(_dropLat!.toStringAsFixed(6)) : 12.9784;
-    final dLng =
-        _dropLng != null ? double.parse(_dropLng!.toStringAsFixed(6)) : 77.6408;
-    final vId = int.tryParse(option.id) ?? 10;
+    final pAddress = _pickupLocation.isNotEmpty ? _pickupLocation : '';
+    final dAddress = _dropLocation.isNotEmpty ? _dropLocation : '';
+    final pLat = double.parse(_pickupLat!.toStringAsFixed(6));
+    final pLng = double.parse(_pickupLng!.toStringAsFixed(6));
+    final dLat = double.parse(_dropLat!.toStringAsFixed(6));
+    final dLng = double.parse(_dropLng!.toStringAsFixed(6));
+    final vId = int.tryParse(option.id);
 
     try {
       final res = await _repo.calculateFare(
         pickupAddress: pAddress,
-        vehicleTypeId: vId,
+        vehicleTypeId: vId!,
         pickupLatitude: pLat,
         pickupLongitude: pLng,
         dropAddress: dAddress,
@@ -469,6 +461,20 @@ class RideViewModel extends ViewModel {
   void setRideFilter(String filter) {
     _rideFilter = filter;
     notifyListeners();
+  }
+
+  Future<RideBookingData?> fetchRideBookingDetails(int bookingId) async {
+    try {
+      final booking = await _repo.fetchRideBookingDetails(bookingId);
+      if (booking != null) {
+        _latestBooking = booking;
+        notifyListeners();
+      }
+      return booking;
+    } catch (e) {
+      debugPrint('[RideViewModel] fetchRideBookingDetails error: $e');
+      return null;
+    }
   }
 
   Future<List<RideBookingData>> fetchUserRideBookings({int? userId}) async {

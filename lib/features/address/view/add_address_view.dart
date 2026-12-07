@@ -114,8 +114,8 @@ class _AddAddressViewState extends State<AddAddressView> {
 
       // Attempt reverse geocoding to auto-fill city, state, postal code
       try {
-        final geocoded = await _locationService.reverseGeocode(
-            loc.latitude, loc.longitude);
+        final geocoded =
+            await _locationService.reverseGeocode(loc.latitude, loc.longitude);
         if (geocoded != null && mounted) {
           final sub = geocoded.subtitle;
           final parts = sub.split(',').map((s) => s.trim()).toList();
@@ -173,17 +173,17 @@ class _AddAddressViewState extends State<AddAddressView> {
     setState(() => _isSaving = true);
     try {
       final result = await context.read<AddressViewModel>().createAddress(
-        addressType: _selectedType,
-        addressLine1: line1,
-        addressLine2: line2,
-        landmark: landmark,
-        city: city,
-        state: state,
-        postalCode: postalCode,
-        latitude: _latitude ?? 12.9716,
-        longitude: _longitude ?? 77.5946,
-        isDefault: _isDefault,
-      );
+            addressType: _selectedType,
+            addressLine1: line1,
+            addressLine2: line2,
+            landmark: landmark,
+            city: city,
+            state: state,
+            postalCode: postalCode,
+            latitude: _latitude,
+            longitude: _longitude,
+            isDefault: _isDefault,
+          );
 
       if (!mounted) return;
 
@@ -353,19 +353,19 @@ class _AddAddressViewState extends State<AddAddressView> {
                   color: CooliColors.textDark,
                 ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  _buildTypeChip('home', 'Home', Icons.home_rounded),
-                  const SizedBox(width: 10),
-                  _buildTypeChip('work', 'Work', Icons.work_rounded),
-                  const SizedBox(width: 10),
-                  _buildTypeChip(
-                      'other', 'Other', Icons.location_on_rounded),
-                ],
-              ),
+              // const SizedBox(height: 10),
+              // Row(
+              //   children: [
+              //     _buildTypeChip('home', 'Home', Icons.home_rounded),
+              //     const SizedBox(width: 10),
+              //     _buildTypeChip('work', 'Work', Icons.work_rounded),
+              //     const SizedBox(width: 10),
+              //     _buildTypeChip(
+              //         'other', 'Other', Icons.location_on_rounded),
+              //   ],
+              // ),
 
-              const SizedBox(height: 22),
+              // const SizedBox(height: 22),
 
               // Main Form Container
               Container(
@@ -460,7 +460,8 @@ class _AddAddressViewState extends State<AddAddressView> {
                               if (text.length < 2) {
                                 return 'Min 2 characters';
                               }
-                              if (!RegExp(r'^[a-zA-Z\s\.\-]+$').hasMatch(text)) {
+                              if (!RegExp(r'^[a-zA-Z\s\.\-]+$')
+                                  .hasMatch(text)) {
                                 return 'Enter a valid city';
                               }
                               return null;
@@ -483,7 +484,8 @@ class _AddAddressViewState extends State<AddAddressView> {
                               if (text.length < 2) {
                                 return 'Min 2 characters';
                               }
-                              if (!RegExp(r'^[a-zA-Z\s\.\-]+$').hasMatch(text)) {
+                              if (!RegExp(r'^[a-zA-Z\s\.\-]+$')
+                                  .hasMatch(text)) {
                                 return 'Enter a valid state';
                               }
                               return null;

@@ -61,28 +61,29 @@ class _MyRidesViewState extends State<MyRidesView> {
                 letterSpacing: -0.3,
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: CooliColors.rideBlue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${_rides.length}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: CooliColors.rideBlue,
-                ),
-              ),
-            ),
+            // const SizedBox(width: 8),
+            // Container(
+            //   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            //   decoration: BoxDecoration(
+            //     color: CooliColors.rideBlue.withValues(alpha: 0.1),
+            //     borderRadius: BorderRadius.circular(12),
+            //   ),
+            //   child: Text(
+            //     '${_rides.length}',
+            //     style: const TextStyle(
+            //       fontSize: 12,
+            //       fontWeight: FontWeight.w700,
+            //       color: CooliColors.rideBlue,
+            //     ),
+            //   ),
+            // ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh Rides',
-            icon: const Icon(Icons.refresh_rounded, color: CooliColors.textDark),
+            icon:
+                const Icon(Icons.refresh_rounded, color: CooliColors.textDark),
             onPressed: _fetchRides,
           ),
           const SizedBox(width: 4),
@@ -138,7 +139,8 @@ class _MyRidesViewState extends State<MyRidesView> {
           } else if (f == 'Assigned') {
             count = _rides.where((r) {
               final st = r.status.toLowerCase();
-              return st == 'driver_assigned' || (r.driverName != null && r.driverName!.isNotEmpty);
+              return st == 'driver_assigned' ||
+                  (r.driverName != null && r.driverName!.isNotEmpty);
             }).length;
           } else if (f == 'Completed') {
             count = _rides.where((r) {
@@ -153,7 +155,8 @@ class _MyRidesViewState extends State<MyRidesView> {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? CooliColors.rideBlue : const Color(0xFFF1F5F9),
+                color:
+                    isSelected ? CooliColors.rideBlue : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: isSelected
                     ? [
@@ -193,7 +196,8 @@ class _MyRidesViewState extends State<MyRidesView> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isSelected ? Colors.white : CooliColors.textDark,
+                          color:
+                              isSelected ? Colors.white : CooliColors.textDark,
                         ),
                       ),
                     ),
@@ -292,7 +296,9 @@ class _MyRidesViewState extends State<MyRidesView> {
             ),
             const SizedBox(height: 20),
             Text(
-              _activeFilter == 'All' ? 'No Rides Found' : 'No $_activeFilter Rides',
+              _activeFilter == 'All'
+                  ? 'No Rides Found'
+                  : 'No $_activeFilter Rides',
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -347,7 +353,8 @@ class _MyRidesViewState extends State<MyRidesView> {
   Widget _buildRideCard(RideBookingData item) {
     final status = item.status.toLowerCase();
     final bool isCompleted = status == 'completed';
-    final bool isAssigned = status == 'driver_assigned' || (item.driverName != null && item.driverName!.isNotEmpty);
+    final bool isAssigned = status == 'driver_assigned' ||
+        (item.driverName != null && item.driverName!.isNotEmpty);
     final bool isCancelled = status == 'cancelled';
 
     Color statusColor = CooliColors.rideBlue;
@@ -370,7 +377,8 @@ class _MyRidesViewState extends State<MyRidesView> {
 
     final String vType = item.vehicleTypeName ?? 'Car';
     final double dist = item.calculatedDistanceKm;
-    final String distText = dist > 0 ? '${dist.toStringAsFixed(1)} km' : 'Direct';
+    final String distText =
+        dist > 0 ? '${dist.toStringAsFixed(1)} km' : 'Direct';
 
     return Container(
       decoration: BoxDecoration(
@@ -524,7 +532,8 @@ class _MyRidesViewState extends State<MyRidesView> {
                       children: [
                         CircleAvatar(
                           radius: 16,
-                          backgroundColor: CooliColors.primary.withValues(alpha: 0.15),
+                          backgroundColor:
+                              CooliColors.primary.withValues(alpha: 0.15),
                           child: const Icon(Icons.person,
                               size: 18, color: CooliColors.primary),
                         ),
@@ -634,16 +643,14 @@ class _MyRidesViewState extends State<MyRidesView> {
                       children: [
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                                color: CooliColors.border),
+                            side: const BorderSide(color: CooliColors.border),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 10),
                           ),
-                          onPressed: () =>
-                              _showRideDetailsModal(context, item),
+                          onPressed: () => _showRideDetailsModal(context, item),
                           child: const Text(
                             'Details',
                             style: TextStyle(
@@ -891,7 +898,8 @@ class _MyRidesViewState extends State<MyRidesView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildRouteTimeline(item, '${item.calculatedDistanceKm.toStringAsFixed(1)} km'),
+                    _buildRouteTimeline(item,
+                        '${item.calculatedDistanceKm.toStringAsFixed(1)} km'),
                     const SizedBox(height: 20),
                     const Text(
                       'Ride Details',
@@ -902,12 +910,13 @@ class _MyRidesViewState extends State<MyRidesView> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _buildInfoRow('Vehicle Type', item.vehicleTypeName ?? 'Car'),
+                    _buildInfoRow(
+                        'Vehicle Type', item.vehicleTypeName ?? 'Car'),
                     _buildInfoRow('Service', item.vehicleTypeService ?? 'Ride'),
-                    _buildInfoRow('Passengers', '${item.numberOfPassengers} Passenger(s)'),
+                    _buildInfoRow('Passengers',
+                        '${item.numberOfPassengers} Passenger(s)'),
                     _buildInfoRow('Status', item.statusBadgeLabel),
                     _buildInfoRow('Date & Time', item.formattedDate),
-
                     const SizedBox(height: 20),
                     const Text(
                       'Driver & Vehicle Details',
@@ -918,11 +927,13 @@ class _MyRidesViewState extends State<MyRidesView> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _buildInfoRow('Driver Name', item.driverName ?? 'Awaiting Assignment'),
-                    _buildInfoRow('Vehicle Number', item.vehicleNumber ?? 'Pending Assignment'),
-                    if (item.driverMobile != null && item.driverMobile!.isNotEmpty)
+                    _buildInfoRow('Driver Name',
+                        item.driverName ?? 'Awaiting Assignment'),
+                    _buildInfoRow('Vehicle Number',
+                        item.vehicleNumber ?? 'Pending Assignment'),
+                    if (item.driverMobile != null &&
+                        item.driverMobile!.isNotEmpty)
                       _buildInfoRow('Driver Contact', item.driverMobile!),
-
                     const SizedBox(height: 20),
                     const Text(
                       'Fare Information',

@@ -325,9 +325,16 @@ class RideBookingData {
   final String? vehicleTypeService;
   final String? pickupInstructions;
   final String? dropInstructions;
+  final int? driverId;
   final String? driverName;
   final String? driverMobile;
   final String? vehicleNumber;
+  final String? statusDisplay;
+  final String? startOtp;
+  final bool otpVerified;
+  final String? driverArrivingTime;
+  final String? driverArrivedTime;
+  final String? driversNotifiedTime;
 
   const RideBookingData({
     required this.id,
@@ -358,9 +365,16 @@ class RideBookingData {
     this.vehicleTypeService,
     this.pickupInstructions,
     this.dropInstructions,
+    this.driverId,
     this.driverName,
     this.driverMobile,
     this.vehicleNumber,
+    this.statusDisplay,
+    this.startOtp,
+    this.otpVerified = false,
+    this.driverArrivingTime,
+    this.driverArrivedTime,
+    this.driversNotifiedTime,
   });
 
   factory RideBookingData.fromJson(Map<String, dynamic> json) {
@@ -421,10 +435,47 @@ class RideBookingData {
       vehicleTypeService: json['vehicle_type_service']?.toString(),
       pickupInstructions: json['pickup_instructions']?.toString(),
       dropInstructions: json['drop_instructions']?.toString(),
+      driverId: json['driver_id'] is int
+          ? json['driver_id'] as int
+          : int.tryParse(json['driver_id']?.toString() ?? ''),
       driverName: json['driver_name']?.toString(),
       driverMobile: json['driver_mobile']?.toString(),
       vehicleNumber: json['vehicle_number']?.toString(),
+      statusDisplay: json['status_display']?.toString(),
+      startOtp: json['start_otp']?.toString(),
+      otpVerified: json['otp_verified'] == true,
+      driverArrivingTime: json['driver_arriving_time']?.toString(),
+      driverArrivedTime: json['driver_arrived_time']?.toString(),
+      driversNotifiedTime: json['drivers_notified_time']?.toString(),
     );
+  }
+
+  bool get hasDriverAccepted {
+    final st = status.toLowerCase().trim();
+    if (st == 'cancelled' || st == 'rejected' || st == 'failed') {
+      return false;
+    }
+    const acceptedStatuses = {
+      'driver_assigned',
+      'driver_arriving',
+      'driver_arrived',
+      'in_progress',
+      'started',
+      'accepted',
+      'confirmed',
+      'completed',
+    };
+    if (acceptedStatuses.contains(st)) {
+      return true;
+    }
+    if (st != 'pending' &&
+        st != 'searching' &&
+        st != 'drivers_notified' &&
+        (driverId != null ||
+            (driverName != null && driverName!.trim().isNotEmpty))) {
+      return true;
+    }
+    return false;
   }
 
   Map<String, dynamic> toJson() => {
@@ -454,9 +505,13 @@ class RideBookingData {
           'pickup_instructions': pickupInstructions,
         if (dropInstructions != null && dropInstructions!.isNotEmpty)
           'drop_instructions': dropInstructions,
+        'driver_id': driverId,
         'driver_name': driverName,
         'driver_mobile': driverMobile,
         'vehicle_number': vehicleNumber,
+        'status_display': statusDisplay,
+        'start_otp': startOtp,
+        'otp_verified': otpVerified,
       };
 
   String get statusBadgeLabel {

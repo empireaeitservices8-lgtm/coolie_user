@@ -13,13 +13,18 @@ class WalletRepo {
 
   WalletRepo({Dio? dio}) : _dio = dio ?? WebAPIService().dio;
 
+  String _balanceKeyForUser(int uid) => '${sp_keys.keyWalletBalance}_$uid';
+
   /// Fetches current wallet balance from backend or local storage
   Future<WalletModel> fetchWalletBalance({int? userId}) async {
     final sp = await SharedPreferences.getInstance();
     final loggedInId = userId ?? await SessionManager().getLoggedInUserId();
-    final uid = (loggedInId != null && loggedInId > 0) ? loggedInId : 1;
+    if (loggedInId == null || loggedInId <= 0) {
+      return WalletModel.initial(initialBalance: 0.0);
+    }
+    final uid = loggedInId;
 
-    // 1. Try remote API call: GET /wallet/
+    // 1. Try remote API call: GET /wallet/?user_id=<uid>
     try {
       final response = await _dio.get(
         '$urlWallet?user_id=$uid',
@@ -30,24 +35,35 @@ class WalletRepo {
         ),
       );
 
+      Map<String, dynamic>? walletJson;
       if (response.data is Map) {
-        final wallet =
-            WalletModel.fromJson(Map<String, dynamic>.from(response.data as Map));
-        if (wallet.balance == 0.0 && uid != 1) {
-          final fallbackWallet = await fetchWalletBalance(userId: 1);
-          if (fallbackWallet.balance > 0) {
-            return fallbackWallet;
+        final rawMap = Map<String, dynamic>.from(response.data as Map);
+        if (rawMap['results'] is List && (rawMap['results'] as List).isNotEmpty) {
+          final first = (rawMap['results'] as List).first;
+          if (first is Map) {
+            walletJson = Map<String, dynamic>.from(first);
           }
+        } else {
+          walletJson = rawMap;
         }
-        await sp.setDouble(sp_keys.keyWalletBalance, wallet.balance);
+      } else if (response.data is List && (response.data as List).isNotEmpty) {
+        final first = (response.data as List).first;
+        if (first is Map) {
+          walletJson = Map<String, dynamic>.from(first);
+        }
+      }
+
+      if (walletJson != null) {
+        final wallet = WalletModel.fromJson(walletJson);
+        await sp.setDouble(_balanceKeyForUser(uid), wallet.balance);
         return wallet;
       }
     } catch (e) {
       debugPrint('[WalletRepo] fetchWalletBalance network error: $e');
     }
 
-    // 2. Fallback to persisted balance in SharedPreferences
-    final cachedBalance = sp.getDouble(sp_keys.keyWalletBalance);
+    // 2. Fallback to persisted balance in SharedPreferences for this user
+    final cachedBalance = sp.getDouble(_balanceKeyForUser(uid));
     if (cachedBalance != null) {
       return WalletModel(
         balance: cachedBalance,
@@ -57,10 +73,8 @@ class WalletRepo {
       );
     }
 
-    // 3. Default initial balance
-    const initialDefaultBalance = 5000.00;
-    await sp.setDouble(sp_keys.keyWalletBalance, initialDefaultBalance);
-    return WalletModel.initial(initialBalance: initialDefaultBalance, userId: uid);
+    // 3. Default zero balance when no remote or cached data exists
+    return WalletModel.initial(initialBalance: 0.0, userId: uid);
   }
 
   /// Adds funds to the wallet: POST /wallet/add-funds/
@@ -117,7 +131,7 @@ class WalletRepo {
           }
         }
 
-        await _saveLocally(sp, updatedBalance, newTransaction);
+        await _saveLocally(sp, userId, updatedBalance, newTransaction);
         return (
           success: true,
           newBalance: updatedBalance,
@@ -129,7 +143,7 @@ class WalletRepo {
     }
 
     // 2. Graceful local persistence for instant responsiveness
-    await _saveLocally(sp, expectedNewBalance, newTransaction);
+    await _saveLocally(sp, userId, expectedNewBalance, newTransaction);
     return (
       success: true,
       newBalance: expectedNewBalance,
@@ -174,7 +188,7 @@ class WalletRepo {
     );
 
     // Save updated balance and transaction locally
-    await _saveLocally(sp, expectedNewBalance, newTransaction);
+    await _saveLocally(sp, uid, expectedNewBalance, newTransaction);
     return (
       success: true,
       newBalance: expectedNewBalance,
@@ -237,11 +251,12 @@ class WalletRepo {
 
   Future<void> _saveLocally(
     SharedPreferences sp,
+    int uid,
     double newBalance,
     WalletTransactionModel transaction,
   ) async {
-    await sp.setDouble(sp_keys.keyWalletBalance, newBalance);
-    final existing = await fetchTransactions();
+    await sp.setDouble(_balanceKeyForUser(uid), newBalance);
+    final existing = await fetchTransactions(userId: uid);
     final updatedList = [transaction, ...existing];
     await _cacheTransactions(sp, updatedList);
   }

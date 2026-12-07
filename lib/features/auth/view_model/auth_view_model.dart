@@ -269,6 +269,9 @@ class AuthViewModel extends ViewModel {
       final payloadRequest = (fcmToken != null && fcmToken.isNotEmpty)
           ? request.copyWith(fcmToken: fcmToken)
           : request;
+
+      print("payload");
+      print(payloadRequest);
       final res = await _repo.register(request: payloadRequest);
       if (res.success) {
         final tokenToSave = res.token ?? res.user?.token;

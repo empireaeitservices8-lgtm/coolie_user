@@ -68,7 +68,12 @@ class WalletViewModel extends ViewModel {
       }
 
       final targetUserId =
-          userId ?? await SessionManager().getLoggedInUserId() ?? 1;
+          userId ?? await SessionManager().getLoggedInUserId();
+      if (targetUserId == null || targetUserId <= 0) {
+        _wallet = WalletModel.initial(initialBalance: 0.0);
+        _transactions = [];
+        return;
+      }
       final wallet = await _repo.fetchWalletBalance(userId: targetUserId);
       final txns = await _repo.fetchTransactions(userId: targetUserId);
 

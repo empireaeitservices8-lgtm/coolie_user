@@ -16,17 +16,17 @@ String urlProfile = "${urlBase}profile/";
 // Home Screen Data
 String urlHomeScreen = "${urlBase}home/";
 
-// Goods Booking (Porter Model)
-String urlGoodsVehicleTypes = "${urlBase}goods/vehicle-types/";
-String urlGoodsCalculateFare = "${urlBase}goods/calculate-fare/";
-String urlGoodsBookings = "${urlBase}goods/bookings/";
-String urlGoodsBookingsList = "${urlBase}goods/bookings/list/";
-
 // Ride Booking (Uber Model)
 String urlRideVehicleTypes = "${urlBase}ride/vehicle-types/";
 String urlRideCalculateFare = "${urlBase}ride/calculate-fare/";
 String urlRideBookings = "${urlBase}ride/bookings/";
 String urlRideBookingsList = "${urlBase}ride/bookings/list/";
+
+// Goods Booking (Porter Model)
+String urlGoodsVehicleTypes = "${urlBase}goods/vehicle-types/";
+String urlGoodsCalculateFare = "${urlBase}goods/calculate-fare/";
+String urlGoodsBookings = "${urlBase}goods/bookings/";
+String urlGoodsBookingsList = "${urlBase}goods/bookings/list/";
 
 // Transport (BlackBuck Model)
 String urlTransportLoads = "${urlBase}transport/loads/";
