@@ -11,10 +11,10 @@ class BlackbuckDeliveryCompletedView extends StatefulWidget {
 
   const BlackbuckDeliveryCompletedView({
     super.key,
-    this.bookingId = 'CL-2025-0422-0018',
-    this.truckNumber = 'TN 11 AB 4321',
-    this.driverName = 'Ramesh Kumar',
-    this.finalFare = '₹19,700',
+    this.bookingId = '',
+    this.truckNumber = '',
+    this.driverName = '',
+    this.finalFare = '',
   });
 
   @override

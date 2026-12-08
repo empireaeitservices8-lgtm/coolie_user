@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_bid_model.dart';
+import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/service_confirmed_view.dart';
 
 class BidsReceivedView extends StatefulWidget {
   static const String routeName = '/bids-received';
 
+  final String? loadId;
   final String? pickupLocation;
   final String? dropLocation;
   final String? materialType;
@@ -12,6 +14,7 @@ class BidsReceivedView extends StatefulWidget {
 
   const BidsReceivedView({
     super.key,
+    this.loadId,
     this.pickupLocation,
     this.dropLocation,
     this.materialType,
@@ -23,13 +26,35 @@ class BidsReceivedView extends StatefulWidget {
 }
 
 class _BidsReceivedViewState extends State<BidsReceivedView> {
-  late List<BlackbuckBidModel> _bids;
+  List<BlackbuckBidModel> _bids = [];
+  bool _isLoading = true;
   String? _acceptedBidId;
 
   @override
   void initState() {
     super.initState();
-    _bids = BlackbuckBidModel.getSampleBids();
+    _loadLiveBids();
+  }
+
+  Future<void> _loadLiveBids() async {
+    final loadId = widget.loadId?.trim() ?? '';
+    if (loadId.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _bids = [];
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+    setState(() => _isLoading = true);
+    final liveBids = await ServicesRepo().fetchBidsForLoad(loadId);
+    if (mounted) {
+      setState(() {
+        _bids = liveBids;
+        _isLoading = false;
+      });
+    }
   }
 
   void _showBidDetails(BlackbuckBidModel bid) {
@@ -192,14 +217,17 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
     );
   }
 
-  void _acceptBid(BlackbuckBidModel bid) {
+  Future<void> _acceptBid(BlackbuckBidModel bid) async {
     setState(() {
       _acceptedBidId = bid.id;
     });
 
+    final booking = await ServicesRepo().acceptBid(bid.id);
+    if (!mounted) return;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -238,8 +266,20 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
               height: 48,
               child: ElevatedButton(
                 onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacementNamed(context, ServiceConfirmedView.routeName);
+                  Navigator.pop(dialogCtx);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ServiceConfirmedView(
+                        bookingId: booking?.bookingId ?? bid.id,
+                        truckNumber: booking?.truckNumber ?? bid.truckNumber,
+                        driverName: booking?.contactPerson ?? bid.driverName,
+                        driverPhone: booking?.phoneNumber ?? bid.driverPhone,
+                        truckType: booking?.truckType ?? bid.vehicleType,
+                        load: booking,
+                      ),
+                    ),
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4F46E5),
@@ -303,7 +343,37 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
 
             // Bids List
             Expanded(
-              child: ListView.separated(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF4F46E5),
+                      ),
+                    )
+                  : _bids.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.gavel_rounded,
+                                  size: 46, color: Color(0xFF94A3B8)),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'No bids received yet',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF334155),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextButton(
+                                onPressed: _loadLiveBids,
+                                child: const Text('Refresh Bids'),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
                 physics: const BouncingScrollPhysics(),
                 itemCount: _bids.length,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/activity/view_model/activity_view_model.dart';
-import 'package:cooli/features/ecommerce/view_model/ecommerce_view_model.dart';
 import 'package:cooli/features/onboarding/view_model/onboarding_view_model.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/features/profile/view_model/profile_view_model.dart';
@@ -40,6 +39,7 @@ import 'package:cooli/features/services/view/blackbuck_find_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_load_details_view.dart';
 import 'package:cooli/features/services/view/blackbuck_bidding_view.dart';
+import 'package:cooli/features/services/view/blackbuck_bid_status_view.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/view/blackbuck_vehicle_selection_view.dart';
 import 'package:cooli/features/services/view/post_truck_requirement_view.dart';
@@ -79,23 +79,11 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
       RegisterDetailsView.routeName: (context) => const RegisterDetailsView(),
       OtpVerificationView.routeName: (context) => const OtpVerificationView(),
       MainNavigationView.routeName: (context) => const MainNavigationView(),
-      EcommerceHomeView.routeName: (context) => ChangeNotifierProvider(
-            create: (_) => EcommerceViewModel(),
-            child: const EcommerceHomeView(),
-          ),
-      CartView.routeName: (context) => ChangeNotifierProvider(
-            create: (_) => EcommerceViewModel(),
-            child: const CartView(),
-          ),
-      CheckoutView.routeName: (context) => ChangeNotifierProvider(
-            create: (_) => EcommerceViewModel(),
-            child: const CheckoutView(),
-          ),
+      EcommerceHomeView.routeName: (context) => const EcommerceHomeView(),
+      CartView.routeName: (context) => const CartView(),
+      CheckoutView.routeName: (context) => const CheckoutView(),
       OrderConfirmedView.routeName: (context) => const OrderConfirmedView(),
-      TrackOrderView.routeName: (context) => ChangeNotifierProvider(
-            create: (_) => EcommerceViewModel(),
-            child: const TrackOrderView(),
-          ),
+      TrackOrderView.routeName: (context) => const TrackOrderView(),
       MyOrdersView.routeName: (context) => const MyOrdersView(),
       PlanYourRideView.routeName: (context) => const PlanYourRideView(),
       RideVehicleSelectionView.routeName: (context) =>
@@ -135,6 +123,20 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
       BlackbuckLoadDetailsView.routeName: (context) =>
           const BlackbuckLoadDetailsView(),
       BlackbuckBiddingView.routeName: (context) => const BlackbuckBiddingView(),
+      BlackbuckBidStatusView.routeName: (context) {
+        final args = ModalRoute.of(context)?.settings.arguments;
+        if (args is Map<String, dynamic> &&
+            args['load'] is BlackbuckLoadModel) {
+          return BlackbuckBidStatusView(
+            load: args['load'] as BlackbuckLoadModel,
+            bidAmount: (args['bidAmount'] as num?)?.toDouble() ?? 0.0,
+            estimatedDeliveryDate:
+                args['estimatedDeliveryDate']?.toString() ?? '',
+            serverMessage: args['serverMessage']?.toString(),
+          );
+        }
+        return const BlackbuckLoadsView();
+      },
       BlackbuckVehicleSelectionView.routeName: (context) =>
           const BlackbuckVehicleSelectionView(),
       PostTruckRequirementView.routeName: (context) =>
@@ -186,10 +188,7 @@ Widget? _getScreen(RouteSettings settings) {
   switch (settings.name) {
     case ProductDetailView.routeName:
       final product = settings.arguments as ProductModel?;
-      return ChangeNotifierProvider(
-        create: (_) => EcommerceViewModel(),
-        child: ProductDetailView(product: product),
-      );
+      return ProductDetailView(product: product);
     case ServiceDetailView.routeName:
       final service = settings.arguments as HomeServiceModel?;
       return ChangeNotifierProvider(

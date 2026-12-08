@@ -1,9 +1,11 @@
+import 'dart:developer';
+import 'dart:ui';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/services/web_api_services.dart';
 import 'package:cooli/utils/urls.dart';
+import 'package:flutter/material.dart';
 
 class RideRepo {
   final Dio _dio;
@@ -48,7 +50,7 @@ class RideRepo {
       }
       return (options: list, error: null);
     } catch (e) {
-      debugPrint('[RideRepo] fetchLiveVehicleTypes error: $e');
+      log('[RideRepo] fetchLiveVehicleTypes error: $e');
       return (
         options: <RideOption>[],
         error: 'Unable to load available vehicles. Please try again.',
@@ -56,23 +58,10 @@ class RideRepo {
     }
   }
 
-  /// Fetch Vehicle Types: GET /ride/vehicle-types/
+  /// Fetch Vehicle Types strictly from backend API: GET /ride/vehicle-types/
   Future<List<RideOption>> fetchVehicleTypes() async {
-    try {
-      final response = await _dio.get(
-        urlRideVehicleTypes,
-        options: Options(headers: {'Accept': 'application/json'}),
-      );
-      if (response.data is List) {
-        final list = (response.data as List)
-            .map((item) => RideOption.fromJson(item as Map<String, dynamic>))
-            .toList();
-        if (list.isNotEmpty) return list;
-      }
-    } catch (e) {
-      debugPrint('[RideRepo] fetchVehicleTypes error: $e');
-    }
-    return getRideOptions();
+    final res = await fetchLiveVehicleTypes();
+    return res.options;
   }
 
   /// Calculate Fare: POST /ride/calculate-fare/
@@ -107,7 +96,7 @@ class RideRepo {
             Map<String, dynamic>.from(response.data as Map));
       }
     } catch (e) {
-      debugPrint('[RideRepo] calculateFare error: $e');
+      log('[RideRepo] calculateFare error: $e');
     }
     return null;
   }
@@ -133,8 +122,7 @@ class RideRepo {
   Future<RideBookingResponse?> createRideBooking(
       Map<String, dynamic> payload) async {
     if (_isCreatingBookingInProgress) {
-      debugPrint(
-          '[RideRepo] createRideBooking already in flight, avoiding duplicate call.');
+      log('[RideRepo] createRideBooking already in flight, avoiding duplicate call.');
       return null;
     }
     _isCreatingBookingInProgress = true;
@@ -173,7 +161,7 @@ class RideRepo {
             Map<String, dynamic>.from(response.data as Map));
       }
     } catch (e) {
-      debugPrint('[RideRepo] createRideBooking error: $e');
+      log('[RideRepo] createRideBooking error: $e');
       if (e is DioException &&
           e.response?.data != null &&
           e.response!.data is Map) {
@@ -184,6 +172,117 @@ class RideRepo {
       _isCreatingBookingInProgress = false;
     }
     return null;
+  }
+
+  /// Customer Poll Ride Status (Gets Driver & Start OTP): GET /api/rides/{booking_id}/status/
+  Future<RideBookingData?> fetchRideStatus(int bookingId) async {
+    try {
+      final response = await _dio.get(
+        urlRideStatus(bookingId),
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      if (response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        if (map['booking'] is Map) {
+          final merged = Map<String, dynamic>.from(map['booking'] as Map);
+          for (final entry in map.entries) {
+            if (entry.key != 'booking' && entry.value != null) {
+              merged[entry.key] = entry.value;
+            }
+          }
+          return RideBookingData.fromJson(merged);
+        }
+        return RideBookingData.fromJson(map);
+      }
+    } catch (e) {
+      log('[RideRepo] fetchRideStatus error: $e');
+    }
+    return null;
+  }
+
+  /// Update / Cancel Ride Booking: PUT /api/ride/bookings/{booking_id}/
+  // Future<RideBookingData?> cancelRideBooking(int bookingId) async {
+  //   try {
+  //     final response = await _dio.put(
+  //       '$urlRideBookings$bookingId/',
+  //       data: {'status': 'cancelled'},
+  //       options: Options(
+  //         headers: {
+  //           'Content-Type': 'application/json',
+  //           'Accept': 'application/json',
+  //         },
+  //         sendTimeout: const Duration(seconds: 10),
+  //         receiveTimeout: const Duration(seconds: 10),
+  //       ),
+  //     );
+  //     if (response.data is Map) {
+  //       final map = Map<String, dynamic>.from(response.data as Map);
+  //       if (map['booking'] is Map) {
+  //         return RideBookingData.fromJson(
+  //             Map<String, dynamic>.from(map['booking'] as Map));
+  //       }
+  //       return RideBookingData.fromJson(map);
+  //     }
+  //   } catch (e) {
+  //     log('[RideRepo] cancelRideBooking error: $e');
+  //   }
+  //   return null;
+  // }
+
+  /// Comprehensive Ride History (Paginated): GET /api/ride/history/?user_id={userId}&page={page}&page_size={pageSize}
+  Future<List<RideBookingData>> fetchRideHistory({
+    int? userId,
+    int page = 1,
+    int pageSize = 20,
+    String? status,
+  }) async {
+    final uid = (userId != null && userId > 0) ? userId : 1;
+    try {
+      final queryParams = <String, dynamic>{
+        'user_id': uid,
+        'page': page,
+        'page_size': pageSize,
+        if (status != null && status.isNotEmpty) 'status': status,
+      };
+      final response = await _dio.get(
+        urlRideHistory,
+        queryParameters: queryParams,
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 12),
+        ),
+      );
+
+      List rawList = [];
+      if (response.data is List) {
+        rawList = response.data as List;
+      } else if (response.data is Map) {
+        final map = response.data as Map;
+        if (map['results'] is List) {
+          rawList = map['results'] as List;
+        } else if (map['bookings'] is List) {
+          rawList = map['bookings'] as List;
+        } else if (map['rides'] is List) {
+          rawList = map['rides'] as List;
+        } else if (map['data'] is List) {
+          rawList = map['data'] as List;
+        }
+      }
+
+      return rawList
+          .whereType<Map>()
+          .map((item) =>
+              RideBookingData.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (e) {
+      log('[RideRepo] fetchRideHistory error: $e');
+    }
+    return [];
   }
 
   /// Fetch Ride Booking Details: GET /ride/bookings/{booking_id}/
@@ -206,7 +305,7 @@ class RideRepo {
         return RideBookingData.fromJson(map);
       }
     } catch (e) {
-      debugPrint('[RideRepo] fetchRideBookingDetails error: $e');
+      log('[RideRepo] fetchRideBookingDetails error: $e');
     }
     return null;
   }
@@ -261,7 +360,7 @@ class RideRepo {
 
       return list;
     } catch (e) {
-      debugPrint('[RideRepo] fetchRideBookings error: $e');
+      log('[RideRepo] fetchRideBookings error: $e');
     }
     return [];
   }

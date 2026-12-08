@@ -436,7 +436,8 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
     }
     _isPollingInFlight = true;
     try {
-      final booking = await _repo.fetchRideBookingDetails(bookingId);
+      final booking = await _repo.fetchRideStatus(bookingId) ??
+          await _repo.fetchRideBookingDetails(bookingId);
       if (!mounted || _hasNavigated || booking == null) return;
 
       _latestBooking = booking;

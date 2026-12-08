@@ -139,14 +139,23 @@ class _RideCompletedViewState extends State<RideCompletedView> {
                 const SizedBox(height: 12),
 
                 // Fare Amount
-                Text(
-                  _fare != null ? '₹${_fare!.toStringAsFixed(0)}' : '₹250',
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF0F172A),
-                    letterSpacing: -0.5,
-                  ),
+                Builder(
+                  builder: (context) {
+                    final resolvedFare = _fare ??
+                        _viewModel.latestBooking?.finalFare ??
+                        _viewModel.latestBooking?.estimatedFare;
+                    return Text(
+                      resolvedFare != null && resolvedFare > 0
+                          ? '₹${resolvedFare.toStringAsFixed(0)}'
+                          : '--',
+                      style: const TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0F172A),
+                        letterSpacing: -0.5,
+                      ),
+                    );
+                  },
                 ),
 
                 const SizedBox(height: 4),

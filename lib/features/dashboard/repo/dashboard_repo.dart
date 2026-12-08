@@ -1,3 +1,4 @@
+import 'dart:developer';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/dashboard/model/dashboard_model.dart';
@@ -27,7 +28,7 @@ class DashboardRepo {
         return Map<String, dynamic>.from(response.data as Map);
       }
     } catch (e) {
-      debugPrint('[DashboardRepo] fetchHomeScreenData error: $e');
+      log('[DashboardRepo] fetchHomeScreenData error: $e');
     }
     return {};
   }
@@ -44,7 +45,7 @@ class DashboardRepo {
             Map<String, dynamic>.from(response.data as Map));
       }
     } catch (e) {
-      debugPrint('[DashboardRepo] fetchHomeScreenServices error: $e');
+      log('[DashboardRepo] fetchHomeScreenServices error: $e');
     }
     return null;
   }
@@ -92,7 +93,7 @@ class DashboardRepo {
         }
       }
     } catch (e) {
-      debugPrint('[DashboardRepo] fetch live orders error: $e');
+      log('[DashboardRepo] fetch live orders error: $e');
     }
 
     // 2. Transport Bookings: GET /transport/bookings/list/?user_id=1
@@ -116,7 +117,7 @@ class DashboardRepo {
         }
       }
     } catch (e) {
-      debugPrint('[DashboardRepo] fetch live transport error: $e');
+      log('[DashboardRepo] fetch live transport error: $e');
     }
 
     // 3. Ride Bookings: GET /ride/bookings/list/?user_id=1
@@ -140,7 +141,7 @@ class DashboardRepo {
         }
       }
     } catch (e) {
-      debugPrint('[DashboardRepo] fetch live rides error: $e');
+      log('[DashboardRepo] fetch live rides error: $e');
     }
 
     if (activities.isNotEmpty) {

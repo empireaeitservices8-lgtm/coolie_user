@@ -1,5 +1,5 @@
+import 'dart:developer';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:cooli/features/porter/model/porter_model.dart';
 import 'package:cooli/services/web_api_services.dart';
 import 'package:cooli/utils/urls.dart';
@@ -25,7 +25,7 @@ class PorterRepo {
         if (list.isNotEmpty) return list;
       }
     } catch (e) {
-      debugPrint('[PorterRepo] fetchVehicleTypes error: $e');
+      log('[PorterRepo] fetchVehicleTypes error: $e');
     }
     return [];
   }
@@ -60,7 +60,7 @@ class PorterRepo {
         return response.data as Map<String, dynamic>;
       }
     } catch (e) {
-      debugPrint('[PorterRepo] calculateFare error: $e');
+      log('[PorterRepo] calculateFare error: $e');
     }
     // Local fallback: calculate fare from basePrice when API is unavailable
     final dist = payload['distance_km'] ?? 5.0;
@@ -85,7 +85,7 @@ class PorterRepo {
   /// distance_km, estimated_fare.
   Future<Map<String, dynamic>> createGoodsBooking(Map<String, dynamic> payload) async {
     if (_isCreatingBookingInProgress) {
-      debugPrint('[PorterRepo] Duplicate goods booking request blocked.');
+      log('[PorterRepo] Duplicate goods booking request blocked.');
       return {};
     }
     _isCreatingBookingInProgress = true;
@@ -169,7 +169,7 @@ class PorterRepo {
         }
       }
     } catch (e) {
-      debugPrint('[PorterRepo] fetchBookingsList error: $e');
+      log('[PorterRepo] fetchBookingsList error: $e');
     }
     return [];
   }
@@ -185,7 +185,7 @@ class PorterRepo {
         return Map<String, dynamic>.from(response.data as Map);
       }
     } catch (e) {
-      debugPrint('[PorterRepo] fetchBookingDetails error: $e');
+      log('[PorterRepo] fetchBookingDetails error: $e');
     }
     return null;
   }

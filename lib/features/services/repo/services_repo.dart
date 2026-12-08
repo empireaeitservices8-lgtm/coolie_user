@@ -1,6 +1,8 @@
+import 'dart:developer';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/service_model.dart';
+import 'package:cooli/features/services/model/blackbuck_bid_model.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/model/transport_vehicle_type_model.dart';
 import 'package:cooli/services/web_api_services.dart';
@@ -89,9 +91,9 @@ class ServicesRepo {
         }
       }
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchTransportLoads error: $e');
+      log('[ServicesRepo] fetchTransportLoads error: $e');
     }
-    return BlackbuckLoadModel.getSampleLoads();
+    return [];
   }
 
   /// Fetch Transport Loads by Location:
@@ -124,7 +126,7 @@ class ServicesRepo {
         );
       }
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchTransportLoadsByLocation error: $e');
+      log('[ServicesRepo] fetchTransportLoadsByLocation error: $e');
     }
     return null;
   }
@@ -179,7 +181,7 @@ class ServicesRepo {
         );
       }
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchTransportLoadsByTruckType error: $e');
+      log('[ServicesRepo] fetchTransportLoadsByTruckType error: $e');
     }
     return null;
   }
@@ -253,14 +255,14 @@ class ServicesRepo {
           }
         }
       } catch (e) {
-        debugPrint(
+        log(
             '[ServicesRepo] fetchTransportBookings loads merge error: $e');
       }
 
       bookings.sort((a, b) => (b.numericId ?? 0).compareTo(a.numericId ?? 0));
       return bookings;
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchTransportBookings error: $e');
+      log('[ServicesRepo] fetchTransportBookings error: $e');
     }
     return [];
   }
@@ -285,7 +287,7 @@ class ServicesRepo {
         );
       }
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchBookingDetail error: $e');
+      log('[ServicesRepo] fetchBookingDetail error: $e');
     }
     return null;
   }
@@ -304,7 +306,7 @@ class ServicesRepo {
             response.data as Map<String, dynamic>);
       }
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchLoadDetail error: $e');
+      log('[ServicesRepo] fetchLoadDetail error: $e');
     }
     return null;
   }
@@ -346,8 +348,8 @@ class ServicesRepo {
         'message': message,
       };
 
-      debugPrint('[ServicesRepo] submitBid POST -> $urlTransportBids');
-      debugPrint('[ServicesRepo] submitBid payload: $payload');
+      log('[ServicesRepo] submitBid POST -> $urlTransportBids');
+      log('[ServicesRepo] submitBid payload: $payload');
 
       final response = await _dio.post(
         urlTransportBids,
@@ -359,9 +361,9 @@ class ServicesRepo {
         ),
       );
 
-      debugPrint(
+      log(
           '[ServicesRepo] submitBid response status: ${response.statusCode}');
-      debugPrint('[ServicesRepo] submitBid response data: ${response.data}');
+      log('[ServicesRepo] submitBid response data: ${response.data}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         String msg = 'Bid submitted successfully';
@@ -384,7 +386,7 @@ class ServicesRepo {
         return (success: false, message: errMsg);
       }
     } catch (e) {
-      debugPrint('[ServicesRepo] submitBid error: $e');
+      log('[ServicesRepo] submitBid error: $e');
       if (e is DioException && e.response?.data != null) {
         final data = e.response!.data;
         if (data is Map) {
@@ -713,9 +715,9 @@ class ServicesRepo {
       })> createTransportLoad(Map<String, dynamic> loadData) async {
     final sanitizedData = sanitizeTransportLoadData(loadData);
     try {
-      debugPrint(
+      log(
           '[ServicesRepo] createTransportLoad POST -> $urlTransportLoads');
-      debugPrint('[ServicesRepo] createTransportLoad payload: $sanitizedData');
+      log('[ServicesRepo] createTransportLoad payload: $sanitizedData');
 
       final response = await _dio.post(
         urlTransportLoads,
@@ -727,7 +729,7 @@ class ServicesRepo {
         ),
       );
 
-      debugPrint(
+      log(
           '[ServicesRepo] createTransportLoad response (${response.statusCode}): ${response.data}');
 
       final Map<String, dynamic>? data = response.data is Map
@@ -760,7 +762,7 @@ class ServicesRepo {
         try {
           createdLoad = BlackbuckLoadModel.fromJson(loadObj);
         } catch (parseErr) {
-          debugPrint(
+          log(
               '⚠️ [ServicesRepo] createTransportLoad model parse error: $parseErr');
         }
         return (
@@ -778,7 +780,7 @@ class ServicesRepo {
               ? serverMessage
               : 'Expected "Load posted successfully" from server, got: ${response.data}');
 
-      debugPrint(
+      log(
           '❌ [ServicesRepo] createTransportLoad NOT accepted (HTTP ${response.statusCode}) -> $failureReason | body: ${response.data}');
 
       return (
@@ -789,10 +791,10 @@ class ServicesRepo {
         load: null,
       );
     } catch (e) {
-      debugPrint('❌ [ServicesRepo] createTransportLoad exception: $e');
+      log('❌ [ServicesRepo] createTransportLoad exception: $e');
       String errMsg = 'Failed to create transport load requirement';
       if (e is DioException) {
-        debugPrint(
+        log(
             '❌ [ServicesRepo] createTransportLoad DioException status=${e.response?.statusCode}, body=${e.response?.data}');
         final d = e.response?.data;
         if (d is Map) {
@@ -822,13 +824,13 @@ class ServicesRepo {
   }
 
   /// Fetch Transport Vehicle Types from:
-  /// GET /vehicle-types/by-service/?service=transport
+  /// GET /vehicle-types/by-service/?service_id=10
   Future<List<TransportVehicleTypeModel>> fetchTransportVehicleTypes({
-    String service = 'transport',
+    int serviceId = 10,
   }) async {
     try {
       final response = await _dio.get(
-        '$urlVehicleTypesByService?service=$service',
+        '$urlVehicleTypesByService?service_id=$serviceId',
         options: Options(
           headers: {'Accept': 'application/json'},
           sendTimeout: const Duration(seconds: 10),
@@ -836,30 +838,136 @@ class ServicesRepo {
         ),
       );
 
-      if (response.data is Map<String, dynamic>) {
-        final data = response.data as Map<String, dynamic>;
-        final servicesList = data['services'];
-        if (servicesList is List && servicesList.isNotEmpty) {
-          final firstService = servicesList.first;
-          if (firstService is Map<String, dynamic>) {
-            final vTypes = firstService['vehicle_types'];
-            if (vTypes is List) {
-              final parsed = vTypes
-                  .whereType<Map<String, dynamic>>()
-                  .where((item) => item['is_active'] != false)
-                  .map((item) => TransportVehicleTypeModel.fromJson(item))
-                  .toList();
-              if (parsed.isNotEmpty) {
-                return parsed;
-              }
-            }
+      List rawList = [];
+      if (response.data is List) {
+        rawList = response.data as List;
+      } else if (response.data is Map) {
+        final data = Map<String, dynamic>.from(response.data as Map);
+        if (data['services'] is List && (data['services'] as List).isNotEmpty) {
+          final firstService = (data['services'] as List).first;
+          if (firstService is Map && firstService['vehicle_types'] is List) {
+            rawList = firstService['vehicle_types'] as List;
           }
+        } else if (data['vehicle_types'] is List) {
+          rawList = data['vehicle_types'] as List;
+        } else if (data['results'] is List) {
+          rawList = data['results'] as List;
+        } else if (data['data'] is List) {
+          rawList = data['data'] as List;
         }
       }
+
+      if (rawList.isNotEmpty) {
+        final parsed = rawList
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((item) {
+              if (item['is_active'] == false) return false;
+              final itemService = int.tryParse(item['service']?.toString() ?? '');
+              if (itemService != null && itemService != serviceId) return false;
+              return true;
+            })
+            .map((item) => TransportVehicleTypeModel.fromJson(item))
+            .toList();
+        return parsed;
+      }
     } catch (e) {
-      debugPrint('[ServicesRepo] fetchTransportVehicleTypes error: $e');
+      log('[ServicesRepo] fetchTransportVehicleTypes error: $e');
     }
-    return TransportVehicleTypeModel.getDefaultVehicleTypes();
+    return [];
+  }
+
+  /// List Bids for Load: GET /api/transport/bids/list/?load_id={loadId}
+  Future<List<BlackbuckBidModel>> fetchBidsForLoad(String loadId) async {
+    try {
+      final response = await _dio.get(
+        urlTransportBidsList,
+        queryParameters: {'load_id': loadId},
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      List rawList = [];
+      if (response.data is List) {
+        rawList = response.data as List;
+      } else if (response.data is Map) {
+        final map = response.data as Map;
+        if (map['results'] is List) {
+          rawList = map['results'] as List;
+        } else if (map['bids'] is List) {
+          rawList = map['bids'] as List;
+        } else if (map['data'] is List) {
+          rawList = map['data'] as List;
+        }
+      }
+      return rawList
+          .whereType<Map>()
+          .map((item) =>
+              BlackbuckBidModel.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (e) {
+      log('[ServicesRepo] fetchBidsForLoad error: $e');
+    }
+    return [];
+  }
+
+  /// Accept Bid (Creates Transport Booking): POST /api/transport/bids/{bidId}/accept/
+  Future<BlackbuckLoadModel?> acceptBid(String bidId) async {
+    try {
+      final response = await _dio.post(
+        '$urlTransportBids$bidId/accept/',
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      if (response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        if (map['booking'] is Map) {
+          return BlackbuckLoadModel.fromBookingJson(
+              Map<String, dynamic>.from(map['booking'] as Map));
+        }
+        return BlackbuckLoadModel.fromBookingJson(map);
+      }
+    } catch (e) {
+      log('[ServicesRepo] acceptBid error: $e');
+    }
+    return null;
+  }
+
+  /// Update Transport Booking (Tracking / Status / POD): PUT /api/transport/bookings/{bookingId}/
+  Future<BlackbuckLoadModel?> updateTransportBooking(
+    String bookingId,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final response = await _dio.put(
+        '$urlTransportBookings$bookingId/',
+        data: payload,
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      if (response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        if (map['booking'] is Map) {
+          return BlackbuckLoadModel.fromBookingJson(
+              Map<String, dynamic>.from(map['booking'] as Map));
+        }
+        return BlackbuckLoadModel.fromBookingJson(map);
+      }
+    } catch (e) {
+      log('[ServicesRepo] updateTransportBooking error: $e');
+    }
+    return null;
   }
 
   List<ServiceSubCategory> getSubCategories() {

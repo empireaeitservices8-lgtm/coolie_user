@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:developer';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/services/fcm_service.dart';
 import 'package:cooli/services/session_manager.dart';
@@ -27,7 +27,7 @@ class ProfileRepo {
         return user;
       }
     } catch (e) {
-      debugPrint('[ProfileRepo] fetchUserProfile API error: $e');
+      log('[ProfileRepo] fetchUserProfile API error: $e');
     }
     return await SessionManager().getSavedUser();
   }
@@ -63,9 +63,9 @@ class ProfileRepo {
           data: payload,
           options: Options(headers: {'Accept': 'application/json'}),
         );
-        debugPrint('✅ [ProfileRepo] updateProfile API response: ${response.statusCode}');
+        log('✅ [ProfileRepo] updateProfile API response: ${response.statusCode}');
       } catch (apiError) {
-        debugPrint('⚠️ [ProfileRepo] API update failed (falling back to local session sync): $apiError');
+        log('⚠️ [ProfileRepo] API update failed (falling back to local session sync): $apiError');
       }
 
       // 2. Persist updated profile in SessionManager
@@ -94,10 +94,10 @@ class ProfileRepo {
         await SessionManager().updateUserName(cleanName);
       }
 
-      debugPrint('✅ [ProfileRepo] Profile saved successfully: $cleanName');
+      log('✅ [ProfileRepo] Profile saved successfully: $cleanName');
       return true;
     } catch (e) {
-      debugPrint('❌ [ProfileRepo] updateProfile error: $e');
+      log('❌ [ProfileRepo] updateProfile error: $e');
       return false;
     }
   }
@@ -110,16 +110,16 @@ class ProfileRepo {
           urlProfile,
           options: Options(headers: {'Accept': 'application/json'}),
         );
-        debugPrint('✅ [ProfileRepo] deleteAccount API response: ${response.statusCode}');
+        log('✅ [ProfileRepo] deleteAccount API response: ${response.statusCode}');
       } catch (apiError) {
-        debugPrint('⚠️ [ProfileRepo] API deleteAccount failed (clearing local session): $apiError');
+        log('⚠️ [ProfileRepo] API deleteAccount failed (clearing local session): $apiError');
       }
 
       await SessionManager().clearSession();
-      debugPrint('🗑️ [ProfileRepo] Account deleted and local session cleared');
+      log('🗑️ [ProfileRepo] Account deleted and local session cleared');
       return true;
     } catch (e) {
-      debugPrint('❌ [ProfileRepo] deleteAccount error: $e');
+      log('❌ [ProfileRepo] deleteAccount error: $e');
       return false;
     }
   }

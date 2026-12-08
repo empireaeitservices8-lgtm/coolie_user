@@ -67,18 +67,25 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   LatLng? _currentCameraTarget;
   bool _isLoadingAddress = false;
   bool _isSearching = false;
-  List<LocationResult> _searchResults = [];
+  bool _isFetchingSearch = false;
+  bool _isSearchFocused = false;
+  bool _ignoreNextCameraIdle = false;
+  final FocusNode _searchFocusNode = FocusNode();
   Timer? _searchDebounce;
-  int _searchSeq = 0;
+  int _searchRequestId = 0;
+  List<LocationResult> _searchResults = [];
   List<LatLng> _routePoints = [];
   String _routeEstimate = '';
 
   // Default coordinate: Kochi fallback (Current Location)
   static const LatLng _defaultCurrentLocation = LatLng(9.9816, 76.2763);
 
-  void _updateRoadRoute() async {
+  void _updateRoadRoute() {
     if (widget.singleLocationOnly) return;
-    if (!_hasPickupLocation || !_hasDropLocation || _pickupTitle.isEmpty || _dropTitle.isEmpty) {
+    if (!_hasPickupLocation ||
+        !_hasDropLocation ||
+        _pickupTitle.isEmpty ||
+        _dropTitle.isEmpty) {
       if (_routePoints.isNotEmpty && mounted) {
         setState(() {
           _routePoints = [];
@@ -87,16 +94,17 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       }
       return;
     }
-    final details = await _locationService.getRouteDetails(
-      LatLng(_pickupLat, _pickupLng),
-      LatLng(_dropLat, _dropLng),
-    );
+    final start = LatLng(_pickupLat, _pickupLng);
+    final end = LatLng(_dropLat, _dropLng);
     if (mounted) {
       setState(() {
-        _routePoints = details?.coordinates ?? [];
-        if (details != null) {
-          _routeEstimate = '${details.distanceKm.toStringAsFixed(1)} km • ${details.durationMinutes} mins';
-        }
+        _routePoints = RideLocationService.generateRoadGridPoints(start, end);
+        _routeEstimate = RideLocationService.calculateRideEstimate(
+          lat1: _pickupLat,
+          lon1: _pickupLng,
+          lat2: _dropLat,
+          lon2: _dropLng,
+        );
       });
     }
   }
@@ -118,7 +126,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       }
     });
 
-    final res = await _locationService.reverseGeocode(pos.latitude, pos.longitude);
+    final res =
+        await _locationService.reverseGeocode(pos.latitude, pos.longitude);
     if (mounted && res != null) {
       setState(() {
         _isLoadingAddress = false;
@@ -150,14 +159,25 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   void initState() {
     super.initState();
     _isSelectingPickup = widget.isPickup;
+    _searchFocusNode.addListener(() {
+      if (mounted && _isSearchFocused != _searchFocusNode.hasFocus) {
+        setState(() {
+          _isSearchFocused = _searchFocusNode.hasFocus;
+        });
+      }
+    });
 
     // 1. Initialize Pickup
     final pickupRaw = widget.initialPickupAddress ??
         (widget.isPickup ? widget.initialAddress : null);
     _pickupLat = widget.initialPickupLat ??
-        (widget.isPickup ? widget.initialLat ?? _defaultCurrentLocation.latitude : _defaultCurrentLocation.latitude);
+        (widget.isPickup
+            ? widget.initialLat ?? _defaultCurrentLocation.latitude
+            : _defaultCurrentLocation.latitude);
     _pickupLng = widget.initialPickupLng ??
-        (widget.isPickup ? widget.initialLng ?? _defaultCurrentLocation.longitude : _defaultCurrentLocation.longitude);
+        (widget.isPickup
+            ? widget.initialLng ?? _defaultCurrentLocation.longitude
+            : _defaultCurrentLocation.longitude);
 
     if (pickupRaw != null &&
         pickupRaw.trim().isNotEmpty &&
@@ -166,7 +186,11 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       if (pickupRaw.contains(',')) {
         final parts = pickupRaw.split(',');
         _pickupTitle = parts.first.trim();
-        _pickupSubtitle = parts.sublist(1).map((e) => e.trim()).where((e) => e.isNotEmpty).join(', ');
+        _pickupSubtitle = parts
+            .sublist(1)
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .join(', ');
       } else {
         _pickupTitle = pickupRaw.trim();
         _pickupSubtitle = '';
@@ -193,12 +217,17 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       if (dropRaw.contains(',')) {
         final parts = dropRaw.split(',');
         _dropTitle = parts.first.trim();
-        _dropSubtitle = parts.sublist(1).map((e) => e.trim()).where((e) => e.isNotEmpty).join(', ');
+        _dropSubtitle = parts
+            .sublist(1)
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .join(', ');
       } else {
         _dropTitle = dropRaw.trim();
         _dropSubtitle = '';
       }
-    } else if (widget.initialDropAddress != null && widget.initialDropAddress!.isNotEmpty) {
+    } else if (widget.initialDropAddress != null &&
+        widget.initialDropAddress!.isNotEmpty) {
       _hasDropLocation = true;
       _dropTitle = 'Selecting destination...';
       _dropSubtitle = '';
@@ -217,7 +246,9 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       await Permission.location.request();
     } catch (_) {}
 
-    if (widget.isPickup && (widget.initialPickupAddress == null || widget.initialPickupAddress!.isEmpty)) {
+    if (widget.isPickup &&
+        (widget.initialPickupAddress == null ||
+            widget.initialPickupAddress!.isEmpty)) {
       setState(() {
         _isLoadingAddress = true;
         _pickupTitle = 'Locating current spot...';
@@ -227,7 +258,9 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     final clientLoc = await _locationService.getCurrentClientLocation();
     if (mounted && clientLoc != null) {
       final pos = LatLng(clientLoc.latitude, clientLoc.longitude);
-      if (widget.isPickup && (widget.initialPickupAddress == null || widget.initialPickupAddress!.isEmpty)) {
+      if (widget.isPickup &&
+          (widget.initialPickupAddress == null ||
+              widget.initialPickupAddress!.isEmpty)) {
         setState(() {
           _pickupLat = pos.latitude;
           _pickupLng = pos.longitude;
@@ -237,7 +270,9 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
           _isLoadingAddress = false;
         });
         _mapController?.animateCamera(CameraUpdate.newLatLngZoom(pos, 15.5));
-      } else if (!widget.isPickup && (widget.initialDropAddress == null || widget.initialDropAddress!.isEmpty)) {
+      } else if (!widget.isPickup &&
+          (widget.initialDropAddress == null ||
+              widget.initialDropAddress!.isEmpty)) {
         setState(() {
           _isLoadingAddress = false;
         });
@@ -254,6 +289,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchFocusNode.dispose();
     _searchController.dispose();
     _mapController?.dispose();
     super.dispose();
@@ -281,19 +317,27 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
   void _toggleMode(bool toPickup) {
     if (_isSelectingPickup == toPickup) return;
+    _searchDebounce?.cancel();
+    _searchRequestId++;
     setState(() {
       _isSelectingPickup = toPickup;
       _isSearching = false;
+      _isFetchingSearch = false;
       _searchController.clear();
       _searchResults = [];
     });
 
-    final target = toPickup ? LatLng(_pickupLat, _pickupLng) : LatLng(_dropLat, _dropLng);
-    _mapController?.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(target: target, zoom: 15.0),
-      ),
-    );
+    if (toPickup || _hasDropLocation) {
+      final target = toPickup
+          ? LatLng(_pickupLat, _pickupLng)
+          : LatLng(_dropLat, _dropLng);
+      _ignoreNextCameraIdle = true;
+      _mapController?.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(target: target, zoom: 15.0),
+        ),
+      );
+    }
   }
 
   void _swapPickupAndDrop() {
@@ -316,7 +360,10 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
     _updateRoadRoute();
 
-    final target = _isSelectingPickup ? LatLng(_pickupLat, _pickupLng) : LatLng(_dropLat, _dropLng);
+    final target = _isSelectingPickup
+        ? LatLng(_pickupLat, _pickupLng)
+        : LatLng(_dropLat, _dropLng);
+    _ignoreNextCameraIdle = true;
     _mapController?.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(target: target, zoom: 15.0),
@@ -326,37 +373,95 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
   void _onSearchChanged(String val) {
     _searchDebounce?.cancel();
-    final trimmed = val.trim();
-    if (trimmed.isEmpty) {
-      _searchSeq++;
+    final query = val.trim();
+
+    if (query.isEmpty) {
+      _searchRequestId++;
       setState(() {
         _isSearching = false;
+        _isFetchingSearch = false;
         _searchResults = [];
       });
       return;
     }
 
-    final seq = ++_searchSeq;
-    setState(() => _isSearching = true);
-    _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
-      final results = await _locationService.searchPlaces(trimmed);
-      if (mounted && seq == _searchSeq) {
-        setState(() {
-          _searchResults = results;
-          _isSearching = false;
-        });
+    // 1. Instant letter-by-letter prefix/substring matches (0ms latency)
+    final instant = _locationService.quickLocalSearch(
+      query,
+      originLat: _pickupLat,
+      originLng: _pickupLng,
+    );
+    final reqId = ++_searchRequestId;
+
+    setState(() {
+      _isSearching = true;
+      _isFetchingSearch = true;
+      _searchResults = instant;
+    });
+
+    // 2. Debounced live autocomplete API (Google Places + Photon + Nominatim)
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () async {
+      final liveResults = await _locationService.searchPlaces(
+        query,
+        originLat: _pickupLat,
+        originLng: _pickupLng,
+        includeMore: true,
+      );
+      if (!mounted || reqId != _searchRequestId) return;
+
+      final List<LocationResult> merged = [];
+      final Set<String> seen = {};
+      void addItem(LocationResult r) {
+        final key =
+            '${r.title.toLowerCase().trim()}|${r.subtitle.toLowerCase().trim()}';
+        if (r.title.trim().isNotEmpty && seen.add(key)) {
+          merged.add(r);
+        }
       }
+
+      for (final r in liveResults) {
+        addItem(r);
+      }
+      for (final r in instant) {
+        addItem(r);
+      }
+
+      final qLower = query.toLowerCase();
+      merged.sort((a, b) {
+        int score(LocationResult r) {
+          final t = r.title.toLowerCase();
+          if (t.startsWith(qLower)) return 0;
+          if (t.split(RegExp(r'[\s,-]+')).any((w) => w.startsWith(qLower))) {
+            return 1;
+          }
+          if (t.contains(qLower)) return 2;
+          return 3;
+        }
+
+        return score(a).compareTo(score(b));
+      });
+
+      setState(() {
+        _isFetchingSearch = false;
+        _searchResults = merged;
+      });
     });
   }
 
   void _selectSearchResult(LocationResult result) async {
+    final bool targetIsPickup = _isSelectingPickup;
+    _searchDebounce?.cancel();
+    _searchRequestId++;
+    _searchFocusNode.unfocus();
+
     double lat = result.latitude;
     double lng = result.longitude;
 
     if (lat == 0.0 || lng == 0.0) {
       final coords = await _locationService.getPlaceCoordinates(
         placeId: result.placeId,
-        query: result.title,
+        query:
+            result.fullAddress.isNotEmpty ? result.fullAddress : result.title,
       );
       if (coords != null) {
         lat = coords.latitude;
@@ -367,7 +472,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     if (!mounted) return;
 
     setState(() {
-      if (_isSelectingPickup) {
+      _isSelectingPickup = targetIsPickup;
+      if (targetIsPickup) {
         _hasPickupLocation = true;
         _pickupLat = lat;
         _pickupLng = lng;
@@ -381,12 +487,15 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
         _dropSubtitle = result.subtitle;
       }
       _isSearching = false;
+      _isFetchingSearch = false;
+      _searchResults = [];
       _searchController.clear();
     });
 
     _updateRoadRoute();
 
     if (lat != 0.0 && lng != 0.0) {
+      _ignoreNextCameraIdle = true;
       _mapController?.animateCamera(
         CameraUpdate.newLatLngZoom(LatLng(lat, lng), 15.5),
       );
@@ -398,6 +507,10 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   }
 
   void _onCameraIdle() async {
+    if (_ignoreNextCameraIdle) {
+      _ignoreNextCameraIdle = false;
+      return;
+    }
     if (_currentCameraTarget == null) return;
     final lat = _currentCameraTarget!.latitude;
     final lng = _currentCameraTarget!.longitude;
@@ -483,7 +596,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       return;
     }
 
-    if (_isSelectingPickup && (!_hasDropLocation || _dropTitle.trim().isEmpty)) {
+    if (_isSelectingPickup &&
+        (!_hasDropLocation || _dropTitle.trim().isEmpty)) {
       // Auto-advance user to select drop-off on map smoothly
       _toggleMode(false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -492,19 +606,23 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
             children: const [
               Icon(Icons.place_rounded, color: Color(0xFFEF4444), size: 18),
               SizedBox(width: 8),
-              Expanded(child: Text('Pickup saved! Now tap map or search destination.')),
+              Expanded(
+                  child:
+                      Text('Pickup saved! Now tap map or search destination.')),
             ],
           ),
           backgroundColor: const Color(0xFF0F172A),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           duration: const Duration(seconds: 2),
         ),
       );
       return;
     }
 
-    if (!_isSelectingPickup && (!_hasDropLocation || _dropTitle.trim().isEmpty)) {
+    if (!_isSelectingPickup &&
+        (!_hasDropLocation || _dropTitle.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please select or search your drop-off destination'),
@@ -550,7 +668,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
           Marker(
             markerId: const MarkerId('drop_destination_marker'),
             position: LatLng(_dropLat, _dropLng),
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            icon:
+                BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
             infoWindow: InfoWindow(
               title: 'Drop-off Destination',
               snippet: _dropTitle,
@@ -566,7 +685,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
           Marker(
             markerId: const MarkerId('pickup_origin_marker'),
             position: LatLng(_pickupLat, _pickupLng),
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueGreen),
             infoWindow: InfoWindow(
               title: 'Pickup (Current Location)',
               snippet: _pickupTitle,
@@ -585,7 +705,11 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       return {};
     }
     // Only draw polyline when both locations are selected and road travel path is available
-    if (!_hasPickupLocation || !_hasDropLocation || _pickupTitle.isEmpty || _dropTitle.isEmpty || _routePoints.isEmpty) {
+    if (!_hasPickupLocation ||
+        !_hasDropLocation ||
+        _pickupTitle.isEmpty ||
+        _dropTitle.isEmpty ||
+        _routePoints.isEmpty) {
       return {};
     }
     return {
@@ -665,7 +789,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                   // Floating Tooltip Badge showing live address of the active pin
                   Container(
                     constraints: const BoxConstraints(maxWidth: 260),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(22),
@@ -710,8 +835,12 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                 _isLoadingAddress
                                     ? 'Locating address...'
                                     : (_isSelectingPickup
-                                        ? (_pickupTitle.isNotEmpty ? _pickupTitle : 'Move map to set pickup')
-                                        : (_dropTitle.isNotEmpty ? _dropTitle : 'Move map to set destination')),
+                                        ? (_pickupTitle.isNotEmpty
+                                            ? _pickupTitle
+                                            : 'Move map to set pickup')
+                                        : (_dropTitle.isNotEmpty
+                                            ? _dropTitle
+                                            : 'Move map to set destination')),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -721,11 +850,16 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                 ),
                               ),
                               if (!_isLoadingAddress &&
-                                  (_isSelectingPickup ? _pickupSubtitle : _dropSubtitle).isNotEmpty)
+                                  (_isSelectingPickup
+                                          ? _pickupSubtitle
+                                          : _dropSubtitle)
+                                      .isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
                                   child: Text(
-                                    _isSelectingPickup ? _pickupSubtitle : _dropSubtitle,
+                                    _isSelectingPickup
+                                        ? _pickupSubtitle
+                                        : _dropSubtitle,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -765,7 +899,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
           // 3. Top Safe Area Header, Search Bar & Dual-Location Mode Switcher
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -797,18 +932,27 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      // Search Bar Field
+                      // Clean Premium Search Bar Field (No Inner Border)
                       Expanded(
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
                           height: 46,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: _isSearchFocused
+                                  ? activeColor.withValues(alpha: 0.7)
+                                  : const Color(0xFFE2E8F0),
+                              width: _isSearchFocused ? 1.5 : 1.0,
+                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 12,
+                                color: _isSearchFocused
+                                    ? activeColor.withValues(alpha: 0.16)
+                                    : Colors.black.withValues(alpha: 0.10),
+                                blurRadius: _isSearchFocused ? 14 : 10,
                                 offset: const Offset(0, 3),
                               ),
                             ],
@@ -818,13 +962,34 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                               Icon(
                                 Icons.search_rounded,
                                 color: activeColor,
-                                size: 22,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: activeColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  _isSelectingPickup ? 'PICKUP' : 'DROP',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: activeColor,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: TextField(
                                   controller: _searchController,
+                                  focusNode: _searchFocusNode,
                                   onChanged: _onSearchChanged,
+                                  textInputAction: TextInputAction.search,
+                                  cursorColor: activeColor,
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
@@ -832,29 +997,55 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   ),
                                   decoration: InputDecoration(
                                     hintText: _isSelectingPickup
-                                        ? 'Search pickup spot...'
-                                        : 'Search destination...',
+                                        ? 'Search pickup location...'
+                                        : 'Search drop location...',
                                     hintStyle: const TextStyle(
                                       fontSize: 13,
                                       color: Color(0xFF94A3B8),
                                       fontWeight: FontWeight.w500,
                                     ),
                                     border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
+                                    errorBorder: InputBorder.none,
+                                    focusedErrorBorder: InputBorder.none,
+                                    filled: false,
+                                    fillColor: Colors.transparent,
                                     isDense: true,
                                     contentPadding: EdgeInsets.zero,
                                   ),
                                 ),
                               ),
+                              if (_isFetchingSearch)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 1.8,
+                                      color: activeColor,
+                                    ),
+                                  ),
+                                ),
                               if (_searchController.text.isNotEmpty)
                                 GestureDetector(
                                   onTap: () {
                                     _searchController.clear();
                                     _onSearchChanged('');
                                   },
-                                  child: const Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                    color: Color(0xFF94A3B8),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFF1F5F9),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      size: 15,
+                                      color: Color(0xFF64748B),
+                                    ),
                                   ),
                                 ),
                             ],
@@ -868,7 +1059,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                   if (_isSearching && _searchResults.isNotEmpty)
                     Container(
                       margin: const EdgeInsets.only(top: 8),
-                      constraints: const BoxConstraints(maxHeight: 240),
+                      constraints: const BoxConstraints(maxHeight: 300),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
@@ -898,7 +1089,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   color: activeColor.withValues(alpha: 0.1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(Icons.place_rounded, color: activeColor, size: 16),
+                                child: Icon(Icons.place_rounded,
+                                    color: activeColor, size: 16),
                               ),
                               title: Text(
                                 item.title,
@@ -912,7 +1104,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                 item.subtitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                style: const TextStyle(
+                                    fontSize: 11, color: Color(0xFF64748B)),
                               ),
                               onTap: () => _selectSearchResult(item),
                             ),
@@ -945,7 +1138,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                             onTap: () => _toggleMode(true),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
                                 color: _isSelectingPickup
                                     ? const Color(0xFFECFDF5)
@@ -971,7 +1165,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
@@ -986,7 +1181,9 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                           ),
                                         ),
                                         Text(
-                                          _pickupTitle.isNotEmpty ? _pickupTitle : 'Tap to set location',
+                                          _pickupTitle.isNotEmpty
+                                              ? _pickupTitle
+                                              : 'Tap to set location',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -1038,7 +1235,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                               onTap: () => _toggleMode(false),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
                                 decoration: BoxDecoration(
                                   color: !_isSelectingPickup
                                       ? const Color(0xFFFEF2F2)
@@ -1064,7 +1262,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           const Text(
@@ -1077,7 +1276,9 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                             ),
                                           ),
                                           Text(
-                                            _dropTitle.isNotEmpty ? _dropTitle : 'Tap to set drop',
+                                            _dropTitle.isNotEmpty
+                                                ? _dropTitle
+                                                : 'Tap to set drop',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1150,7 +1351,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                 const SizedBox(height: 10),
                 // Zoom In
                 GestureDetector(
-                  onTap: () => _mapController?.animateCamera(CameraUpdate.zoomIn()),
+                  onTap: () =>
+                      _mapController?.animateCamera(CameraUpdate.zoomIn()),
                   child: Container(
                     width: 44,
                     height: 44,
@@ -1165,13 +1367,15 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.add_rounded, color: Color(0xFF0F172A), size: 22),
+                    child: const Icon(Icons.add_rounded,
+                        color: Color(0xFF0F172A), size: 22),
                   ),
                 ),
                 const SizedBox(height: 10),
                 // Zoom Out
                 GestureDetector(
-                  onTap: () => _mapController?.animateCamera(CameraUpdate.zoomOut()),
+                  onTap: () =>
+                      _mapController?.animateCamera(CameraUpdate.zoomOut()),
                   child: Container(
                     width: 44,
                     height: 44,
@@ -1186,7 +1390,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.remove_rounded, color: Color(0xFF0F172A), size: 22),
+                    child: const Icon(Icons.remove_rounded,
+                        color: Color(0xFF0F172A), size: 22),
                   ),
                 ),
               ],
@@ -1202,7 +1407,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(28)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.14),
@@ -1254,14 +1460,18 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                             ],
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                              border:
+                                  Border.all(color: const Color(0xFFBFDBFE)),
                             ),
                             child: Text(
-                              _routeEstimate.isNotEmpty ? _routeEstimate : routeEstimate,
+                              _routeEstimate.isNotEmpty
+                                  ? _routeEstimate
+                                  : routeEstimate,
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -1280,10 +1490,14 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                       child: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: _isSelectingPickup ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                          color: _isSelectingPickup
+                              ? const Color(0xFFF0FDF4)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: _isSelectingPickup ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0),
+                            color: _isSelectingPickup
+                                ? const Color(0xFF86EFAC)
+                                : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Row(
@@ -1294,7 +1508,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                 color: pickupColor.withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(Icons.my_location_rounded, color: pickupColor, size: 16),
+                              child: Icon(Icons.my_location_rounded,
+                                  color: pickupColor, size: 16),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1327,13 +1542,16 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                       _pickupSubtitle,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF64748B)),
                                     ),
                                 ],
                               ),
                             ),
                             if (_isSelectingPickup)
-                              const Icon(Icons.edit_location_rounded, color: Color(0xFF10B981), size: 18),
+                              const Icon(Icons.edit_location_rounded,
+                                  color: Color(0xFF10B981), size: 18),
                           ],
                         ),
                       ),
@@ -1348,10 +1566,14 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: !_isSelectingPickup ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
+                            color: !_isSelectingPickup
+                                ? const Color(0xFFFEF2F2)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: !_isSelectingPickup ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0),
+                              color: !_isSelectingPickup
+                                  ? const Color(0xFFFCA5A5)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Row(
@@ -1362,7 +1584,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   color: dropColor.withValues(alpha: 0.15),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(Icons.location_on_rounded, color: dropColor, size: 16),
+                                child: Icon(Icons.location_on_rounded,
+                                    color: dropColor, size: 16),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -1393,13 +1616,16 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                         _dropSubtitle,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B)),
                                       ),
                                   ],
                                 ),
                               ),
                               if (!_isSelectingPickup)
-                                const Icon(Icons.edit_location_rounded, color: Color(0xFFEF4444), size: 18),
+                                const Icon(Icons.edit_location_rounded,
+                                    color: Color(0xFFEF4444), size: 18),
                             ],
                           ),
                         ),
@@ -1431,10 +1657,13 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                             Text(
                               widget.singleLocationOnly
                                   ? 'Confirm Location'
-                                  : (_hasPickupLocation && _hasDropLocation && _dropTitle.isNotEmpty
+                                  : (_hasPickupLocation &&
+                                          _hasDropLocation &&
+                                          _dropTitle.isNotEmpty
                                       ? 'Confirm Route & View Rides'
                                       : (_isSelectingPickup
-                                          ? (_hasDropLocation && _dropTitle.isNotEmpty
+                                          ? (_hasDropLocation &&
+                                                  _dropTitle.isNotEmpty
                                               ? 'Confirm Pickup'
                                               : 'Confirm Pickup & Choose Drop')
                                           : 'Confirm Drop Location')),

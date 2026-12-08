@@ -18,11 +18,13 @@ String urlProfile = "${urlBase}profile/";
 // Home Screen Data
 String urlHomeScreen = "${urlBase}home/";
 
-// Ride Booking (Uber Model)
+// Ride Booking (Folder 04 - Ride Booking Flow)
 String urlRideVehicleTypes = "${urlBase}ride/vehicle-types/";
 String urlRideCalculateFare = "${urlBase}ride/calculate-fare/";
 String urlRideBookings = "${urlBase}ride/bookings/";
 String urlRideBookingsList = "${urlBase}ride/bookings/list/";
+String urlRideStatus(int bookingId) => "${urlBase}rides/$bookingId/status/";
+String urlRideHistory = "${urlBase}ride/history/";
 String urlRideBookingCancel(int bookId) =>
     "${urlBase}ride/bookings/$bookId/cancel/";
 

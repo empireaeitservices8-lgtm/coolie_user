@@ -960,36 +960,39 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                           ),
                           itemBuilder: (context, index) {
                             final city = cityResults[index];
-                            return ListTile(
-                              dense: true,
-                              leading: Icon(
-                                Icons.location_city_rounded,
-                                color: primaryBlue,
-                                size: 20,
-                              ),
-                              title: Text(
-                                city.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: CooliColors.textDark,
+                            return Material(
+                              color: Colors.transparent,
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(
+                                  Icons.location_city_rounded,
+                                  color: primaryBlue,
+                                  size: 20,
                                 ),
+                                title: Text(
+                                  city.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: CooliColors.textDark,
+                                  ),
+                                ),
+                                subtitle: city.subtitle.isNotEmpty
+                                    ? Text(
+                                        city.subtitle,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: CooliColors.textMuted,
+                                        ),
+                                      )
+                                    : null,
+                                onTap: () {
+                                  setState(() => _cityFilter = city.title);
+                                  Navigator.pop(sheetCtx);
+                                  if (_activeQuery.isNotEmpty) {
+                                    _runLocationSearch(_activeQuery);
+                                  }
+                                },
                               ),
-                              subtitle: city.subtitle.isNotEmpty
-                                  ? Text(
-                                      city.subtitle,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: CooliColors.textMuted,
-                                      ),
-                                    )
-                                  : null,
-                              onTap: () {
-                                setState(() => _cityFilter = city.title);
-                                Navigator.pop(sheetCtx);
-                                if (_activeQuery.isNotEmpty) {
-                                  _runLocationSearch(_activeQuery);
-                                }
-                              },
                             );
                           },
                         ),

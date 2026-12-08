@@ -1,5 +1,5 @@
+import 'dart:developer';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:cooli/features/address/model/address_model.dart';
 import 'package:cooli/services/web_api_services.dart';
 import 'package:cooli/utils/urls.dart';
@@ -50,7 +50,7 @@ class AddressRepo {
       }
       return addresses;
     } catch (e) {
-      debugPrint('[AddressRepo] fetchAddresses error: $e');
+      log('[AddressRepo] fetchAddresses error: $e');
     }
     return [];
   }
@@ -118,7 +118,7 @@ class AddressRepo {
         message: 'Address saved successfully',
       );
     } catch (e) {
-      debugPrint('[AddressRepo] createAddress error: $e');
+      log('[AddressRepo] createAddress error: $e');
       String errorMsg = 'Failed to save address';
       if (e is DioException && e.response?.data is Map) {
         final data = e.response!.data as Map;
@@ -156,7 +156,7 @@ class AddressRepo {
         notFound: false
       );
     } catch (e) {
-      debugPrint('[AddressRepo] deleteAddress error: $e');
+      log('[AddressRepo] deleteAddress error: $e');
       if (e is DioException) {
         if (e.response?.statusCode == 404) {
           return (

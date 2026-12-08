@@ -6,7 +6,6 @@ import 'package:cooli/features/ecommerce/view/ecommerce_home_view.dart';
 import 'package:cooli/features/ride/view/ride_booking_view.dart';
 import 'package:cooli/features/ride/view/ride_vehicle_selection_view.dart';
 import 'package:cooli/features/porter/view/porter_home_view.dart';
-import 'package:cooli/features/services/view/blackbuck_find_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_vehicle_selection_view.dart';
 import 'package:cooli/features/profile/view/profile_view.dart';
 import 'package:cooli/features/profile/view_model/profile_view_model.dart';
@@ -99,7 +98,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       textColor: Color(0xFF134E4A),
       tagBgColor: Color(0xFFCCFBF1),
       tagTextColor: Color(0xFF0F766E),
-      routeName: BlackbuckFindLoadsView.routeName,
+      routeName: BlackbuckVehicleSelectionView.routeName,
     ),
     _HomeBannerItem(
       tag: 'CONSTRUCTION SUPPLIES',
@@ -1206,6 +1205,13 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
           builder: (_) => RideVehicleSelectionView(service: service),
         ),
       );
+      return;
+    }
+    if (sName == 'transport' ||
+        service.icon.toLowerCase() == 'truck' ||
+        sName.contains('truck') ||
+        sName.contains('blackbuck')) {
+      Navigator.pushNamed(context, BlackbuckVehicleSelectionView.routeName);
       return;
     }
     if (sName.contains('ecom')) {

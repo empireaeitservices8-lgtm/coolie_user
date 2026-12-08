@@ -18,11 +18,11 @@ class ServiceConfirmedView extends StatelessWidget {
 
   const ServiceConfirmedView({
     super.key,
-    this.bookingId = 'CL-2025-0422-0018',
-    this.truckNumber = 'TN 11 AB 4321',
-    this.driverName = 'Ramesh Kumar',
-    this.driverPhone = '+91 98765 43210',
-    this.pickupTime = '22 Apr 2025, 10:00 AM',
+    this.bookingId = '',
+    this.truckNumber = '',
+    this.driverName = '',
+    this.driverPhone = '',
+    this.pickupTime = '',
     this.truckType,
     this.paymentMethod = 'Cash on Delivery',
     this.load,

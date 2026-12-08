@@ -1,5 +1,5 @@
+import 'dart:developer';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:cooli/features/ecommerce/model/product_model.dart';
 import 'package:cooli/features/ecommerce/model/cart_model.dart';
 import 'package:cooli/features/ecommerce/model/order_model.dart';
@@ -19,7 +19,7 @@ class EcommerceRepo {
           ? '$urlProducts?category_id=$categoryId'
           : urlProducts;
 
-      debugPrint('[EcommerceRepo] Fetching products from: $endpoint');
+      log('[EcommerceRepo] Fetching products from: $endpoint');
 
       final response = await _dio.get(
         endpoint,
@@ -32,7 +32,7 @@ class EcommerceRepo {
         return list;
       }
     } catch (e) {
-      debugPrint('[EcommerceRepo] fetchProducts error: $e');
+      log('[EcommerceRepo] fetchProducts error: $e');
     }
     return categoryId == null ? getProducts() : [];
   }
@@ -40,7 +40,7 @@ class EcommerceRepo {
   /// Fetch Categories: GET /categories/
   Future<List<CategoryModel>> fetchCategories() async {
     try {
-      debugPrint('[EcommerceRepo] Fetching categories from: $urlCategories');
+      log('[EcommerceRepo] Fetching categories from: $urlCategories');
       final response = await _dio.get(
         urlCategories,
         options: Options(headers: {'Accept': 'application/json'}),
@@ -58,7 +58,7 @@ class EcommerceRepo {
         if (list.isNotEmpty) return list;
       }
     } catch (e) {
-      debugPrint('[EcommerceRepo] fetchCategories error: $e');
+      log('[EcommerceRepo] fetchCategories error: $e');
     }
     return getDefaultCategories();
   }
@@ -118,7 +118,7 @@ class EcommerceRepo {
   Future<CartResponseModel?> fetchCart({int userId = 1}) async {
     try {
       final endpoint = '$urlCart?user_id=$userId';
-      debugPrint('[EcommerceRepo] Fetching cart from: $endpoint');
+      log('[EcommerceRepo] Fetching cart from: $endpoint');
       final response = await _dio.get(
         endpoint,
         options: Options(headers: {'Accept': 'application/json'}),
@@ -127,10 +127,29 @@ class EcommerceRepo {
         return CartResponseModel.fromJson(
             Map<String, dynamic>.from(response.data as Map));
       }
+      return CartResponseModel(
+        id: 0,
+        user: userId,
+        items: const [],
+        totalAmount: 0.0,
+        totalItems: 0,
+      );
+    } on DioException catch (e) {
+      log('[EcommerceRepo] fetchCart error: $e');
+      if (e.response?.statusCode == 404) {
+        return CartResponseModel(
+          id: 0,
+          user: userId,
+          items: const [],
+          totalAmount: 0.0,
+          totalItems: 0,
+        );
+      }
+      return null;
     } catch (e) {
-      debugPrint('[EcommerceRepo] fetchCart error: $e');
+      log('[EcommerceRepo] fetchCart error: $e');
+      return null;
     }
-    return CartResponseModel.getSampleCartResponse();
   }
 
   /// Add to Cart: POST /cart/add/
@@ -144,15 +163,18 @@ class EcommerceRepo {
         urlCartAdd,
         data: {
           'user_id': userId,
-          'product': productId,
+          'product_id': productId,
           'quantity': quantity,
         },
-        options: Options(headers: {'Content-Type': 'application/json'}),
+        options: Options(headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        }),
       );
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
-      debugPrint('[EcommerceRepo] addToCart error: $e');
-      return true; // Graceful UX fallback
+      log('[EcommerceRepo] addToCart error: $e');
+      return false;
     }
   }
 
@@ -165,7 +187,7 @@ class EcommerceRepo {
     try {
       // Backend expects path parameter: /cart/update/<int:item_id>/
       final endpoint = urlCartUpdateItem(itemId);
-      debugPrint('[EcommerceRepo] Updating cart item ($itemId) to quantity $quantity: $endpoint');
+      log('[EcommerceRepo] Updating cart item ($itemId) to quantity $quantity: $endpoint');
 
       final response = await _dio.put(
         endpoint,
@@ -178,10 +200,10 @@ class EcommerceRepo {
         }),
       );
 
-      debugPrint('[EcommerceRepo] updateCartItemQuantity response: ${response.statusCode} - ${response.data}');
+      log('[EcommerceRepo] updateCartItemQuantity response: ${response.statusCode} - ${response.data}');
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
-      debugPrint('[EcommerceRepo] updateCartItemQuantity error: $e');
+      log('[EcommerceRepo] updateCartItemQuantity error: $e');
       // Graceful fallback to query param endpoint if path param failed
       try {
         final fallbackEndpoint = '$urlCartUpdate?item_id=$itemId';
@@ -200,7 +222,7 @@ class EcommerceRepo {
   Future<bool> removeCartItem({required int itemId}) async {
     try {
       final endpoint = urlCartRemoveItem(itemId);
-      debugPrint('[EcommerceRepo] Removing cart item ($itemId): $endpoint');
+      log('[EcommerceRepo] Removing cart item ($itemId): $endpoint');
 
       final response = await _dio.delete(
         endpoint,
@@ -210,10 +232,10 @@ class EcommerceRepo {
         }),
       );
 
-      debugPrint('[EcommerceRepo] removeCartItem response: ${response.statusCode} - ${response.data}');
+      log('[EcommerceRepo] removeCartItem response: ${response.statusCode} - ${response.data}');
       return response.statusCode == 200 || response.statusCode == 204;
     } catch (e) {
-      debugPrint('[EcommerceRepo] removeCartItem error: $e');
+      log('[EcommerceRepo] removeCartItem error: $e');
       return false;
     }
   }
@@ -236,7 +258,7 @@ class EcommerceRepo {
       );
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
-      debugPrint('[EcommerceRepo] createOrder error: $e');
+      log('[EcommerceRepo] createOrder error: $e');
       return true;
     }
   }
@@ -247,7 +269,7 @@ class EcommerceRepo {
         userId ?? await SessionManager().getLoggedInUserId() ?? 1;
     final endpoint = '$urlOrdersList?user_id=$effectiveUserId';
     try {
-      debugPrint('[EcommerceRepo] fetchOrders from: $endpoint');
+      log('[EcommerceRepo] fetchOrders from: $endpoint');
       final response = await _dio.get(
         endpoint,
         options: Options(
@@ -257,7 +279,7 @@ class EcommerceRepo {
         ),
       );
 
-      debugPrint(
+      log(
           '[EcommerceRepo] fetchOrders status: ${response.statusCode}');
       if (response.data is List) {
         final list = (response.data as List)
@@ -274,7 +296,7 @@ class EcommerceRepo {
         return list;
       }
     } catch (e) {
-      debugPrint('[EcommerceRepo] fetchOrders error: $e');
+      log('[EcommerceRepo] fetchOrders error: $e');
     }
     return [];
   }
@@ -310,7 +332,7 @@ class EcommerceRepo {
         }
       }
     } catch (e) {
-      debugPrint('[EcommerceRepo] createAddress error: $e');
+      log('[EcommerceRepo] createAddress error: $e');
     }
     return null;
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
+import 'package:cooli/features/services/view/blackbuck_bid_status_view.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
@@ -188,9 +189,7 @@ class _CreateBidBottomSheetState extends State<CreateBidBottomSheet> {
     setState(() => _isSubmitting = true);
 
     final deliveryDateFormatted = _formatDate(_selectedDate);
-    final loadIdentifier = widget.load.id.isNotEmpty
-        ? widget.load.id
-        : 'LOAD-2026-001';
+    final loadIdentifier = widget.load.id;
 
     final result = await ServicesRepo().submitBid(
       loadId: loadIdentifier,
@@ -204,15 +203,30 @@ class _CreateBidBottomSheetState extends State<CreateBidBottomSheet> {
     setState(() => _isSubmitting = false);
 
     if (result.success) {
+      final rootNav = Navigator.of(context);
+      final messengerContext = context;
       Navigator.pop(context, true);
       widget.onBidSubmitted?.call();
 
-      _showSuccessDialog(
-        context,
-        loadId: loadIdentifier,
-        amount: bidAmount,
-        date: deliveryDateFormatted,
-        serverMessage: result.message,
+      showCooliToast(
+        messengerContext,
+        message: result.message.isNotEmpty
+            ? result.message
+            : 'Bid submitted! Waiting for driver response.',
+        icon: Icons.check_circle_rounded,
+        iconColor: const Color(0xFF10B981),
+        duration: const Duration(seconds: 2),
+      );
+
+      rootNav.push(
+        MaterialPageRoute(
+          builder: (_) => BlackbuckBidStatusView(
+            load: widget.load,
+            bidAmount: bidAmount,
+            estimatedDeliveryDate: deliveryDateFormatted,
+            serverMessage: result.message,
+          ),
+        ),
       );
     } else {
       showCooliToast(
@@ -365,9 +379,7 @@ class _CreateBidBottomSheetState extends State<CreateBidBottomSheet> {
                                     Border.all(color: const Color(0xFFBFDBFE)),
                               ),
                               child: Text(
-                                widget.load.id.isNotEmpty
-                                    ? widget.load.id
-                                    : 'LOAD-2026-001',
+                                widget.load.id,
                                 style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,

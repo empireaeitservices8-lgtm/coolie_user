@@ -23,13 +23,36 @@ class BlackbuckLoadDetailsView extends StatefulWidget {
 class _BlackbuckLoadDetailsViewState extends State<BlackbuckLoadDetailsView> {
   static const Color primaryBlue = Color(0xFF2563EB);
 
+  static const BlackbuckLoadModel _emptyLoad = BlackbuckLoadModel(
+    id: '',
+    loadingPoint: '',
+    unloadingPoint: '',
+    distance: '',
+    truckType: '',
+    capacity: '',
+    wheelers: '',
+    product: '',
+    paymentTerms: '',
+    totalLoad: '',
+    pricingTitle: '',
+    totalEarnings: '',
+    paymentNote: '',
+    transporterName: '',
+    contactPerson: '',
+    phoneNumber: '',
+    rating: 0.0,
+    loadsFrom: '',
+    vehicleCategory: '',
+    route: '',
+  );
+
   late BlackbuckLoadModel _load;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _load = widget.load ?? BlackbuckLoadModel.getSampleLoads().first;
+    _load = widget.load ?? _emptyLoad;
     _fetchBookingDetails();
   }
 
@@ -63,18 +86,6 @@ class _BlackbuckLoadDetailsViewState extends State<BlackbuckLoadDetailsView> {
       if (loadDetail != null) {
         setState(() {
           _load = loadDetail;
-          _isLoading = false;
-        });
-        return;
-      }
-    }
-
-    if (widget.load == null) {
-      final fallbackBooking =
-          await ServicesRepo().fetchBookingDetail('CL-20261005-4950');
-      if (mounted && fallbackBooking != null) {
-        setState(() {
-          _load = fallbackBooking;
           _isLoading = false;
         });
         return;
@@ -375,7 +386,7 @@ class _BlackbuckLoadDetailsViewState extends State<BlackbuckLoadDetailsView> {
 
   /// Top Confirmed Booking Card showing Booking ID, Agreed Final Fare & Transporter
   Widget _buildConfirmedBookingCard() {
-    final bookingIdStr = _load.bookingId ?? 'CL-20261005-4950';
+    final bookingIdStr = _load.bookingId ?? _load.id;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -943,7 +954,9 @@ class _BlackbuckLoadDetailsViewState extends State<BlackbuckLoadDetailsView> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _load.truckNumber ?? 'KL 07 CD 4488',
+                        _load.truckNumber?.isNotEmpty == true
+                            ? _load.truckNumber!
+                            : 'Pending Assignment',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,

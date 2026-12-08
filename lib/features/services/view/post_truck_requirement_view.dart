@@ -165,28 +165,31 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
               ),
               const SizedBox(height: 12),
               ...options.map(
-                (opt) => ListTile(
-                  title: Text(
-                    opt,
-                    style: TextStyle(
-                      fontWeight: opt == currentValue
-                          ? FontWeight.w800
-                          : FontWeight.w500,
-                      color: opt == currentValue
-                          ? const Color(0xFF4F46E5)
-                          : const Color(0xFF0F172A),
+                (opt) => Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    title: Text(
+                      opt,
+                      style: TextStyle(
+                        fontWeight: opt == currentValue
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        color: opt == currentValue
+                            ? const Color(0xFF4F46E5)
+                            : const Color(0xFF0F172A),
+                      ),
                     ),
+                    trailing: opt == currentValue
+                        ? const Icon(Icons.check_circle_rounded,
+                            color: Color(0xFF4F46E5))
+                        : null,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    onTap: () {
+                      onSave(opt);
+                      Navigator.pop(context);
+                    },
                   ),
-                  trailing: opt == currentValue
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: Color(0xFF4F46E5))
-                      : null,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  onTap: () {
-                    onSave(opt);
-                    Navigator.pop(context);
-                  },
                 ),
               ),
               const SizedBox(height: 10),
@@ -1096,9 +1099,10 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                 } catch (_) {}
 
                                 final assignedBookingId =
+                                    result.load?.bookingId ??
                                     result.loadId ??
                                     result.bookingId ??
-                                    'LOAD-2026-001';
+                                    '';
 
                                 showCooliToast(
                                   context,
@@ -1113,9 +1117,9 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                   MaterialPageRoute(
                                     builder: (context) => ServiceConfirmedView(
                                       bookingId: assignedBookingId,
-                                      truckNumber: 'TN 11 AB 4321',
-                                      driverName: 'Ramesh Kumar',
-                                      driverPhone: '+91 98765 43210',
+                                      truckNumber: result.load?.truckNumber ?? '',
+                                      driverName: result.load?.contactPerson ?? '',
+                                      driverPhone: result.load?.phoneNumber ?? '',
                                       pickupTime: _pickupDateTime,
                                       truckType: _truckType,
                                       paymentMethod: _paymentMethod,

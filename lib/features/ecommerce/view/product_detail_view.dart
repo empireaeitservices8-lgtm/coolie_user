@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/ecommerce/model/product_model.dart';
@@ -18,6 +19,7 @@ class ProductDetailView extends StatefulWidget {
 
 class _ProductDetailViewState extends State<ProductDetailView> {
   late EcommerceViewModel _viewModel;
+  bool _isAddingToCart = false;
   bool _isFavorite = false;
 
   @override
@@ -127,11 +129,27 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                                     product.imageUrl.startsWith('https://'))
                                   SizedBox(
                                     height: 120,
-                                    child: Image.network(
-                                      product.imageUrl,
+                                    child: CachedNetworkImage(
+                                      imageUrl: product.imageUrl,
                                       fit: BoxFit.contain,
-                                      filterQuality: FilterQuality.high,
-                                      errorBuilder: (_, __, ___) => Image.asset(
+                                      memCacheWidth: 500,
+                                      maxWidthDiskCache: 600,
+                                      fadeInDuration:
+                                          const Duration(milliseconds: 150),
+                                      fadeOutDuration:
+                                          const Duration(milliseconds: 100),
+                                      filterQuality: FilterQuality.medium,
+                                      placeholder: (_, __) => const Center(
+                                        child: SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ),
+                                      errorWidget: (_, __, ___) => Image.asset(
                                         product.fallbackAssetPath,
                                         fit: BoxFit.contain,
                                       ),
@@ -339,28 +357,77 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: CooliOutlineButton(
-                          text: 'Add to Cart',
-                          onTap: () {
-                            vm.addToCart(product, quantity: vm.productQuantity);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Added to Cart!'),
-                                backgroundColor: CooliColors.primary,
-                                duration: Duration(seconds: 1),
+                        child: _isAddingToCart
+                            ? Container(
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color: CooliColors.primary, width: 1.4),
+                                ),
+                                child: const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: CooliColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : CooliOutlineButton(
+                                text: 'Add to Cart',
+                                onTap: () async {
+                                  setState(() => _isAddingToCart = true);
+                                  try {
+                                    final added = await vm.addToCart(
+                                      product,
+                                      quantity: vm.productQuantity,
+                                    );
+                                    if (!context.mounted) return;
+                                    showCooliToast(
+                                      context,
+                                      message: added
+                                          ? '${product.title} (x${vm.productQuantity}) added to cart'
+                                          : 'Failed to add ${product.title} to cart',
+                                      icon: added
+                                          ? Icons.shopping_cart_checkout_rounded
+                                          : Icons.error_outline_rounded,
+                                      iconColor: added
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFEF4444),
+                                      duration: const Duration(seconds: 2),
+                                    );
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _isAddingToCart = false);
+                                    }
+                                  }
+                                },
                               ),
-                            );
-                          },
-                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: CooliButton(
                           text: 'Buy Now',
-                          onTap: () {
-                            vm.addToCart(product, quantity: vm.productQuantity);
-                            Navigator.pushNamed(
-                                context, CheckoutView.routeName);
+                          onTap: () async {
+                            final added = await vm.addToCart(product,
+                                quantity: vm.productQuantity);
+                            if (!context.mounted) return;
+                            if (added) {
+                              Navigator.pushNamed(
+                                  context, CheckoutView.routeName);
+                            } else {
+                              showCooliToast(
+                                context,
+                                message: 'Failed to add item to cart',
+                                icon: Icons.error_outline_rounded,
+                                iconColor: const Color(0xFFEF4444),
+                                duration: const Duration(seconds: 2),
+                              );
+                            }
                           },
                         ),
                       ),

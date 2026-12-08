@@ -1,3 +1,4 @@
+import 'dart:developer';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/activity/model/activity_model.dart';
@@ -42,7 +43,7 @@ class ActivityRepo {
         }
       }
     } catch (e) {
-      debugPrint('[ActivityRepo] orders error: $e');
+      log('[ActivityRepo] orders error: $e');
     }
 
     // 2. Transport Bookings & Posted Loads:
@@ -74,7 +75,7 @@ class ActivityRepo {
         }
       }
     } catch (e) {
-      debugPrint('[ActivityRepo] transport bookings error: $e');
+      log('[ActivityRepo] transport bookings error: $e');
     }
 
     try {
@@ -120,7 +121,7 @@ class ActivityRepo {
         }
       }
     } catch (e) {
-      debugPrint('[ActivityRepo] transport loads error: $e');
+      log('[ActivityRepo] transport loads error: $e');
     }
 
     // 3. Ride Bookings: GET /ride/bookings/list/?user_id=<userId>
@@ -146,7 +147,7 @@ class ActivityRepo {
         }
       }
     } catch (e) {
-      debugPrint('[ActivityRepo] ride error: $e');
+      log('[ActivityRepo] ride error: $e');
     }
 
     // 4. Goods Bookings: GET /goods/bookings/list/?user_id=<userId>
@@ -171,7 +172,7 @@ class ActivityRepo {
         }
       }
     } catch (e) {
-      debugPrint('[ActivityRepo] goods error: $e');
+      log('[ActivityRepo] goods error: $e');
     }
 
     if (activities.isNotEmpty) {

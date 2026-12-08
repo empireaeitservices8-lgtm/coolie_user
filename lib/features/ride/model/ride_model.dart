@@ -37,93 +37,74 @@ class RideOption {
   });
 
   factory RideOption.fromJson(Map<String, dynamic> json) {
-    final idStr = json['id']?.toString() ?? '10';
-    final name = json['name']?.toString() ?? 'Car';
-    final description = json['description']?.toString() ?? 'Standard ride';
+    final idStr = json['id']?.toString() ?? '';
+    final name = json['name']?.toString() ?? '';
+    final description = json['description']?.toString() ?? '';
     final iconName = json['icon']?.toString() ?? '';
     final isActive = json['is_active'] != false;
     final nameLower = name.toLowerCase();
 
     IconData icon = Icons.directions_car_filled_rounded;
     String imageAsset = 'assets/images/dash_ride_car_clean.png';
-    String capacity = '4';
-    String eta = '4 min away';
+    String capacity = json['capacity']?.toString() ?? '4';
+    String eta = json['eta']?.toString() ?? '';
     String? tag;
     Color? tagColor;
-    double fare = 220.0;
-    double? originalFare = 260.0;
+    double fare = 0.0;
+    double? originalFare;
 
     if (nameLower.contains('bike')) {
       icon = Icons.two_wheeler_rounded;
       imageAsset = 'assets/images/automobile_3d.png';
-      capacity = '1';
-      eta = '2 min away';
+      if (json['capacity'] == null) capacity = '1';
       tag = 'Quickest';
       tagColor = const Color(0xFF10B981);
-      fare = 65.0;
-      originalFare = 80.0;
     } else if (nameLower.contains('auto')) {
       icon = Icons.electric_rickshaw_rounded;
       imageAsset = 'assets/images/rickshaw_3d.png';
-      capacity = '3';
-      eta = '3 min away';
+      if (json['capacity'] == null) capacity = '3';
       tag = 'Affordable';
       tagColor = const Color(0xFF059669);
-      fare = 120.0;
-      originalFare = 145.0;
     } else if (nameLower.contains('bmw')) {
       icon = Icons.stars_rounded;
       imageAsset = 'assets/images/ride_comfort_car.png';
-      capacity = '4';
-      eta = '6 min away';
       tag = 'VIP Luxury';
       tagColor = const Color(0xFFD97706);
-      fare = 590.0;
-      originalFare = 680.0;
     } else if (nameLower.contains('rental')) {
       icon = Icons.car_rental_rounded;
       imageAsset = 'assets/images/ride_vehicle_rental.png';
-      capacity = '4';
-      eta = '';
-      tag = null;
       tagColor = const Color(0xFF2563EB);
-      fare = 0.0;
-      originalFare = null;
     } else if (nameLower.contains('premium')) {
       icon = Icons.airport_shuttle_rounded;
       imageAsset = 'assets/images/ride_vehicle_premium_car.png';
-      capacity = '4';
-      eta = '5 min away';
       tag = 'Top Rated';
       tagColor = const Color(0xFF2563EB);
-      fare = 340.0;
-      originalFare = 390.0;
     } else {
-      // Car / Standard
       icon = Icons.directions_car_filled_rounded;
       imageAsset = 'assets/images/dash_ride_car_clean.png';
-      capacity = '4';
-      eta = '4 min away';
       tag = 'Most Popular';
       tagColor = const Color(0xFF2563EB);
-      fare = 220.0;
-      originalFare = 260.0;
     }
 
-    final hourlyRate = double.tryParse(json['hourly_rate']?.toString() ?? '');
-    final pricePerHour =
-        double.tryParse(json['price_per_hour']?.toString() ?? '');
+    double? parseNum(dynamic val) {
+      if (val == null) return null;
+      if (val is num) return val.toDouble();
+      return double.tryParse(val.toString());
+    }
+
+    final hourlyRate = parseNum(json['hourly_rate']);
+    final pricePerHour = parseNum(json['price_per_hour']);
+    final baseFare = parseNum(json['base_fare']);
+    final estimatedFare = parseNum(json['estimated_fare']);
+
     if (hourlyRate != null) {
       fare = hourlyRate;
     } else if (pricePerHour != null) {
       fare = pricePerHour;
-    } else if (json['base_fare'] is num) {
-      fare = (json['base_fare'] as num).toDouble();
-    } else if (json['estimated_fare'] is num) {
-      fare = (json['estimated_fare'] as num).toDouble();
-    }
-    if (json['eta'] != null) {
-      eta = json['eta'].toString();
+    } else if (estimatedFare != null) {
+      fare = estimatedFare;
+    } else if (baseFare != null) {
+      fare = baseFare;
     }
 
     return RideOption(
@@ -390,47 +371,47 @@ class RideBookingData {
   }
 
   factory RideBookingData.fromJson(Map<String, dynamic> json) {
-    final routeMap = json['route'] is Map ? json['route'] as Map : null;
-    final routeDriverLive =
-        routeMap?['driver_live'] is Map ? routeMap!['driver_live'] as Map : null;
-    final topDriverLive =
-        json['driver_live'] is Map ? json['driver_live'] as Map : null;
-    final driverLiveMap = routeDriverLive ?? topDriverLive;
+    final driverMap = json['driver'] is Map
+        ? Map<String, dynamic>.from(json['driver'] as Map)
+        : null;
+    final driverLocationMap = json['driver_location'] is Map
+        ? Map<String, dynamic>.from(json['driver_location'] as Map)
+        : (driverMap?['location'] is Map
+            ? Map<String, dynamic>.from(driverMap!['location'] as Map)
+            : null);
+    final routeMap = json['route'] is Map
+        ? Map<String, dynamic>.from(json['route'] as Map)
+        : null;
 
-    final parsedDriverLat = _parseNullableDouble(
-      driverLiveMap?['lat'] ??
-          driverLiveMap?['latitude'] ??
-          json['driver_lat'] ??
-          json['driver_latitude'],
-    );
-    final parsedDriverLng = _parseNullableDouble(
-      driverLiveMap?['lng'] ??
-          driverLiveMap?['longitude'] ??
-          json['driver_lng'] ??
-          json['driver_longitude'],
-    );
-
-    final parsedPickupLat = _parseNullableDouble(
-          json['pickup_latitude'] ?? json['pickup_lat'],
-        ) ??
+    final parsedPickupLat = _parseNullableDouble(json['pickup_latitude']) ??
+        _parseNullableDouble(routeMap?['pickup_latitude']) ??
         0.0;
-    final parsedPickupLng = _parseNullableDouble(
-          json['pickup_longitude'] ?? json['pickup_lng'],
-        ) ??
+    final parsedPickupLng = _parseNullableDouble(json['pickup_longitude']) ??
+        _parseNullableDouble(routeMap?['pickup_longitude']) ??
         0.0;
-    final parsedDropLat = _parseNullableDouble(
-          json['drop_latitude'] ?? json['drop_lat'],
-        ) ??
+    final parsedDropLat = _parseNullableDouble(json['drop_latitude']) ??
+        _parseNullableDouble(routeMap?['drop_latitude']) ??
         0.0;
-    final parsedDropLng = _parseNullableDouble(
-          json['drop_longitude'] ?? json['drop_lng'],
-        ) ??
+    final parsedDropLng = _parseNullableDouble(json['drop_longitude']) ??
+        _parseNullableDouble(routeMap?['drop_longitude']) ??
         0.0;
 
+    final parsedDriverLat = _parseNullableDouble(json['driver_lat']) ??
+        _parseNullableDouble(json['driver_latitude']) ??
+        _parseNullableDouble(driverLocationMap?['latitude']) ??
+        _parseNullableDouble(driverLocationMap?['lat']) ??
+        _parseNullableDouble(driverMap?['latitude']) ??
+        _parseNullableDouble(driverMap?['lat']);
+    final parsedDriverLng = _parseNullableDouble(json['driver_lng']) ??
+        _parseNullableDouble(json['driver_longitude']) ??
+        _parseNullableDouble(driverLocationMap?['longitude']) ??
+        _parseNullableDouble(driverLocationMap?['lng']) ??
+        _parseNullableDouble(driverMap?['longitude']) ??
+        _parseNullableDouble(driverMap?['lng']);
+
+    final rawId = json['id'] ?? json['booking_id'];
     return RideBookingData(
-      id: json['id'] is int
-          ? json['id'] as int
-          : int.tryParse(json['id']?.toString() ?? '') ?? 0,
+      id: rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '') ?? 0,
       user: json['user'] is int
           ? json['user'] as int
           : int.tryParse(json['user']?.toString() ?? '') ?? 1,
@@ -476,12 +457,25 @@ class RideBookingData {
       vehicleTypeService: json['vehicle_type_service']?.toString(),
       pickupInstructions: json['pickup_instructions']?.toString(),
       dropInstructions: json['drop_instructions']?.toString(),
-      driverId: json['driver_id'] is int
-          ? json['driver_id'] as int
-          : int.tryParse(json['driver_id']?.toString() ?? ''),
-      driverName: json['driver_name']?.toString(),
-      driverMobile: json['driver_mobile']?.toString(),
-      vehicleNumber: json['vehicle_number']?.toString(),
+      driverId: (json['driver_id'] ??
+              driverMap?['id'] ??
+              driverMap?['driver_id']) is int
+          ? (json['driver_id'] ?? driverMap?['id'] ?? driverMap?['driver_id'])
+              as int
+          : int.tryParse(
+              (json['driver_id'] ?? driverMap?['id'] ?? driverMap?['driver_id'])
+                      ?.toString() ??
+                  ''),
+      driverName: (json['driver_name'] ??
+              driverMap?['driver_name'] ??
+              driverMap?['name'])
+          ?.toString(),
+      driverMobile: (json['driver_mobile'] ??
+              driverMap?['driver_mobile'] ??
+              driverMap?['mobile'])
+          ?.toString(),
+      vehicleNumber:
+          (json['vehicle_number'] ?? driverMap?['vehicle_number'])?.toString(),
       statusDisplay: json['status_display']?.toString(),
       startOtp: json['start_otp']?.toString(),
       otpVerified: json['otp_verified'] == true,

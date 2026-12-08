@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cooli/features/services/model/blackbuck_load_model.dart';
+import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/blackbuck_delivery_completed_view.dart';
 
 class BlackbuckTrackTruckView extends StatefulWidget {
@@ -13,12 +16,12 @@ class BlackbuckTrackTruckView extends StatefulWidget {
 
   const BlackbuckTrackTruckView({
     super.key,
-    this.bookingId = 'CL-2025-0422-0018',
-    this.truckNumber = 'TN 11 AB 4321',
-    this.driverName = 'Ramesh Kumar',
-    this.driverPhone = '+91 98765 43210',
-    this.truckType = 'Open Body • 15T',
-    this.eta = '3h 10m',
+    this.bookingId = '',
+    this.truckNumber = '',
+    this.driverName = '',
+    this.driverPhone = '',
+    this.truckType = '',
+    this.eta = '',
   });
 
   @override
@@ -28,6 +31,9 @@ class BlackbuckTrackTruckView extends StatefulWidget {
 class _BlackbuckTrackTruckViewState extends State<BlackbuckTrackTruckView>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
+  Timer? _pollTimer;
+  BlackbuckLoadModel? _liveBooking;
+  bool _hasCompletedNavigated = false;
 
   @override
   void initState() {
@@ -36,10 +42,49 @@ class _BlackbuckTrackTruckViewState extends State<BlackbuckTrackTruckView>
       vsync: this,
       duration: const Duration(milliseconds: 1500),
     )..repeat(reverse: true);
+
+    if (widget.bookingId.trim().isNotEmpty) {
+      _refreshLiveBooking();
+      _pollTimer = Timer.periodic(
+        const Duration(seconds: 8),
+        (_) => _refreshLiveBooking(),
+      );
+    }
+  }
+
+  Future<void> _refreshLiveBooking() async {
+    final id = widget.bookingId.trim();
+    if (!mounted || id.isEmpty || _hasCompletedNavigated) return;
+    final detail = await ServicesRepo().fetchBookingDetail(id);
+    if (!mounted || detail == null) return;
+
+    setState(() {
+      _liveBooking = detail;
+    });
+
+    if (detail.status.toLowerCase().trim() == 'delivered' &&
+        !_hasCompletedNavigated) {
+      _hasCompletedNavigated = true;
+      _pollTimer?.cancel();
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BlackbuckDeliveryCompletedView(
+            bookingId: detail.bookingId ?? widget.bookingId,
+            truckNumber: detail.truckNumber ?? widget.truckNumber,
+            driverName: detail.contactPerson.isNotEmpty
+                ? detail.contactPerson
+                : widget.driverName,
+            finalFare: detail.totalEarnings,
+          ),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
@@ -59,9 +104,12 @@ class _BlackbuckTrackTruckViewState extends State<BlackbuckTrackTruckView>
       context,
       MaterialPageRoute(
         builder: (context) => BlackbuckDeliveryCompletedView(
-          bookingId: widget.bookingId,
-          truckNumber: widget.truckNumber,
-          driverName: widget.driverName,
+          bookingId: _liveBooking?.bookingId ?? widget.bookingId,
+          truckNumber: _liveBooking?.truckNumber ?? widget.truckNumber,
+          driverName: (_liveBooking?.contactPerson.isNotEmpty == true)
+              ? _liveBooking!.contactPerson
+              : widget.driverName,
+          finalFare: _liveBooking?.totalEarnings ?? '',
         ),
       ),
     );

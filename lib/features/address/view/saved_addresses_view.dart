@@ -787,49 +787,55 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
                 ),
               ),
               const SizedBox(height: 14),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+              Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.map_rounded,
+                        color: Color(0xFF2563EB), size: 22),
                   ),
-                  child: const Icon(Icons.map_rounded,
-                      color: Color(0xFF2563EB), size: 22),
+                  title: const Text('Pick on Google Map',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Pin location visually on interactive map',
+                      style: TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _navigateToAdd(openMap: true);
+                  },
                 ),
-                title: const Text('Pick on Google Map',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('Pin location visually on interactive map',
-                    style: TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _navigateToAdd(openMap: true);
-                },
               ),
               const Divider(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.purple.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+              Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.purple.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.edit_note_rounded,
+                        color: Colors.purple, size: 22),
                   ),
-                  child: const Icon(Icons.edit_note_rounded,
-                      color: Colors.purple, size: 22),
+                  title: const Text('Type Manually',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text(
+                      'Fill address line, landmark, city, and pincode',
+                      style: TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _navigateToAdd(openMap: false);
+                  },
                 ),
-                title: const Text('Type Manually',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text(
-                    'Fill address line, landmark, city, and pincode',
-                    style: TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _navigateToAdd(openMap: false);
-                },
               ),
             ],
           ),

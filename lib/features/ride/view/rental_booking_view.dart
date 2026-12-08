@@ -76,13 +76,11 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     final result = await _rideRepo.fetchLiveVehicleTypes();
     if (!mounted) return;
 
-    final sourceOptions =
-        result.options.isNotEmpty ? result.options : _rideRepo.getRideOptions();
+    final sourceOptions = result.options;
 
     final explicitRentals = sourceOptions
         .where(
-          (option) =>
-              option.name.toLowerCase().contains('rental') && option.fare > 0,
+          (option) => option.name.toLowerCase().contains('rental'),
         )
         .toList();
 
@@ -90,45 +88,14 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     if (explicitRentals.isNotEmpty) {
       rentals = explicitRentals;
     } else {
-      // Map active backend car-tier vehicles into hourly rental packages
-      // while preserving their real backend vehicle_type IDs for booking.
+      // Use active backend car-tier vehicles for hourly rental packages
+      // while preserving their real backend vehicle_type IDs and API fares.
       final carClass = sourceOptions.where((option) {
         final lower = option.name.toLowerCase();
         return !lower.contains('bike') && !lower.contains('auto');
       }).toList();
 
-      final candidates = carClass.isNotEmpty ? carClass : sourceOptions;
-      rentals = candidates.map((option) {
-        final lower = option.name.toLowerCase();
-        if (lower == 'car') {
-          return option.copyWith(
-            name: 'Go Rentals',
-            eta: option.eta.isNotEmpty ? option.eta : '6 min away',
-            imageAsset: 'assets/images/ride_vehicle_car.png',
-            fare: option.fare > 0 ? option.fare : 220.0,
-          );
-        }
-        if (lower.contains('bmw') || lower.contains('xl') || lower.contains('suv')) {
-          return option.copyWith(
-            name: 'XL Rentals',
-            eta: option.eta.isNotEmpty ? option.eta : '15 min away',
-            imageAsset: 'assets/images/ride_vehicle_rental.png',
-            fare: option.fare > 0 ? option.fare : 548.55,
-          );
-        }
-        if (lower.contains('premium')) {
-          return option.copyWith(
-            name: 'Premier Rentals',
-            eta: option.eta.isNotEmpty ? option.eta : '8 min away',
-            imageAsset: 'assets/images/ride_vehicle_premium_car.png',
-            fare: option.fare > 0 ? option.fare : 340.0,
-          );
-        }
-        return option.copyWith(
-          name: '${option.name} Rentals',
-          fare: option.fare > 0 ? option.fare : 220.0,
-        );
-      }).toList();
+      rentals = carClass.isNotEmpty ? carClass : sourceOptions;
     }
 
     setState(() {
@@ -956,28 +923,31 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ListTile(
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE7F4D6),
-                            borderRadius: BorderRadius.circular(9),
+                      Material(
+                        color: Colors.transparent,
+                        child: ListTile(
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE7F4D6),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: const Icon(
+                              Icons.payments_outlined,
+                              color: Color(0xFF53802C),
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.payments_outlined,
-                            color: Color(0xFF53802C),
+                          title: const Text(
+                            'Cash',
+                            style: TextStyle(fontWeight: FontWeight.w600),
                           ),
+                          trailing: Icon(
+                            Icons.chevron_right,
+                            color: _colors.color666666,
+                          ),
+                          onTap: () => _showPaymentInfo(),
                         ),
-                        title: const Text(
-                          'Cash',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right,
-                          color: _colors.color666666,
-                        ),
-                        onTap: () => _showPaymentInfo(),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -1198,12 +1168,15 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.payments_outlined),
-                title: const Text('Cash'),
-                subtitle: const Text('Pay the driver after your ride.'),
-                trailing: const Icon(Icons.check_circle, color: Colors.black),
+              Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.payments_outlined),
+                  title: const Text('Cash'),
+                  subtitle: const Text('Pay the driver after your ride.'),
+                  trailing: const Icon(Icons.check_circle, color: Colors.black),
+                ),
               ),
             ],
           ),

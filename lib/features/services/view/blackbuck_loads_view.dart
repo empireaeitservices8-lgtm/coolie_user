@@ -98,7 +98,7 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
     _activeLocationType = widget.locationType ?? 'pickup';
     _isLocationSearch = _activeLat != null && _activeLng != null;
 
-    _allLoads = BlackbuckLoadModel.getSampleLoads();
+    _allLoads = [];
 
     if (widget.initialTruckType != null &&
         widget.initialTruckType!.trim().isNotEmpty) {
@@ -531,91 +531,6 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
     }
   }
 
-  void _showRoutePicker() {
-    final routes = [
-      'Kochi - Calicut',
-      'Ernakulam - Bengaluru',
-      'Kochi - Chennai',
-      'Ernakulam - Coimbatore',
-      'Kozhikode - Bengaluru',
-      'Thiruvananthapuram - Chennai',
-      'Thrissur - Hyderabad',
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: CooliColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Switch Corridor',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: CooliColors.textDark,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ...routes.map((route) {
-                final isSelected = route == _selectedRoute;
-                return Material(
-                  color: Colors.transparent,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      isSelected
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      color: isSelected ? primaryBlue : CooliColors.textLight,
-                    ),
-                    title: Text(
-                      route,
-                      style: TextStyle(
-                        fontWeight:
-                            isSelected ? FontWeight.w800 : FontWeight.w600,
-                        color: isSelected ? primaryBlue : CooliColors.textMuted,
-                      ),
-                    ),
-                    onTap: () {
-                      setState(() {
-                        _selectedRoute = route;
-                      });
-                      Navigator.pop(context);
-                      showCooliToast(
-                        context,
-                        message: 'Loaded loads for $route',
-                        icon: Icons.route_rounded,
-                        iconColor: primaryBlue,
-                      );
-                    },
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _showSetAlertDialog() {
     showDialog(
       context: context,
@@ -776,7 +691,7 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
     final loads = _filteredLoads;
 
     return Scaffold(
-      backgroundColor: CooliColors.background,
+      backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -784,45 +699,54 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: CooliColors.textDark,
-            size: 20,
+            color: Color(0xFF0F172A),
+            size: 19,
           ),
           onPressed: () => Navigator.pop(context),
         ),
         titleSpacing: 0,
         title: GestureDetector(
-          onTap: _showRoutePicker,
+          onTap: () => _changeLocationOnMap(isPickup: true),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: CooliColors.surfaceAlt,
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.sync_alt_rounded,
-                  color: primaryBlue,
-                  size: 16,
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: primaryBlue.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.location_on_rounded,
+                    color: primaryBlue,
+                    size: 13,
+                  ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 7),
                 Flexible(
                   child: Text(
                     _selectedRoute,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: CooliColors.textDark,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
                 const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: CooliColors.textMuted,
-                  size: 18,
+                  Icons.map_outlined,
+                  color: primaryBlue,
+                  size: 15,
                 ),
               ],
             ),
@@ -838,16 +762,19 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
               decoration: BoxDecoration(
                 color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: primaryBlue, width: 1.2),
+                border: Border.all(
+                  color: primaryBlue.withValues(alpha: 0.35),
+                  width: 1.2,
+                ),
               ),
-              child: Row(
-                children: const [
+              child: const Row(
+                children: [
                   Icon(
-                    Icons.notifications_active_outlined,
+                    Icons.notifications_active_rounded,
                     color: primaryBlue,
-                    size: 15,
+                    size: 14,
                   ),
-                  SizedBox(width: 4),
+                  SizedBox(width: 5),
                   Text(
                     'Alerts',
                     style: TextStyle(
@@ -864,7 +791,7 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
       ),
       body: Column(
         children: [
-          if (_isLocationSearch) _buildLocationSearchBanner(),
+          _buildLocationSearchBanner(),
 
           // Truck Type Selector Carousel
           Container(
@@ -947,26 +874,32 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
 
           // Origin Filter Chips Bar
           Container(
-            color: CooliColors.surfaceAlt,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              border: Border(
+                top: BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
+                bottom: BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.place_outlined,
-                        color: CooliColors.textMuted, size: 16),
-                    const SizedBox(width: 4),
+                    const Icon(Icons.near_me_rounded,
+                        color: primaryBlue, size: 15),
+                    const SizedBox(width: 5),
                     const Text(
-                      'Loads From: ',
+                      'Loads From:',
                       style: TextStyle(
                         fontSize: 12,
-                        color: CooliColors.textMuted,
+                        color: Color(0xFF475569),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -986,27 +919,37 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                                   );
                                 }
                               },
-                              child: Container(
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
                                 margin: const EdgeInsets.only(right: 8),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
+                                  horizontal: 14,
+                                  vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color:
-                                      isSelected ? primaryBlue : Colors.white,
-                                  borderRadius: BorderRadius.circular(14),
+                                  gradient: isSelected
+                                      ? const LinearGradient(
+                                          colors: [
+                                            Color(0xFF1D4ED8),
+                                            primaryBlue,
+                                          ],
+                                        )
+                                      : null,
+                                  color: isSelected ? null : Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
                                     color: isSelected
-                                        ? primaryBlue
-                                        : CooliColors.border,
+                                        ? Colors.transparent
+                                        : const Color(0xFFE2E8F0),
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.03),
-                                      blurRadius: 3,
-                                      offset: const Offset(0, 1),
+                                      color: isSelected
+                                          ? primaryBlue.withValues(alpha: 0.25)
+                                          : Colors.black
+                                              .withValues(alpha: 0.03),
+                                      blurRadius: isSelected ? 6 : 3,
+                                      offset: const Offset(0, 2),
                                     ),
                                   ],
                                 ),
@@ -1019,7 +962,7 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                                         : FontWeight.w600,
                                     color: isSelected
                                         ? Colors.white
-                                        : CooliColors.textDark,
+                                        : const Color(0xFF334155),
                                   ),
                                 ),
                               ),
@@ -1094,65 +1037,96 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
         ],
       ),
 
-      // Bottom Support Bar with primaryBlue accent
+      // Bottom Support Bar with premium navy-indigo gradient
       bottomNavigationBar: Container(
-        color: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(
+            top: BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: SafeArea(
           top: false,
           child: GestureDetector(
             onTap: _showPaymentSupportSheet,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF1E3A8A), primaryBlue],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0F172A),
+                    Color(0xFF1E3A8A),
+                    primaryBlue,
+                  ],
                 ),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: CooliShadows.button,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1E3A8A).withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: const Icon(
-                      Icons.currency_rupee_rounded,
-                      color: primaryBlue,
-                      size: 16,
+                      Icons.verified_user_rounded,
+                      color: Colors.white,
+                      size: 18,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(
+                  const Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
                           'Trip Advance & Payment Protection',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.1,
                           ),
                         ),
+                        SizedBox(height: 2),
                         Text(
                           '80% trip advance • 24h POD settlement',
                           style: TextStyle(
-                            color: Colors.white70,
+                            color: Color(0xFFCBD5E1),
                             fontSize: 11,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    color: Colors.white70,
-                    size: 14,
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: Colors.white,
+                      size: 12,
+                    ),
                   ),
                 ],
               ),
@@ -1164,179 +1138,268 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
   }
 
   Widget _buildLocationSearchBanner() {
-    if (!_isLocationSearch || _activeLat == null || _activeLng == null) {
-      return const SizedBox.shrink();
-    }
+    final bool hasCoords = _isLocationSearch && _activeLat != null && _activeLng != null;
 
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
       child: Container(
-        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: primaryBlue.withValues(alpha: 0.25)),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF8FAFF), Color(0xFFEFF4FF)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: primaryBlue.withValues(alpha: 0.22)),
           boxShadow: [
             BoxShadow(
-              color: primaryBlue.withValues(alpha: 0.05),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
+              color: primaryBlue.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEFF6FF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.my_location_rounded,
-                      color: primaryBlue, size: 16),
+            // Whole location header row taps directly into interactive Map
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                onTap: () => _changeLocationOnMap(isPickup: true),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _activeSearchAddress ?? 'Search Location',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: CooliColors.textDark,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF1D4ED8), primaryBlue],
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(6),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: primaryBlue.withValues(alpha: 0.28),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
                             ),
-                            child: Text(
-                              '${_activeRadiusKm.toInt()} km',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: primaryBlue,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.my_location_rounded,
+                          color: Colors.white,
+                          size: 17,
+                        ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_activeLat!.toStringAsFixed(4)}° N, ${_activeLng!.toStringAsFixed(4)}° E • $_locationResultCount live load${_locationResultCount == 1 ? '' : 's'}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: CooliColors.textMuted,
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    hasCoords
+                                        ? (_activeSearchAddress ?? 'Search Location')
+                                        : 'All India Live Loads',
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                      letterSpacing: -0.2,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (hasCoords) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: primaryBlue.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${_activeRadiusKm.toInt()} km',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: primaryBlue,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF10B981),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    hasCoords
+                                        ? '${_activeLat!.toStringAsFixed(4)}° N, ${_activeLng!.toStringAsFixed(4)}° E • $_locationResultCount live load${_locationResultCount == 1 ? '' : 's'}'
+                                        : 'Tap to pick loading point on map',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Change on Map Pill
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 7),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1E3A8A), primaryBlue],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: primaryBlue.withValues(alpha: 0.30),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.map_rounded,
+                                size: 13, color: Colors.white),
+                            SizedBox(width: 5),
+                            Text(
+                              'MAP',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                // Change on Map Button
-                GestureDetector(
-                  onTap: () => _changeLocationOnMap(isPickup: true),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: primaryBlue,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: CooliShadows.button,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.map_rounded, size: 12, color: Colors.white),
-                        SizedBox(width: 4),
-                        Text(
-                          'MAP',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            // Quick Radius Selector Pills
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  ...[25.0, 50.0, 100.0, 250.0, 500.0].map((r) {
-                    final isSel = _activeRadiusKm == r;
-                    return GestureDetector(
-                      onTap: () => _setRadius(r),
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 6),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isSel ? primaryBlue : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSel ? primaryBlue : CooliColors.border,
-                          ),
-                        ),
-                        child: Text(
-                          '${r.toInt()} km',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                                isSel ? FontWeight.w800 : FontWeight.w600,
-                            color: isSel ? Colors.white : CooliColors.textDark,
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  GestureDetector(
-                    onTap: _showAllIndiaLoads,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: CooliColors.border),
-                      ),
-                      child: const Text(
-                        'All India',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: CooliColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
+            if (hasCoords) ...[
+              Divider(
+                height: 1,
+                color: primaryBlue.withValues(alpha: 0.10),
+                indent: 12,
+                endIndent: 12,
+              ),
+              // Quick Radius Selector Pills
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(12, 9, 12, 11),
+                child: Row(
+                  children: [
+                    ...[25.0, 50.0, 100.0, 250.0, 500.0].map((r) {
+                      final isSel = _activeRadiusKm == r;
+                      return GestureDetector(
+                        onTap: () => _setRadius(r),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          margin: const EdgeInsets.only(right: 7),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: isSel
+                                ? const LinearGradient(
+                                    colors: [Color(0xFF1D4ED8), primaryBlue],
+                                  )
+                                : null,
+                            color: isSel ? null : Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isSel
+                                  ? Colors.transparent
+                                  : const Color(0xFFDBEAFE),
+                            ),
+                            boxShadow: isSel
+                                ? [
+                                    BoxShadow(
+                                      color:
+                                          primaryBlue.withValues(alpha: 0.25),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Text(
+                            '${r.toInt()} km',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight:
+                                  isSel ? FontWeight.w800 : FontWeight.w600,
+                              color: isSel
+                                  ? Colors.white
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                    GestureDetector(
+                      onTap: _showAllIndiaLoads,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFDBEAFE)),
+                        ),
+                        child: const Text(
+                          'All India',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1591,23 +1654,30 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
             onTap: () => _onSelectTruckType(type),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 104,
+              width: 116,
               margin: const EdgeInsets.only(right: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                gradient: isSelected
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+                      )
+                    : null,
+                color: isSelected ? null : Colors.white,
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: isSelected ? primaryBlue : CooliColors.border,
+                  color: isSelected ? primaryBlue : const Color(0xFFE2E8F0),
                   width: isSelected ? 1.8 : 1.0,
                 ),
                 boxShadow: [
                   BoxShadow(
                     color: isSelected
-                        ? primaryBlue.withValues(alpha: 0.15)
-                        : Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+                        ? primaryBlue.withValues(alpha: 0.18)
+                        : Colors.black.withValues(alpha: 0.04),
+                    blurRadius: isSelected ? 10 : 6,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -1622,15 +1692,16 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                         height: 44,
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFFDBEAFE)
-                              : CooliColors.surfaceAlt,
+                              ? primaryBlue
+                              : const Color(0xFFF1F5F9),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           type.iconData,
-                          size: 22,
-                          color:
-                              isSelected ? primaryBlue : CooliColors.textMuted,
+                          size: 21,
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFF475569),
                         ),
                       ),
                       if (isSelected)
@@ -1638,43 +1709,57 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                           right: -2,
                           top: -2,
                           child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: primaryBlue,
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981),
                               shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 1.5),
                             ),
                             child: const Icon(
                               Icons.check,
-                              size: 10,
+                              size: 9,
                               color: Colors.white,
                             ),
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     type.name,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w800,
-                      color: isSelected ? primaryBlue : CooliColors.textDark,
+                      color: isSelected
+                          ? const Color(0xFF1E3A8A)
+                          : const Color(0xFF0F172A),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    type.capacity,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? primaryBlue : CooliColors.textLight,
+                  const SizedBox(height: 3),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.85)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      type.capacity,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? primaryBlue
+                            : const Color(0xFF64748B),
+                      ),
                     ),
                   ),
                 ],
@@ -1714,21 +1799,32 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: CooliColors.border),
-        boxShadow: CooliShadows.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+          BoxShadow(
+            color: primaryBlue.withValues(alpha: 0.03),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           onTap: () {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => BlackbuckLoadDetailsView(
                   load: load,
-                  bookingId: load.bookingId ?? 'CL-20261005-4950',
+                  bookingId: load.bookingId,
                 ),
               ),
             );
@@ -1738,80 +1834,64 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Tag Row: Status Badge, Load ID & Fare Range
+                // Top Header: Status Pill & Highlighted Fare
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: statusBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3.5),
-                            decoration: BoxDecoration(
-                              color: statusBg,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: statusBorder),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(statusIcon, size: 12, color: statusColor),
-                                const SizedBox(width: 4),
-                                Text(
-                                  load.statusBadgeLabel,
-                                  style: TextStyle(
-                                    color: statusColor,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ],
+                          Icon(statusIcon, size: 12, color: statusColor),
+                          const SizedBox(width: 5),
+                          Text(
+                            load.statusBadgeLabel,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
                             ),
                           ),
-                          // Container(
-                          //   padding: const EdgeInsets.symmetric(
-                          //       horizontal: 7, vertical: 3.5),
-                          //   decoration: BoxDecoration(
-                          //     color: CooliColors.surfaceAlt,
-                          //     borderRadius: BorderRadius.circular(6),
-                          //     border: Border.all(color: CooliColors.border),
-                          //   ),
-                          //   child: Text(
-                          //     '#${load.id}',
-                          //     style: const TextStyle(
-                          //       color: CooliColors.textMuted,
-                          //       fontSize: 10,
-                          //       fontWeight: FontWeight.w700,
-                          //     ),
-                          //   ),
-                          // ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 10),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
                           load.totalEarnings,
                           style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: primaryBlue,
-                            letterSpacing: -0.2,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF0F172A),
+                            letterSpacing: -0.3,
                           ),
                         ),
-                        Text(
-                          load.paymentTerms,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: CooliColors.textLight,
+                        const SizedBox(height: 2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            load.paymentTerms,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF475569),
+                            ),
                           ),
                         ),
                       ],
@@ -1819,138 +1899,177 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                   ],
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
 
-                // Route Timeline
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Column(
-                      children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: CooliColors.success,
-                          ),
-                        ),
-                        Container(
-                          width: 2,
-                          height: 28,
-                          color: CooliColors.border,
-                        ),
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: CooliColors.danger,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+                // Route Timeline inside soft elevated inset box
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  load.loadingPoint,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: CooliColors.textDark,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: const Color(0xFFBFDBFE),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.route_rounded,
-                                      size: 11,
-                                      color: primaryBlue,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFF10B981),
+                                    border: Border.all(
+                                      color: const Color(0xFFD1FAE5),
+                                      width: 2.5,
                                     ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      load.distance,
-                                      style: const TextStyle(
-                                        color: primaryBlue,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Container(
+                                  width: 2,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Color(0xFF10B981),
+                                        Color(0xFFEF4444),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFFEF4444),
+                                    border: Border.all(
+                                      color: const Color(0xFFFEE2E2),
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        load.loadingPoint,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A),
+                                          letterSpacing: -0.2,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEFF6FF),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFFBFDBFE),
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.route_rounded,
+                                            size: 11,
+                                            color: primaryBlue,
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            load.distance,
+                                            style: const TextStyle(
+                                              color: primaryBlue,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  load.unloadingPoint,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
+                                    letterSpacing: -0.2,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Padding(
+                            padding: EdgeInsets.only(top: 18),
+                            child: Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_isLocationSearch && load.distanceInKm != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: primaryBlue.withValues(alpha: 0.22)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.near_me_rounded,
+                                  size: 11, color: primaryBlue),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${load.distanceInKm!.toStringAsFixed(1)} km from loading point',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: primaryBlue,
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          Text(
-                            load.unloadingPoint,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: CooliColors.textDark,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (_isLocationSearch &&
-                              load.distanceInKm != null) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                    color: primaryBlue.withValues(alpha: 0.2)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.near_me_rounded,
-                                      size: 11, color: primaryBlue),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${load.distanceInKm!.toStringAsFixed(1)} km from loading point',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: primaryBlue,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 14,
-                      color: CooliColors.textLight,
-                    ),
-                  ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
 
                 // Pickup Schedule Pill (if available)
@@ -1960,9 +2079,9 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1970,7 +2089,7 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                         const Icon(
                           Icons.calendar_month_rounded,
                           size: 13,
-                          color: primaryBlue,
+                          color: Color(0xFF059669),
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -1978,7 +2097,7 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: CooliColors.textDark,
+                            color: Color(0xFF065F46),
                           ),
                         ),
                       ],
@@ -2001,16 +2120,27 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                   ],
                 ),
 
+                const SizedBox(height: 14),
+                const Divider(color: Color(0xFFF1F5F9), height: 1),
                 const SizedBox(height: 12),
-                const Divider(color: CooliColors.borderLight, height: 1),
-                const SizedBox(height: 10),
 
                 // Transporter & Action Row
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: const Color(0xFFEFF6FF),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+                        ),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: primaryBlue.withValues(alpha: 0.2),
+                        ),
+                      ),
                       child: const Icon(
                         Icons.business_rounded,
                         color: primaryBlue,
@@ -2024,37 +2154,54 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                         children: [
                           Text(
                             load.transporterName,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w800,
-                              color: CooliColors.textDark,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Row(
                             children: [
-                              Text(
-                                '${load.rating}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFB45309),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBEB),
+                                  borderRadius: BorderRadius.circular(5),
                                 ),
-                              ),
-                              const SizedBox(width: 3),
-                              const Icon(
-                                Icons.star_rounded,
-                                color: Color(0xFFF59E0B),
-                                size: 12,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '${load.rating}',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      color: Color(0xFFF59E0B),
+                                      size: 11,
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   load.contactPerson,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: CooliColors.textMuted,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF64748B),
                                   ),
                                 ),
                               ),
@@ -2063,72 +2210,93 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 10),
 
                     // Quick Actions (Call & Bid/View)
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         OutlinedButton.icon(
                           onPressed: () => _makePhoneCall(
                               load.phoneNumber, load.transporterName),
-                          icon: const Icon(Icons.call,
+                          icon: const Icon(Icons.call_rounded,
                               color: primaryBlue, size: 13),
                           label: const Text(
                             'Call',
                             style: TextStyle(
                               color: primaryBlue,
-                              fontSize: 11,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: primaryBlue),
+                            side: BorderSide(
+                              color: primaryBlue.withValues(alpha: 0.45),
+                            ),
+                            backgroundColor: const Color(0xFFF8FAFF),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
+                                horizontal: 10, vertical: 8),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            if (load.isBiddingOpen) {
-                              showCreateBidBottomSheet(
-                                context,
-                                load: load,
-                                onBidSubmitted: () {
-                                  _loadLiveLoads();
-                                },
-                              );
-                            } else {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      BlackbuckLoadDetailsView(load: load),
-                                ),
-                              );
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryBlue,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 7),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                        const SizedBox(width: 7),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF1E3A8A), primaryBlue],
                             ),
-                            elevation: 0,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primaryBlue.withValues(alpha: 0.28),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                          child: Text(
-                            load.isBiddingOpen ? 'Place Bid' : 'View Load',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              if (load.isBiddingOpen) {
+                                showCreateBidBottomSheet(
+                                  context,
+                                  load: load,
+                                  onBidSubmitted: () {
+                                    _loadLiveLoads();
+                                  },
+                                );
+                              } else {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        BlackbuckLoadDetailsView(load: load),
+                                  ),
+                                );
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 13, vertical: 8),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              load.isBiddingOpen ? 'Place Bid' : 'View Load',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
@@ -2146,23 +2314,23 @@ class _BlackbuckLoadsViewState extends State<BlackbuckLoadsView> {
 
   Widget _buildSpecTag(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: CooliColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: CooliColors.border),
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: CooliColors.textMuted),
-          const SizedBox(width: 4),
+          Icon(icon, size: 12.5, color: const Color(0xFF64748B)),
+          const SizedBox(width: 5),
           Text(
             label,
             style: const TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: CooliColors.textDark,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF334155),
             ),
           ),
         ],

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:developer';
 import 'package:cooli/models/app_error_model.dart';
 import 'package:cooli/providers/_mixins.dart';
 import 'package:cooli/utils/extensions.dart';
@@ -6,35 +8,68 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '_mixins_api.dart';
 
-/// Global Pretty API Logger Interceptor for all network requests
+/// Global Pretty API Logger Interceptor for all network requests (prints & logs)
 class CooliApiLoggerInterceptor extends Interceptor {
-  final Map<String, DateTime> _requestTimers = {};
+  static const String _logName = 'API';
+  static const String _startTimeKey = '_cooliRequestStartTime';
+  static const JsonEncoder _prettyJson = JsonEncoder.withIndent('  ');
+
+  void _emit(String message, {Object? error, int level = 800}) {
+    debugPrint(message, wrapWidth: 1024);
+    log(message, name: _logName, error: error, level: level);
+  }
+
+  String _formatPayload(dynamic data) {
+    if (data == null) return 'null';
+    if (data is FormData) {
+      final fields = Map.fromEntries(data.fields);
+      final files = data.files
+          .map((e) => '${e.key}: ${e.value.filename ?? 'file'}')
+          .toList();
+      return 'FormData(fields: $fields, files: $files)';
+    }
+    if (data is Map || data is List) {
+      try {
+        return _prettyJson.convert(data);
+      } catch (_) {
+        return data.toString();
+      }
+    }
+    return data.toString();
+  }
+
+  String _elapsedDuration(RequestOptions options) {
+    final startTime = options.extra[_startTimeKey];
+    if (startTime is DateTime) {
+      return '${DateTime.now().difference(startTime).inMilliseconds}ms';
+    }
+    return 'N/A';
+  }
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    _requestTimers[options.uri.toString()] = DateTime.now();
+    options.extra[_startTimeKey] = DateTime.now();
 
-    debugPrint('╔════════════════════════════════════════════════════════════════════════════════');
-    debugPrint('║ 🚀 [API REQUEST] ${options.method.toUpperCase()} ${options.uri}');
-    debugPrint('║ 📋 Headers: ${options.headers}');
+    final buffer = StringBuffer()
+      ..writeln('╔════════════════════════════════════════════════════════════════════════════════')
+      ..writeln('║ 🚀 [API REQUEST] ${options.method.toUpperCase()} ${options.uri}')
+      ..writeln('║ 📋 Headers: ${_formatPayload(options.headers)}');
     if (options.queryParameters.isNotEmpty) {
-      debugPrint('║ 🔍 Query Parameters: ${options.queryParameters}');
+      buffer.writeln('║ 🔍 Query Parameters: ${_formatPayload(options.queryParameters)}');
     }
     if (options.data != null) {
-      debugPrint('║ 📦 Request Body: ${options.data}');
+      buffer.writeln('║ 📦 Request Body: ${_formatPayload(options.data)}');
     }
-    debugPrint('╚════════════════════════════════════════════════════════════════════════════════');
+    buffer.write('╚════════════════════════════════════════════════════════════════════════════════');
+
+    _emit(buffer.toString());
 
     super.onRequest(options, handler);
   }
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    final startTime = _requestTimers.remove(response.requestOptions.uri.toString());
-    final duration = startTime != null
-        ? '${DateTime.now().difference(startTime).inMilliseconds}ms'
-        : 'N/A';
-
+    final duration = _elapsedDuration(response.requestOptions);
     final uriStr = response.requestOptions.uri.toString();
     final methodStr = response.requestOptions.method.toUpperCase();
     bool hasPayloadError = false;
@@ -60,39 +95,52 @@ class CooliApiLoggerInterceptor extends Interceptor {
       }
     }
 
-    debugPrint('╔════════════════════════════════════════════════════════════════════════════════');
+    final buffer = StringBuffer()
+      ..writeln('╔════════════════════════════════════════════════════════════════════════════════');
     if (hasPayloadError) {
-      debugPrint('║ ❌ [API PAYLOAD ERROR - ${response.statusCode}] $methodStr $uriStr');
-      debugPrint('║ ⏱️ Elapsed Time: $duration');
+      buffer
+        ..writeln('║ ❌ [API PAYLOAD ERROR - ${response.statusCode}] $methodStr $uriStr')
+        ..writeln('║ ⏱️ Elapsed Time: $duration');
       if (payloadErrorDetail != null) {
-        debugPrint('║ ⚠️ Payload Error: $payloadErrorDetail');
+        buffer.writeln('║ ⚠️ Payload Error: $payloadErrorDetail');
       }
     } else {
-      debugPrint('║ ✅ [API RESPONSE - ${response.statusCode} ${response.statusMessage ?? 'OK'}] $methodStr $uriStr');
-      debugPrint('║ ⏱️ Elapsed Time: $duration');
+      buffer
+        ..writeln('║ ✅ [API RESPONSE - ${response.statusCode} ${response.statusMessage ?? 'OK'}] $methodStr $uriStr')
+        ..writeln('║ ⏱️ Elapsed Time: $duration');
     }
-    debugPrint('║ 📥 Response Body: ${response.data}');
-    debugPrint('╚════════════════════════════════════════════════════════════════════════════════');
+    buffer
+      ..writeln('║ 📥 Response Body: ${_formatPayload(response.data)}')
+      ..write('╚════════════════════════════════════════════════════════════════════════════════');
+
+    _emit(
+      buffer.toString(),
+      level: hasPayloadError ? 900 : 800,
+    );
 
     super.onResponse(response, handler);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    final startTime = _requestTimers.remove(err.requestOptions.uri.toString());
-    final duration = startTime != null
-        ? '${DateTime.now().difference(startTime).inMilliseconds}ms'
-        : 'N/A';
+    final duration = _elapsedDuration(err.requestOptions);
 
-    debugPrint('╔════════════════════════════════════════════════════════════════════════════════');
-    debugPrint('║ ❌ [API ERROR - ${err.response?.statusCode ?? 'NO_STATUS'}] ${err.requestOptions.method.toUpperCase()} ${err.requestOptions.uri}');
-    debugPrint('║ ⏱️ Elapsed Time: $duration');
-    debugPrint('║ ⚠️ Error Type: ${err.type}');
-    debugPrint('║ ⚠️ Error Message: ${err.message}');
+    final buffer = StringBuffer()
+      ..writeln('╔════════════════════════════════════════════════════════════════════════════════')
+      ..writeln('║ ❌ [API ERROR - ${err.response?.statusCode ?? 'NO_STATUS'}] ${err.requestOptions.method.toUpperCase()} ${err.requestOptions.uri}')
+      ..writeln('║ ⏱️ Elapsed Time: $duration')
+      ..writeln('║ ⚠️ Error Type: ${err.type}')
+      ..writeln('║ ⚠️ Error Message: ${err.message}');
     if (err.response?.data != null) {
-      debugPrint('║ 📥 Error Response: ${err.response?.data}');
+      buffer.writeln('║ 📥 Error Response: ${_formatPayload(err.response?.data)}');
     }
-    debugPrint('╚════════════════════════════════════════════════════════════════════════════════');
+    buffer.write('╚════════════════════════════════════════════════════════════════════════════════');
+
+    _emit(
+      buffer.toString(),
+      error: err,
+      level: 1000,
+    );
 
     super.onError(err, handler);
   }
@@ -127,7 +175,7 @@ class WebAPIService with WebAPIMixin, MixinAPIProvider {
           ? clean
           : 'Bearer $clean';
       _dio.options.headers['Authorization'] = authHeader;
-      debugPrint('🔑 [WebAPIService] Authorization Header set ==> $authHeader');
+      log('🔑 [WebAPIService] Authorization Header set ==> $authHeader', name: 'WebAPIService');
     }
     return true;
   }
@@ -143,13 +191,13 @@ class WebAPIService with WebAPIMixin, MixinAPIProvider {
         ? clean
         : 'Bearer $clean';
     _dio.options.headers['Authorization'] = authHeader;
-    debugPrint('🔑 [WebAPIService] Explicit Authorization Header set ==> $authHeader');
+    log('🔑 [WebAPIService] Explicit Authorization Header set ==> $authHeader', name: 'WebAPIService');
   }
 
   /// Manually remove the Authorization token from the Dio client
   void clearToken() {
     _dio.options.headers.remove('Authorization');
-    debugPrint('🔒 [WebAPIService] Authorization Header cleared');
+    log('🔒 [WebAPIService] Authorization Header cleared', name: 'WebAPIService');
   }
 
   ///initialize language code in header

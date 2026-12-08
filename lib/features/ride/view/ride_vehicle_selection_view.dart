@@ -65,41 +65,6 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
   DateTime? _scheduledDateTime;
   _SavedRideLocation? _prefSavedLocation;
 
-  static const List<_RideVehicleCategory> _fallbackVehicles = [
-    _RideVehicleCategory(
-      id: 10,
-      name: 'Bike',
-      description: 'Two-wheeler ride',
-      bookingRouteName: RideBookingView.bikeRouteName,
-      imageAsset: 'assets/images/ride_vehicle_type_bike.png',
-      fallbackIcon: Icons.two_wheeler_rounded,
-    ),
-    _RideVehicleCategory(
-      id: 11,
-      name: 'Auto',
-      description: 'Three-wheeler auto rickshaw',
-      bookingRouteName: RideBookingView.autoRouteName,
-      imageAsset: 'assets/images/ride_vehicle_type_auto.png',
-      fallbackIcon: Icons.electric_rickshaw_rounded,
-    ),
-    _RideVehicleCategory(
-      id: 12,
-      name: 'Car',
-      description: 'Standard car ride',
-      bookingRouteName: RideBookingView.carRouteName,
-      imageAsset: 'assets/images/ride_vehicle_type_car.png',
-      fallbackIcon: Icons.directions_car_filled_rounded,
-    ),
-    _RideVehicleCategory(
-      id: 13,
-      name: 'Premium car',
-      description: 'Premium car ride',
-      bookingRouteName: RideBookingView.premiumCarRouteName,
-      imageAsset: 'assets/images/ride_vehicle_type_premium_car.png',
-      fallbackIcon: Icons.directions_car_rounded,
-    ),
-  ];
-
   _RideVehicleCategory _mapHomeVehicle(HomeVehicleTypeItem item) {
     final lowerName = item.name.toLowerCase();
     final lowerIcon = item.icon.toLowerCase();
@@ -168,9 +133,9 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       try {
-        final addressVm = context.read<AddressViewModel>();
-        if (addressVm.addresses.isEmpty && !addressVm.isLoading) {
-          addressVm.fetchAddresses();
+        final rideVm = context.read<RideViewModel>();
+        if (rideVm.rideOptions.isEmpty && !rideVm.isLoading) {
+          rideVm.loadRideOptions();
         }
       } catch (_) {}
     });
@@ -387,9 +352,29 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
             .map(_mapHomeVehicle)
             .toList() ??
         [];
-    final vehicles = activeHomeVehicles.isNotEmpty
-        ? activeHomeVehicles
-        : _fallbackVehicles;
+    List<_RideVehicleCategory> apiRideVehicles = [];
+    if (activeHomeVehicles.isEmpty) {
+      try {
+        final rideOptions = context.watch<RideViewModel>().rideOptions;
+        apiRideVehicles = rideOptions
+            .where((opt) => opt.isActive)
+            .map(
+              (opt) => _mapHomeVehicle(
+                HomeVehicleTypeItem(
+                  id: int.tryParse(opt.id) ?? 0,
+                  serviceId: opt.service ?? rideService?.id ?? 0,
+                  name: opt.name,
+                  description: opt.description,
+                  icon: opt.iconName,
+                  isActive: opt.isActive,
+                ),
+              ),
+            )
+            .toList();
+      } catch (_) {}
+    }
+    final vehicles =
+        activeHomeVehicles.isNotEmpty ? activeHomeVehicles : apiRideVehicles;
 
     final savedLocation = _resolveSavedLocation(addressVm);
 

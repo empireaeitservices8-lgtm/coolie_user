@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
+import 'package:cooli/features/services/view/blackbuck_bid_status_view.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
@@ -19,6 +20,29 @@ class BlackbuckBiddingView extends StatefulWidget {
 class _BlackbuckBiddingViewState extends State<BlackbuckBiddingView> {
   static const Color primaryBlue = Color(0xFF2563EB);
 
+  static const BlackbuckLoadModel _emptyLoad = BlackbuckLoadModel(
+    id: '',
+    loadingPoint: '',
+    unloadingPoint: '',
+    distance: '',
+    truckType: '',
+    capacity: '',
+    wheelers: '',
+    product: '',
+    paymentTerms: '',
+    totalLoad: '',
+    pricingTitle: '',
+    totalEarnings: '',
+    paymentNote: '',
+    transporterName: '',
+    contactPerson: '',
+    phoneNumber: '',
+    rating: 0.0,
+    loadsFrom: '',
+    vehicleCategory: '',
+    route: '',
+  );
+
   late BlackbuckLoadModel _load;
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _messageController = TextEditingController();
@@ -33,12 +57,11 @@ class _BlackbuckBiddingViewState extends State<BlackbuckBiddingView> {
   @override
   void initState() {
     super.initState();
-    _load = widget.load ?? BlackbuckLoadModel.getSampleLoads().first;
+    _load = widget.load ?? _emptyLoad;
 
-    // Default amount from expected fare or 19500 per example
     final defaultAmt = _load.expectedFareMin != null
         ? _load.expectedFareMin!.split('.').first
-        : '19500';
+        : '';
     _amountController.text = defaultAmt;
 
     // Default message per API spec
@@ -173,7 +196,7 @@ class _BlackbuckBiddingViewState extends State<BlackbuckBiddingView> {
     setState(() => _isSubmitting = true);
 
     final deliveryDateFormatted = _formatDate(_selectedDate);
-    final loadIdentifier = _load.id.isNotEmpty ? _load.id : 'LOAD-2026-001';
+    final loadIdentifier = _load.id;
 
     final result = await ServicesRepo().submitBid(
       loadId: loadIdentifier,
@@ -187,12 +210,25 @@ class _BlackbuckBiddingViewState extends State<BlackbuckBiddingView> {
     setState(() => _isSubmitting = false);
 
     if (result.success) {
-      _showSuccessDialog(
-        loadId: loadIdentifier,
-        amount: bidAmount,
-        date: deliveryDateFormatted,
-        message: message,
-        serverMessage: result.message,
+      showCooliToast(
+        context,
+        message: result.message.isNotEmpty
+            ? result.message
+            : 'Bid submitted! Waiting for driver response.',
+        icon: Icons.check_circle_rounded,
+        iconColor: const Color(0xFF10B981),
+        duration: const Duration(seconds: 2),
+      );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BlackbuckBidStatusView(
+            load: _load,
+            bidAmount: bidAmount,
+            estimatedDeliveryDate: deliveryDateFormatted,
+            serverMessage: result.message,
+          ),
+        ),
       );
     } else {
       showCooliToast(
@@ -486,7 +522,7 @@ class _BlackbuckBiddingViewState extends State<BlackbuckBiddingView> {
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
                 child: Text(
-                  _load.id.isNotEmpty ? _load.id : 'LOAD-2026-001',
+                  _load.id,
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,

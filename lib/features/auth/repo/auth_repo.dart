@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:developer';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/utils/urls.dart';
 import 'package:cooli/services/web_api_services.dart';
@@ -71,8 +71,7 @@ class AuthRepo {
     required String phoneNumber,
   }) async {
     final formattedNumber = formatMobileNumber(phoneNumber);
-    debugPrint(
-        '➡️ [AuthRepo] Calling Send OTP API: $urlSendLoginOtp with $formattedNumber');
+    log('➡️ [AuthRepo] Calling Send OTP API: $urlSendLoginOtp with $formattedNumber');
 
     try {
       final response = await _dio.post(
@@ -104,15 +103,15 @@ class AuthRepo {
         );
       }
 
-      debugPrint('======================================================');
-      debugPrint('🔑 [COOLI AUTH LOG - REGISTER] OTP CODE: ${result.otpCode}');
-      debugPrint('📱 MOBILE NUMBER: $formattedNumber');
-      debugPrint('💬 STATUS: ${result.message}');
-      debugPrint('⏱️ EXPIRES IN: ${result.expiresIn}');
-      debugPrint('======================================================');
+      log('======================================================');
+      log('🔑 [COOLI AUTH LOG - REGISTER] OTP CODE: ${result.otpCode}');
+      log('📱 MOBILE NUMBER: $formattedNumber');
+      log('💬 STATUS: ${result.message}');
+      log('⏱️ EXPIRES IN: ${result.expiresIn}');
+      log('======================================================');
       return result;
     } catch (e) {
-      debugPrint('⚠️ [AuthRepo] Send OTP Exception: $e');
+      log('⚠️ [AuthRepo] Send OTP Exception: $e');
       String errorMsg = 'Failed to send OTP. Please try again.';
       if (e is DioException && e.response?.data != null) {
         errorMsg = extractErrorMessage(e.response?.data, errorMsg);
@@ -133,8 +132,7 @@ class AuthRepo {
     required String phoneNumber,
   }) async {
     final formattedNumber = formatMobileNumber(phoneNumber);
-    debugPrint(
-        '➡️ [AuthRepo] Calling Send Login OTP API: $urlSendLoginOtp with $formattedNumber');
+    log('➡️ [AuthRepo] Calling Send Login OTP API: $urlSendLoginOtp with $formattedNumber');
 
     try {
       final response = await _dio.post(
@@ -171,15 +169,15 @@ class AuthRepo {
         );
       }
 
-      debugPrint('======================================================');
-      debugPrint('🔑 [COOLI LOGIN AUTH LOG] OTP CODE: ${result.otpCode}');
-      debugPrint('📱 MOBILE NUMBER: $formattedNumber');
-      debugPrint('💬 STATUS: ${result.message}');
-      debugPrint('⏱️ EXPIRES IN: ${result.expiresIn}');
-      debugPrint('======================================================');
+      log('======================================================');
+      log('🔑 [COOLI LOGIN AUTH LOG] OTP CODE: ${result.otpCode}');
+      log('📱 MOBILE NUMBER: $formattedNumber');
+      log('💬 STATUS: ${result.message}');
+      log('⏱️ EXPIRES IN: ${result.expiresIn}');
+      log('======================================================');
       return result;
     } catch (e) {
-      debugPrint('⚠️ [AuthRepo] Send Login OTP Exception: $e');
+      log('⚠️ [AuthRepo] Send Login OTP Exception: $e');
       String errorMsg = 'Failed to send OTP. Please try again.';
       bool isNotRegistered = false;
       if (e is DioException) {
@@ -225,11 +223,11 @@ class AuthRepo {
     required String otp,
   }) async {
     final formattedNumber = formatMobileNumber(phoneNumber);
-    debugPrint('======================================================');
-    debugPrint('➡️ [AuthRepo] Calling Verify OTP API: $urlLogin');
-    debugPrint('📱 MOBILE NUMBER: $formattedNumber');
-    debugPrint('🔑 OTP CODE: $otp');
-    debugPrint('======================================================');
+    log('======================================================');
+    log('➡️ [AuthRepo] Calling Verify OTP API: $urlSendLoginOtp');
+    log('📱 MOBILE NUMBER: $formattedNumber');
+    log('🔑 OTP CODE: $otp');
+    log('======================================================');
 
     try {
       final response = await _dio.post(
@@ -248,13 +246,12 @@ class AuthRepo {
         ),
       );
 
-      print('======================================================');
-      print('⬅️ [AuthRepo] Verify OTP Response:');
-      print('Status Code: ${response.statusCode}');
-      print('Response Data: ${response.data}');
-      print('======================================================');
-      debugPrint(
-          '⬅️ [AuthRepo] Verify OTP Response [${response.statusCode}]: ${response.data}');
+      log('======================================================');
+      log('⬅️ [AuthRepo] Verify OTP Response:');
+      log('Status Code: ${response.statusCode}');
+      log('Response Data: ${response.data}');
+      log('======================================================');
+      log('⬅️ [AuthRepo] Verify OTP Response [${response.statusCode}]: ${response.data}');
 
       dynamic rawData = response.data;
       if (rawData is String) {
@@ -275,14 +272,14 @@ class AuthRepo {
         success: true,
       );
     } catch (e) {
-      print('======================================================');
-      print('⚠️ [AuthRepo] Verify OTP Exception: $e');
+      log('======================================================');
+      log('⚠️ [AuthRepo] Verify OTP Exception: $e');
       if (e is DioException && e.response != null) {
-        print('Status Code: ${e.response?.statusCode}');
-        print('Error Response Data: ${e.response?.data}');
+        log('Status Code: ${e.response?.statusCode}');
+        log('Error Response Data: ${e.response?.data}');
       }
-      print('======================================================');
-      debugPrint('⚠️ [AuthRepo] Verify OTP Exception: $e');
+      log('======================================================');
+      log('⚠️ [AuthRepo] Verify OTP Exception: $e');
       String errorMsg = 'Invalid or expired OTP';
       if (e is DioException && e.response?.data != null) {
         dynamic data = e.response?.data;
@@ -320,10 +317,10 @@ class AuthRepo {
       'otp_code': otp,
       if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
     };
-    debugPrint('======================================================');
-    debugPrint('➡️ [AuthRepo] Calling Login API: $urlLogin');
-    debugPrint('📦 PAYLOAD: $payload');
-    debugPrint('======================================================');
+    log('======================================================');
+    log('➡️ [AuthRepo] Calling Login API: $urlLogin');
+    log('📦 PAYLOAD: $payload');
+    log('======================================================');
 
     try {
       final response = await _dio.post(
@@ -339,8 +336,7 @@ class AuthRepo {
         ),
       );
 
-      debugPrint(
-          '⬅️ [AuthRepo] Login Response [${response.statusCode}]: ${response.data}');
+      log('⬅️ [AuthRepo] Login Response [${response.statusCode}]: ${response.data}');
 
       dynamic rawData = response.data;
       if (rawData is String) {
@@ -364,20 +360,18 @@ class AuthRepo {
         );
       }
 
-      debugPrint('======================================================');
-      debugPrint('🔑 [AuthRepo] LOGIN RESPONSE PARSED');
-      debugPrint('💬 MESSAGE: ${loginResult.message}');
-      debugPrint('🔑 TOKEN: ${loginResult.token}');
-      debugPrint(
-          '👤 USER: ${loginResult.user?.fullName} (ID: ${loginResult.user?.id})');
-      debugPrint(
-          '📋 REGISTERED: ${loginResult.isRegistered}, PROFILE_COMPLETE: ${loginResult.profileComplete}');
-      debugPrint('✅ SUCCESS: ${loginResult.success}');
-      debugPrint('======================================================');
+      log('======================================================');
+      log('🔑 [AuthRepo] LOGIN RESPONSE PARSED');
+      log('💬 MESSAGE: ${loginResult.message}');
+      log('🔑 TOKEN: ${loginResult.token}');
+      log('👤 USER: ${loginResult.user?.fullName} (ID: ${loginResult.user?.id})');
+      log('📋 REGISTERED: ${loginResult.isRegistered}, PROFILE_COMPLETE: ${loginResult.profileComplete}');
+      log('✅ SUCCESS: ${loginResult.success}');
+      log('======================================================');
 
       return loginResult;
     } catch (e) {
-      debugPrint('⚠️ [AuthRepo] Login error: $e');
+      log('⚠️ [AuthRepo] Login error: $e');
       String errorMsg = 'Invalid or expired OTP';
       if (e is DioException) {
         final statusCode = e.response?.statusCode;
@@ -426,10 +420,10 @@ class AuthRepo {
     required RegisterRequest request,
   }) async {
     final payload = request.toJson();
-    debugPrint('======================================================');
-    debugPrint('➡️ [AuthRepo] Calling Register API: $urlRegister');
-    debugPrint('📦 PAYLOAD: $payload');
-    debugPrint('======================================================');
+    log('======================================================');
+    log('➡️ [AuthRepo] Calling Register API: $urlRegister');
+    log('📦 PAYLOAD: $payload');
+    log('======================================================');
 
     try {
       final response = await _dio.post(
@@ -445,8 +439,7 @@ class AuthRepo {
         ),
       );
 
-      debugPrint(
-          '⬅️ [AuthRepo] Register Response [${response.statusCode}]: ${response.data}');
+      log('⬅️ [AuthRepo] Register Response [${response.statusCode}]: ${response.data}');
 
       if (response.data is Map<String, dynamic>) {
         return RegisterResponse.fromJson(response.data as Map<String, dynamic>);
@@ -460,7 +453,7 @@ class AuthRepo {
         success: false,
       );
     } catch (e) {
-      debugPrint('⚠️ [AuthRepo] Register error: $e');
+      log('⚠️ [AuthRepo] Register error: $e');
       String errorMsg = 'Registration failed. Please try again.';
       if (e is DioException && e.response?.data != null) {
         errorMsg = extractErrorMessage(e.response?.data, errorMsg);

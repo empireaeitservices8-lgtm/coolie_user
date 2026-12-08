@@ -1,6 +1,6 @@
+import 'dart:developer' as developer;
 import 'dart:math';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -58,6 +58,407 @@ class RideLocationService {
     _searchCache.clear();
     _lastNominatimRequestAt = null;
     _nominatimCooldownUntil = null;
+  }
+
+  /// Curated instant prefix-search directory for major Kerala & India cities/hubs
+  static const List<({String title, String subtitle, double lat, double lng})>
+      _instantPlacesCatalog = [
+    // Kerala (K-places and major hubs)
+    (title: 'Kozhikode', subtitle: 'Kerala, India', lat: 11.2588, lng: 75.7804),
+    (title: 'Kochi', subtitle: 'Ernakulam, Kerala', lat: 9.9312, lng: 76.2673),
+    (title: 'Kakkanad', subtitle: 'Kochi, Kerala', lat: 10.0159, lng: 76.3419),
+    (title: 'Kannur', subtitle: 'Kerala, India', lat: 11.8745, lng: 75.3704),
+    (title: 'Kollam', subtitle: 'Kerala, India', lat: 8.8932, lng: 76.6141),
+    (title: 'Kottayam', subtitle: 'Kerala, India', lat: 9.5916, lng: 76.5222),
+    (
+      title: 'Kalpetta',
+      subtitle: 'Wayanad, Kerala',
+      lat: 11.6103,
+      lng: 76.0828
+    ),
+    (title: 'Kasaragod', subtitle: 'Kerala, India', lat: 12.4996, lng: 74.9869),
+    (
+      title: 'Kottakkal',
+      subtitle: 'Malappuram, Kerala',
+      lat: 11.0018,
+      lng: 76.0044
+    ),
+    (
+      title: 'Kodungallur',
+      subtitle: 'Thrissur, Kerala',
+      lat: 10.2270,
+      lng: 76.1971
+    ),
+    (
+      title: 'Kayamkulam',
+      subtitle: 'Alappuzha, Kerala',
+      lat: 9.1748,
+      lng: 76.5013
+    ),
+    (
+      title: 'Kanhangad',
+      subtitle: 'Kasaragod, Kerala',
+      lat: 12.3075,
+      lng: 75.0916
+    ),
+    (
+      title: 'Kunnamkulam',
+      subtitle: 'Thrissur, Kerala',
+      lat: 10.6487,
+      lng: 76.0695
+    ),
+    (
+      title: 'Kothamangalam',
+      subtitle: 'Ernakulam, Kerala',
+      lat: 10.0604,
+      lng: 76.6353
+    ),
+    (
+      title: 'Kalamassery',
+      subtitle: 'Kochi, Kerala',
+      lat: 10.0553,
+      lng: 76.3219
+    ),
+    (
+      title: 'Koyilandy',
+      subtitle: 'Kozhikode, Kerala',
+      lat: 11.4429,
+      lng: 75.6976
+    ),
+    (
+      title: 'Kondotty',
+      subtitle: 'Malappuram, Kerala',
+      lat: 11.1456,
+      lng: 75.9647
+    ),
+    (
+      title: 'Karunagappally',
+      subtitle: 'Kollam, Kerala',
+      lat: 9.0558,
+      lng: 76.5356
+    ),
+    // Other Kerala cities & towns
+    (title: 'Ernakulam', subtitle: 'Kochi, Kerala', lat: 9.9816, lng: 76.2999),
+    (title: 'Edappally', subtitle: 'Kochi, Kerala', lat: 10.0261, lng: 76.3125),
+    (title: 'Aluva', subtitle: 'Ernakulam, Kerala', lat: 10.1004, lng: 76.3570),
+    (
+      title: 'Angamaly',
+      subtitle: 'Ernakulam, Kerala',
+      lat: 10.1960,
+      lng: 76.3860
+    ),
+    (title: 'Alappuzha', subtitle: 'Kerala, India', lat: 9.4981, lng: 76.3388),
+    (
+      title: 'Attingal',
+      subtitle: 'Thiruvananthapuram, Kerala',
+      lat: 8.6980,
+      lng: 76.8142
+    ),
+    (title: 'Thrissur', subtitle: 'Kerala, India', lat: 10.5276, lng: 76.2144),
+    (
+      title: 'Thiruvananthapuram',
+      subtitle: 'Kerala, India',
+      lat: 8.5241,
+      lng: 76.9366
+    ),
+    (
+      title: 'Thalassery',
+      subtitle: 'Kannur, Kerala',
+      lat: 11.7491,
+      lng: 75.4890
+    ),
+    (
+      title: 'Tirur',
+      subtitle: 'Malappuram, Kerala',
+      lat: 10.9165,
+      lng: 75.9245
+    ),
+    (
+      title: 'Thodupuzha',
+      subtitle: 'Idukki, Kerala',
+      lat: 9.8959,
+      lng: 76.7184
+    ),
+    (title: 'Palakkad', subtitle: 'Kerala, India', lat: 10.7867, lng: 76.6548),
+    (
+      title: 'Perinthalmanna',
+      subtitle: 'Malappuram, Kerala',
+      lat: 10.9760,
+      lng: 76.2254
+    ),
+    (
+      title: 'Pathanamthitta',
+      subtitle: 'Kerala, India',
+      lat: 9.2648,
+      lng: 76.7870
+    ),
+    (
+      title: 'Ponnani',
+      subtitle: 'Malappuram, Kerala',
+      lat: 10.7677,
+      lng: 75.9259
+    ),
+    (title: 'Payyanur', subtitle: 'Kannur, Kerala', lat: 12.1009, lng: 75.2060),
+    (
+      title: 'Malappuram',
+      subtitle: 'Kerala, India',
+      lat: 11.0510,
+      lng: 76.0711
+    ),
+    (
+      title: 'Manjeri',
+      subtitle: 'Malappuram, Kerala',
+      lat: 11.1202,
+      lng: 76.1199
+    ),
+    (
+      title: 'Muvattupuzha',
+      subtitle: 'Ernakulam, Kerala',
+      lat: 9.9894,
+      lng: 76.5790
+    ),
+    (title: 'Munnar', subtitle: 'Idukki, Kerala', lat: 10.0889, lng: 77.0595),
+    (
+      title: 'Mananthavady',
+      subtitle: 'Wayanad, Kerala',
+      lat: 11.8014,
+      lng: 76.0044
+    ),
+    (title: 'Wayanad', subtitle: 'Kerala, India', lat: 11.6854, lng: 76.1320),
+    (
+      title: 'Sulthan Bathery',
+      subtitle: 'Wayanad, Kerala',
+      lat: 11.6629,
+      lng: 76.2570
+    ),
+    (
+      title: 'Vadakara',
+      subtitle: 'Kozhikode, Kerala',
+      lat: 11.6085,
+      lng: 75.5917
+    ),
+    (
+      title: 'Guruvayur',
+      subtitle: 'Thrissur, Kerala',
+      lat: 10.5940,
+      lng: 76.0365
+    ),
+    (
+      title: 'Chalakudy',
+      subtitle: 'Thrissur, Kerala',
+      lat: 10.3070,
+      lng: 76.3341
+    ),
+    (
+      title: 'Changanassery',
+      subtitle: 'Kottayam, Kerala',
+      lat: 9.4428,
+      lng: 76.5368
+    ),
+    (
+      title: 'Cherthala',
+      subtitle: 'Alappuzha, Kerala',
+      lat: 9.6838,
+      lng: 76.3360
+    ),
+    (
+      title: 'Nedumbassery',
+      subtitle: 'Kochi Airport, Kerala',
+      lat: 10.1520,
+      lng: 76.4019
+    ),
+    (
+      title: 'Nilambur',
+      subtitle: 'Malappuram, Kerala',
+      lat: 11.2794,
+      lng: 76.2258
+    ),
+    (
+      title: 'Ottapalam',
+      subtitle: 'Palakkad, Kerala',
+      lat: 10.7720,
+      lng: 76.3770
+    ),
+    (title: 'Idukki', subtitle: 'Kerala, India', lat: 9.9189, lng: 77.1025),
+    (
+      title: 'Varkala',
+      subtitle: 'Thiruvananthapuram, Kerala',
+      lat: 8.7379,
+      lng: 76.7163
+    ),
+    (
+      title: 'Calicut',
+      subtitle: 'Kozhikode, Kerala',
+      lat: 11.2588,
+      lng: 75.7804
+    ),
+    (
+      title: 'Trivandrum',
+      subtitle: 'Thiruvananthapuram, Kerala',
+      lat: 8.5241,
+      lng: 76.9366
+    ),
+    // Major South & All-India hubs
+    (
+      title: 'Bengaluru',
+      subtitle: 'Karnataka, India',
+      lat: 12.9716,
+      lng: 77.5946
+    ),
+    (title: 'Mysuru', subtitle: 'Karnataka, India', lat: 12.2958, lng: 76.6394),
+    (
+      title: 'Mangaluru',
+      subtitle: 'Karnataka, India',
+      lat: 12.9141,
+      lng: 74.8560
+    ),
+    (
+      title: 'Hubballi',
+      subtitle: 'Karnataka, India',
+      lat: 15.3647,
+      lng: 75.1240
+    ),
+    (
+      title: 'Chennai',
+      subtitle: 'Tamil Nadu, India',
+      lat: 13.0827,
+      lng: 80.2707
+    ),
+    (
+      title: 'Coimbatore',
+      subtitle: 'Tamil Nadu, India',
+      lat: 11.0168,
+      lng: 76.9558
+    ),
+    (
+      title: 'Madurai',
+      subtitle: 'Tamil Nadu, India',
+      lat: 9.9252,
+      lng: 78.1198
+    ),
+    (title: 'Salem', subtitle: 'Tamil Nadu, India', lat: 11.6643, lng: 78.1460),
+    (
+      title: 'Tiruchirappalli',
+      subtitle: 'Tamil Nadu, India',
+      lat: 10.7905,
+      lng: 78.7047
+    ),
+    (title: 'Erode', subtitle: 'Tamil Nadu, India', lat: 11.3410, lng: 77.7172),
+    (
+      title: 'Tiruppur',
+      subtitle: 'Tamil Nadu, India',
+      lat: 11.1085,
+      lng: 77.3411
+    ),
+    (title: 'Hosur', subtitle: 'Tamil Nadu, India', lat: 12.7409, lng: 77.8253),
+    (
+      title: 'Nagercoil',
+      subtitle: 'Tamil Nadu, India',
+      lat: 8.1833,
+      lng: 77.4119
+    ),
+    (
+      title: 'Kanyakumari',
+      subtitle: 'Tamil Nadu, India',
+      lat: 8.0883,
+      lng: 77.5385
+    ),
+    (
+      title: 'Hyderabad',
+      subtitle: 'Telangana, India',
+      lat: 17.3850,
+      lng: 78.4867
+    ),
+    (
+      title: 'Visakhapatnam',
+      subtitle: 'Andhra Pradesh, India',
+      lat: 17.6868,
+      lng: 83.2185
+    ),
+    (
+      title: 'Vijayawada',
+      subtitle: 'Andhra Pradesh, India',
+      lat: 16.5062,
+      lng: 80.6480
+    ),
+    (
+      title: 'Mumbai',
+      subtitle: 'Maharashtra, India',
+      lat: 19.0760,
+      lng: 72.8777
+    ),
+    (title: 'Pune', subtitle: 'Maharashtra, India', lat: 18.5204, lng: 73.8567),
+    (
+      title: 'Nagpur',
+      subtitle: 'Maharashtra, India',
+      lat: 21.1458,
+      lng: 79.0882
+    ),
+    (
+      title: 'Ahmedabad',
+      subtitle: 'Gujarat, India',
+      lat: 23.0225,
+      lng: 72.5714
+    ),
+    (title: 'Surat', subtitle: 'Gujarat, India', lat: 21.1702, lng: 72.8311),
+    (title: 'New Delhi', subtitle: 'Delhi, India', lat: 28.6139, lng: 77.2090),
+    (
+      title: 'Kolkata',
+      subtitle: 'West Bengal, India',
+      lat: 22.5726,
+      lng: 88.3639
+    ),
+    (title: 'Jaipur', subtitle: 'Rajasthan, India', lat: 26.9124, lng: 75.7873),
+    (title: 'Goa', subtitle: 'Panaji, Goa, India', lat: 15.4909, lng: 73.8278),
+  ];
+
+  /// Instant synchronous letter-by-letter prefix/substring search (0ms latency)
+  List<LocationResult> quickLocalSearch(
+    String query, {
+    double? originLat,
+    double? originLng,
+  }) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+
+    final List<({LocationResult item, int rank})> matches = [];
+    for (final p in _instantPlacesCatalog) {
+      final t = p.title.toLowerCase();
+      final s = p.subtitle.toLowerCase();
+      int? rank;
+      if (t.startsWith(q)) {
+        rank = 0;
+      } else if (t.split(RegExp(r'[\s,-]+')).any((w) => w.startsWith(q))) {
+        rank = 1;
+      } else if (t.contains(q)) {
+        rank = 2;
+      } else if (s.startsWith(q) || s.contains(q)) {
+        rank = 3;
+      }
+      if (rank != null) {
+        final distKm = (originLat != null && originLng != null)
+            ? calculateDistanceKm(originLat, originLng, p.lat, p.lng)
+            : null;
+        matches.add((
+          rank: rank,
+          item: LocationResult(
+            title: p.title,
+            subtitle: p.subtitle,
+            latitude: p.lat,
+            longitude: p.lng,
+            distanceKm: distKm,
+          ),
+        ));
+      }
+    }
+
+    matches.sort((a, b) {
+      final r = a.rank.compareTo(b.rank);
+      if (r != 0) return r;
+      return a.item.title.compareTo(b.item.title);
+    });
+
+    return matches.map((m) => m.item).toList();
   }
 
   /// Places Search Autocomplete with optional origin distance, city filter, and extended results
@@ -128,15 +529,19 @@ class RideLocationService {
           receiveTimeout: const Duration(seconds: 4),
         ),
       );
-      if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+      if (res.statusCode == 200 &&
+          res.data is Map &&
+          res.data['status'] == 'OK') {
         final predictions = res.data['predictions'] as List?;
         if (predictions != null && predictions.isNotEmpty) {
           for (final item in predictions) {
-            final mainText = item['structured_formatting']?['main_text']?.toString() ??
-                item['description']?.toString() ??
-                rawQuery;
+            final mainText =
+                item['structured_formatting']?['main_text']?.toString() ??
+                    item['description']?.toString() ??
+                    rawQuery;
             final secondaryText =
-                item['structured_formatting']?['secondary_text']?.toString() ?? '';
+                item['structured_formatting']?['secondary_text']?.toString() ??
+                    '';
             final distMeters = item['distance_meters'] is num
                 ? (item['distance_meters'] as num).toDouble()
                 : null;
@@ -163,7 +568,8 @@ class RideLocationService {
     // 2. Google Places API (New) fallback (or extended search)
     if (collected.isEmpty || includeMore) {
       try {
-        final newPlacesUrl = 'https://places.googleapis.com/v1/places:autocomplete';
+        final newPlacesUrl =
+            'https://places.googleapis.com/v1/places:autocomplete';
         final body = <String, dynamic>{
           'input': effectiveQuery,
           if (originLat != null && originLng != null)
@@ -192,9 +598,10 @@ class RideLocationService {
               final mainText =
                   p?['structuredFormat']?['mainText']?['text']?.toString() ??
                       rawQuery;
-              final secondaryText =
-                  p?['structuredFormat']?['secondaryText']?['text']?.toString() ??
-                      '';
+              final secondaryText = p?['structuredFormat']?['secondaryText']
+                          ?['text']
+                      ?.toString() ??
+                  '';
               final distMeters = p?['distanceMeters'] is num
                   ? (p['distanceMeters'] as num).toDouble()
                   : null;
@@ -235,7 +642,9 @@ class RideLocationService {
             receiveTimeout: const Duration(seconds: 5),
           ),
         );
-        if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+        if (res.statusCode == 200 &&
+            res.data is Map &&
+            res.data['status'] == 'OK') {
           final results = res.data['results'] as List?;
           if (results != null) {
             for (final item in results) {
@@ -266,12 +675,82 @@ class RideLocationService {
       } catch (_) {}
     }
 
-    if (cancelToken.isCancelled) return const [];
+    // 3.5. Photon (Komoot) OpenStreetMap Prefix Autocomplete — fast letter-by-letter suggestions
+    if (collected.length < 8) {
+      try {
+        final latLngBias = (originLat != null && originLng != null)
+            ? '&lat=$originLat&lon=$originLng'
+            : '&lat=10.8505&lon=76.2711';
+        final photonUrl =
+            'https://photon.komoot.io/api/?q=${Uri.encodeComponent(effectiveQuery)}&limit=10&lang=en$latLngBias';
+        final res = await _dio.get(
+          photonUrl,
+          options: Options(
+            headers: {'User-Agent': 'CooliUserApp/1.0 (contact@cooli.com)'},
+            sendTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ),
+        );
+        if (res.statusCode == 200 && res.data is Map) {
+          final features = res.data['features'] as List?;
+          if (features != null) {
+            for (final f in features) {
+              if (f is! Map) continue;
+              final props = f['properties'] as Map?;
+              final geom = f['geometry'] as Map?;
+              final coords = geom?['coordinates'] as List?;
+              if (props == null || coords == null || coords.length < 2) {
+                continue;
+              }
+              final countryCode =
+                  props['countrycode']?.toString().toUpperCase();
+              if (countryCode != null &&
+                  countryCode.isNotEmpty &&
+                  countryCode != 'IN') {
+                continue;
+              }
+              final lng = (coords[0] as num).toDouble();
+              final lat = (coords[1] as num).toDouble();
+              final name = props['name']?.toString().trim() ?? '';
+              if (name.isEmpty) continue;
+              final subParts = <String>[
+                if (props['district'] != null &&
+                    props['district'].toString().trim() != name)
+                  props['district'].toString().trim(),
+                if (props['city'] != null &&
+                    props['city'].toString().trim() != name)
+                  props['city'].toString().trim(),
+                if (props['state'] != null &&
+                    props['state'].toString().trim() != name)
+                  props['state'].toString().trim(),
+                if (props['country'] != null)
+                  props['country'].toString().trim(),
+              ].toSet().toList();
+              final distKm = (originLat != null && originLng != null)
+                  ? calculateDistanceKm(originLat, originLng, lat, lng)
+                  : null;
+              addUnique(
+                LocationResult(
+                  title: name,
+                  subtitle: subParts.join(', '),
+                  latitude: lat,
+                  longitude: lng,
+                  distanceKm: distKm,
+                ),
+              );
+            }
+          }
+        }
+      } catch (e) {
+        developer.log('[RideLocationService] photon search error: $e',
+            name: 'RideLocationService');
+      }
+    }
 
     // 4. OpenStreetMap Nominatim Search fallback / extended results
     final now = DateTime.now();
-    final isNominatimCoolingDown =
-        _nominatimCooldownUntil != null && now.isBefore(_nominatimCooldownUntil!);
+    final isNominatimCoolingDown = _nominatimCooldownUntil != null &&
+        now.isBefore(_nominatimCooldownUntil!);
     final isTooSoonForNominatim = _lastNominatimRequestAt != null &&
         now.difference(_lastNominatimRequestAt!) < _nominatimMinInterval;
 
@@ -338,12 +817,39 @@ class RideLocationService {
             _nominatimCooldownUntil =
                 DateTime.now().add(_nominatimCooldownDuration);
           }
-          debugPrint('[RideLocationService] nominatim search error: $e');
+          developer.log('[RideLocationService] nominatim search error: $e',
+              name: 'RideLocationService');
         }
       } catch (e) {
-        debugPrint('[RideLocationService] nominatim search error: $e');
+        developer.log('[RideLocationService] nominatim search error: $e',
+            name: 'RideLocationService');
       }
     }
+
+    // Merge instant local prefix matches so 1-2 letter queries always return rich results
+    for (final local in quickLocalSearch(
+      rawQuery,
+      originLat: originLat,
+      originLng: originLng,
+    )) {
+      addUnique(local);
+    }
+
+    // Sort so prefix matches for typed letters appear at the top
+    final qLower = rawQuery.toLowerCase();
+    collected.sort((a, b) {
+      int score(LocationResult r) {
+        final t = r.title.toLowerCase();
+        if (t.startsWith(qLower)) return 0;
+        if (t.split(RegExp(r'[\s,-]+')).any((w) => w.startsWith(qLower))) {
+          return 1;
+        }
+        if (t.contains(qLower)) return 2;
+        return 3;
+      }
+
+      return score(a).compareTo(score(b));
+    });
 
     return cacheAndReturn(collected);
   }
@@ -366,7 +872,9 @@ class RideLocationService {
             receiveTimeout: const Duration(seconds: 4),
           ),
         );
-        if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+        if (res.statusCode == 200 &&
+            res.data is Map &&
+            res.data['status'] == 'OK') {
           final loc = res.data['result']?['geometry']?['location'];
           if (loc != null) {
             final lat = double.tryParse(loc['lat']?.toString() ?? '');
@@ -390,7 +898,9 @@ class RideLocationService {
             receiveTimeout: const Duration(seconds: 4),
           ),
         );
-        if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+        if (res.statusCode == 200 &&
+            res.data is Map &&
+            res.data['status'] == 'OK') {
           final results = res.data['results'] as List?;
           if (results != null && results.isNotEmpty) {
             final loc = results[0]['geometry']?['location'];
@@ -410,7 +920,8 @@ class RideLocationService {
   }
 
   /// Regional human-readable fallback when offline - NEVER shows raw coordinates
-  static ({String title, String subtitle}) _getRegionFallback(double lat, double lng) {
+  static ({String title, String subtitle}) _getRegionFallback(
+      double lat, double lng) {
     if (lat >= 9.98 && lat <= 10.06 && lng >= 76.33 && lng <= 76.42) {
       return (title: 'Kakkanad', subtitle: 'Keralam');
     }
@@ -475,12 +986,15 @@ class RideLocationService {
         if (name.isNotEmpty &&
             !name.contains('+') &&
             !name.toLowerCase().contains('unnamed')) {
-          if (RegExp(r'^\d+$').hasMatch(name) && street.isNotEmpty && !street.toLowerCase().contains('unnamed')) {
+          if (RegExp(r'^\d+$').hasMatch(name) &&
+              street.isNotEmpty &&
+              !street.toLowerCase().contains('unnamed')) {
             title = '$name, $street';
           } else {
             title = name;
           }
-        } else if (street.isNotEmpty && !street.toLowerCase().contains('unnamed')) {
+        } else if (street.isNotEmpty &&
+            !street.toLowerCase().contains('unnamed')) {
           title = street;
         } else if (subLocality.isNotEmpty) {
           title = subLocality;
@@ -493,22 +1007,40 @@ class RideLocationService {
         }
 
         final subParts = <String>[];
-        if (street.isNotEmpty && street != title && !street.toLowerCase().contains('unnamed') && !title.contains(street)) {
+        if (street.isNotEmpty &&
+            street != title &&
+            !street.toLowerCase().contains('unnamed') &&
+            !title.contains(street)) {
           subParts.add(street);
         }
-        if (subLocality.isNotEmpty && subLocality != title && !subParts.contains(subLocality) && !title.contains(subLocality)) {
+        if (subLocality.isNotEmpty &&
+            subLocality != title &&
+            !subParts.contains(subLocality) &&
+            !title.contains(subLocality)) {
           subParts.add(subLocality);
         }
-        if (locality.isNotEmpty && locality != title && !subParts.contains(locality) && !title.contains(locality)) {
+        if (locality.isNotEmpty &&
+            locality != title &&
+            !subParts.contains(locality) &&
+            !title.contains(locality)) {
           subParts.add(locality);
         }
-        if (subAdmin.isNotEmpty && subAdmin != title && subAdmin != locality && !subParts.contains(subAdmin) && !title.contains(subAdmin)) {
+        if (subAdmin.isNotEmpty &&
+            subAdmin != title &&
+            subAdmin != locality &&
+            !subParts.contains(subAdmin) &&
+            !title.contains(subAdmin)) {
           subParts.add(subAdmin);
         }
-        if (admin.isNotEmpty && admin != title && !subParts.contains(admin) && !title.contains(admin)) {
+        if (admin.isNotEmpty &&
+            admin != title &&
+            !subParts.contains(admin) &&
+            !title.contains(admin)) {
           subParts.add(admin);
         }
-        if (postal.isNotEmpty && !title.contains(postal) && !subParts.contains(postal)) {
+        if (postal.isNotEmpty &&
+            !title.contains(postal) &&
+            !subParts.contains(postal)) {
           subParts.add(postal);
         }
 
@@ -532,19 +1064,23 @@ class RideLocationService {
           final subtitle = subParts.join(', ');
           return LocationResult(
             title: title,
-            subtitle: subtitle.isNotEmpty ? subtitle : (locality.isNotEmpty ? locality : 'Selected Address'),
+            subtitle: subtitle.isNotEmpty
+                ? subtitle
+                : (locality.isNotEmpty ? locality : 'Selected Address'),
             latitude: lat,
             longitude: lng,
           );
         }
       }
     } catch (e) {
-      debugPrint('[RideLocationService] native geocoding error: $e');
+      developer.log('[RideLocationService] native geocoding error: $e',
+          name: 'RideLocationService');
     }
 
     // 2. Tier 2: Google Maps Geocoding REST API
     try {
-      final url = 'https://maps.googleapis.com/maps/api/geocode/json?latlng=$lat,$lng&key=$apiKey';
+      final url =
+          'https://maps.googleapis.com/maps/api/geocode/json?latlng=$lat,$lng&key=$apiKey';
       final res = await _dio.get(
         url,
         options: Options(
@@ -552,20 +1088,27 @@ class RideLocationService {
           receiveTimeout: const Duration(seconds: 4),
         ),
       );
-      if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+      if (res.statusCode == 200 &&
+          res.data is Map &&
+          res.data['status'] == 'OK') {
         final results = res.data['results'] as List?;
         if (results != null && results.isNotEmpty) {
           final first = results[0];
           final formatted = first['formatted_address']?.toString() ?? '';
 
-          if (formatted.isNotEmpty && !formatted.toLowerCase().contains('plus code')) {
+          if (formatted.isNotEmpty &&
+              !formatted.toLowerCase().contains('plus code')) {
             String cleanFormatted = formatted;
-            if (RegExp(r'^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}[,\s]+').hasMatch(cleanFormatted)) {
-              cleanFormatted = cleanFormatted.replaceFirst(RegExp(r'^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}[,\s]+'), '');
+            if (RegExp(r'^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}[,\s]+')
+                .hasMatch(cleanFormatted)) {
+              cleanFormatted = cleanFormatted.replaceFirst(
+                  RegExp(r'^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}[,\s]+'), '');
             }
             final parts = cleanFormatted.split(',');
             final main = parts.isNotEmpty ? parts[0].trim() : cleanFormatted;
-            final sub = parts.length > 1 ? parts.sublist(1).map((e) => e.trim()).join(', ') : '';
+            final sub = parts.length > 1
+                ? parts.sublist(1).map((e) => e.trim()).join(', ')
+                : '';
             return LocationResult(
               title: main,
               subtitle: sub,
@@ -576,7 +1119,8 @@ class RideLocationService {
         }
       }
     } catch (e) {
-      debugPrint('[RideLocationService] google geocoding error: $e');
+      developer.log('[RideLocationService] google geocoding error: $e',
+          name: 'RideLocationService');
     }
 
     // 3. Tier 3: OpenStreetMap Nominatim Reverse Geocoding (Guaranteed address resolution worldwide)
@@ -589,67 +1133,82 @@ class RideLocationService {
     if (!isReverseCoolingDown && !isTooSoonForReverse) {
       _lastNominatimRequestAt = reverseNow;
       try {
-      final osmUrl = 'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1';
-      final res = await _dio.get(
-        osmUrl,
-        options: Options(
-          headers: {'User-Agent': 'CooliUserApp/1.0 (contact@cooli.com)'},
-          sendTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 4),
-        ),
-      );
-      if (res.statusCode == 200 && res.data is Map) {
-        final data = res.data as Map;
-        final address = data['address'] as Map?;
-        if (data['display_name'] != null) {
-          final raw = data['display_name'].toString();
-          final parts = raw.split(',');
-          final main = parts.isNotEmpty ? parts[0].trim() : raw;
-          final sub = parts.length > 1
-              ? parts.sublist(1).map((e) => e.trim()).where((e) => e.isNotEmpty).join(', ')
-              : '';
-          return LocationResult(
-            title: main,
-            subtitle: sub,
-            latitude: lat,
-            longitude: lng,
-          );
-        } else if (address != null) {
-          final road = address['road']?.toString() ?? address['pedestrian']?.toString();
-          final suburb = address['suburb']?.toString() ?? address['neighbourhood']?.toString();
-          final city = address['city']?.toString() ?? address['town']?.toString() ?? address['village']?.toString();
-          final state = address['state']?.toString();
-          final postcode = address['postcode']?.toString();
-          final name = data['name']?.toString();
+        final osmUrl =
+            'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1';
+        final res = await _dio.get(
+          osmUrl,
+          options: Options(
+            headers: {'User-Agent': 'CooliUserApp/1.0 (contact@cooli.com)'},
+            sendTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ),
+        );
+        if (res.statusCode == 200 && res.data is Map) {
+          final data = res.data as Map;
+          final address = data['address'] as Map?;
+          if (data['display_name'] != null) {
+            final raw = data['display_name'].toString();
+            final parts = raw.split(',');
+            final main = parts.isNotEmpty ? parts[0].trim() : raw;
+            final sub = parts.length > 1
+                ? parts
+                    .sublist(1)
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .join(', ')
+                : '';
+            return LocationResult(
+              title: main,
+              subtitle: sub,
+              latitude: lat,
+              longitude: lng,
+            );
+          } else if (address != null) {
+            final road = address['road']?.toString() ??
+                address['pedestrian']?.toString();
+            final suburb = address['suburb']?.toString() ??
+                address['neighbourhood']?.toString();
+            final city = address['city']?.toString() ??
+                address['town']?.toString() ??
+                address['village']?.toString();
+            final state = address['state']?.toString();
+            final postcode = address['postcode']?.toString();
+            final name = data['name']?.toString();
 
-          final main = name?.isNotEmpty == true
-              ? name!
-              : (road?.isNotEmpty == true ? road! : (suburb?.isNotEmpty == true ? suburb! : (city ?? 'Selected Spot')));
+            final main = name?.isNotEmpty == true
+                ? name!
+                : (road?.isNotEmpty == true
+                    ? road!
+                    : (suburb?.isNotEmpty == true
+                        ? suburb!
+                        : (city ?? 'Selected Spot')));
 
-          final subList = <String>[];
-          if (road != null && road != main) subList.add(road);
-          if (suburb != null && suburb != main) subList.add(suburb);
-          if (city != null && city != main) subList.add(city);
-          if (state != null) subList.add(state);
-          if (postcode != null) subList.add(postcode);
+            final subList = <String>[];
+            if (road != null && road != main) subList.add(road);
+            if (suburb != null && suburb != main) subList.add(suburb);
+            if (city != null && city != main) subList.add(city);
+            if (state != null) subList.add(state);
+            if (postcode != null) subList.add(postcode);
 
-          return LocationResult(
-            title: main,
-            subtitle: subList.join(', '),
-            latitude: lat,
-            longitude: lng,
-          );
+            return LocationResult(
+              title: main,
+              subtitle: subList.join(', '),
+              latitude: lat,
+              longitude: lng,
+            );
+          }
         }
-      }
       } on DioException catch (e) {
         final status = e.response?.statusCode;
         if (status == 429 || status == 629) {
           _nominatimCooldownUntil =
               DateTime.now().add(_nominatimCooldownDuration);
         }
-        debugPrint('[RideLocationService] osm nominatim error: $e');
+        developer.log('[RideLocationService] osm nominatim error: $e',
+            name: 'RideLocationService');
       } catch (e) {
-        debugPrint('[RideLocationService] osm nominatim error: $e');
+        developer.log('[RideLocationService] osm nominatim error: $e',
+            name: 'RideLocationService');
       }
     }
 
@@ -664,7 +1223,8 @@ class RideLocationService {
   }
 
   /// Distance calculation using haversine formula
-  static double calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
+  static double calculateDistanceKm(
+      double lat1, double lon1, double lat2, double lon2) {
     const p = 0.017453292519943295; // pi / 180
     final a = 0.5 -
         cos((lat2 - lat1) * p) / 2 +
@@ -724,16 +1284,20 @@ class RideLocationService {
         }
 
         if (position != null) {
-          final geocoded = await reverseGeocode(position.latitude, position.longitude);
+          final geocoded =
+              await reverseGeocode(position.latitude, position.longitude);
           if (geocoded != null && geocoded.title.isNotEmpty) {
             return LocationResult(
               title: geocoded.title,
-              subtitle: geocoded.subtitle.isNotEmpty ? geocoded.subtitle : 'Current Device Spot',
+              subtitle: geocoded.subtitle.isNotEmpty
+                  ? geocoded.subtitle
+                  : 'Current Device Spot',
               latitude: position.latitude,
               longitude: position.longitude,
             );
           }
-          final fallback = _getRegionFallback(position.latitude, position.longitude);
+          final fallback =
+              _getRegionFallback(position.latitude, position.longitude);
           return LocationResult(
             title: fallback.title,
             subtitle: fallback.subtitle,
@@ -797,7 +1361,9 @@ class RideLocationService {
           receiveTimeout: const Duration(seconds: 4),
         ),
       );
-      if (res.statusCode == 200 && res.data is Map && res.data['code'] == 'Ok') {
+      if (res.statusCode == 200 &&
+          res.data is Map &&
+          res.data['code'] == 'Ok') {
         final routes = res.data['routes'] as List?;
         if (routes != null && routes.isNotEmpty) {
           final route = routes[0] as Map;
@@ -806,14 +1372,16 @@ class RideLocationService {
           if (rawCoords != null && rawCoords.length >= 2) {
             final points = rawCoords.map<LatLng>((c) {
               final list = c as List;
-              return LatLng((list[1] as num).toDouble(), (list[0] as num).toDouble());
+              return LatLng(
+                  (list[1] as num).toDouble(), (list[0] as num).toDouble());
             }).toList();
 
             final distMeters = (route['distance'] as num?)?.toDouble() ?? 0.0;
             final durSeconds = (route['duration'] as num?)?.toDouble() ?? 0.0;
             final distKm = distMeters > 0
                 ? (distMeters / 1000.0)
-                : calculateDistanceKm(start.latitude, start.longitude, end.latitude, end.longitude);
+                : calculateDistanceKm(start.latitude, start.longitude,
+                    end.latitude, end.longitude);
             final durMin = durSeconds > 0
                 ? max(1, (durSeconds / 60.0).round())
                 : max(5, (distKm / 25 * 60).round() + 4);
@@ -827,7 +1395,8 @@ class RideLocationService {
         }
       }
     } catch (e) {
-      debugPrint('[RideLocationService] OSRM route error: $e');
+      developer.log('[RideLocationService] OSRM route error: $e',
+          name: 'RideLocationService');
     }
 
     // 2. Tier 2: Google Directions API
@@ -841,7 +1410,9 @@ class RideLocationService {
           receiveTimeout: const Duration(seconds: 4),
         ),
       );
-      if (res.statusCode == 200 && res.data is Map && res.data['status'] == 'OK') {
+      if (res.statusCode == 200 &&
+          res.data is Map &&
+          res.data['status'] == 'OK') {
         final routes = res.data['routes'] as List?;
         if (routes != null && routes.isNotEmpty) {
           final route = routes[0] as Map;
@@ -850,7 +1421,8 @@ class RideLocationService {
             final decoded = decodePolyline(overview);
             if (decoded.length >= 2) {
               final legs = route['legs'] as List?;
-              double distKm = calculateDistanceKm(start.latitude, start.longitude, end.latitude, end.longitude);
+              double distKm = calculateDistanceKm(
+                  start.latitude, start.longitude, end.latitude, end.longitude);
               int durMin = max(5, (distKm / 25 * 60).round() + 4);
               if (legs != null && legs.isNotEmpty) {
                 final leg = legs[0] as Map;
@@ -869,12 +1441,14 @@ class RideLocationService {
         }
       }
     } catch (e) {
-      debugPrint('[RideLocationService] Google directions error: $e');
+      developer.log('[RideLocationService] Google directions error: $e',
+          name: 'RideLocationService');
     }
 
     // 3. Fallback: Generate smoothed road points
     final fallbackPoints = generateRoadGridPoints(start, end);
-    final fallbackDist = calculateDistanceKm(start.latitude, start.longitude, end.latitude, end.longitude);
+    final fallbackDist = calculateDistanceKm(
+        start.latitude, start.longitude, end.latitude, end.longitude);
     final fallbackMin = max(5, (fallbackDist / 25 * 60).round() + 4);
     return RideRouteDetails(
       coordinates: fallbackPoints,

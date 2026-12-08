@@ -55,9 +55,10 @@ class EcommerceViewModel extends ViewModel {
   bool _isLoadingCart = false;
   bool get isLoadingCart => _isLoadingCart;
 
-  int get totalCartItems =>
-      _cartResponse?.totalItems ??
-      _cartItems.fold<int>(0, (sum, i) => sum + i.quantity);
+  int get totalCartItems {
+    if (_cartItems.isEmpty) return 0;
+    return _cartItems.fold<int>(0, (sum, i) => sum + i.quantity);
+  }
 
   int _productQuantity = 1;
   int get productQuantity => _productQuantity;
@@ -100,15 +101,21 @@ class EcommerceViewModel extends ViewModel {
   double get deliveryFee => _cartItems.isEmpty ? 0.0 : 250.0;
   double get totalAmount => subtotal + deliveryFee;
 
-  Future<void> loadCart() async {
+  Future<void> loadCart({int? userId}) async {
     _isLoadingCart = true;
     notifyListeners();
     try {
-      final userId = await SessionManager().getUserId(fallback: 1);
-      final response = await _repo.fetchCart(userId: userId);
+      final resolvedUserId =
+          userId ?? await SessionManager().getLoggedInUserId();
+      if (resolvedUserId == null) {
+        _cartResponse = null;
+        _cartItems = [];
+        return;
+      }
+      final response = await _repo.fetchCart(userId: resolvedUserId);
       if (response != null) {
         _cartResponse = response;
-        _cartItems = List.from(response.items);
+        _cartItems = response.items.where((i) => i.quantity > 0).toList();
       }
     } catch (e) {
       debugPrint('[EcommerceViewModel] loadCart error: $e');
@@ -233,18 +240,37 @@ class EcommerceViewModel extends ViewModel {
     }
   }
 
-  void searchProducts(String query) {
+  void searchProducts(String query, {bool withinSelectedCategory = false}) {
     final q = query.trim().toLowerCase();
+    final List<ProductModel>? categoryItems = (_selectedCategoryId != null &&
+            _categoryCache.containsKey(_selectedCategoryId!))
+        ? _categoryCache[_selectedCategoryId!]
+        : null;
+
     if (q.isEmpty) {
-      if (_selectedCategoryId != null && _categoryCache.containsKey(_selectedCategoryId!)) {
-        _filteredProducts = List.from(_categoryCache[_selectedCategoryId!]!);
+      if (categoryItems != null) {
+        _filteredProducts = List.from(categoryItems);
       } else {
         _filteredProducts = List.from(_allProducts);
       }
       notifyListeners();
       return;
     }
-    final source = _allProducts.isNotEmpty ? _allProducts : _filteredProducts;
+
+    final List<ProductModel> source;
+    if (withinSelectedCategory) {
+      if (categoryItems != null) {
+        source = categoryItems;
+      } else {
+        final selectedLower = _selectedCategory.trim().toLowerCase();
+        source = _allProducts
+            .where((p) => p.category.toLowerCase() == selectedLower)
+            .toList();
+      }
+    } else {
+      source = _allProducts.isNotEmpty ? _allProducts : _filteredProducts;
+    }
+
     _filteredProducts = source.where((p) {
       return p.title.toLowerCase().contains(q) ||
           p.category.toLowerCase().contains(q) ||
@@ -260,39 +286,74 @@ class EcommerceViewModel extends ViewModel {
     }
   }
 
-  Future<void> addToCart(ProductModel product, {int quantity = 1}) async {
+  Future<bool> addToCart(ProductModel product, {int quantity = 1}) async {
+    final prodId = int.tryParse(product.id);
+    if (prodId == null || prodId <= 0) {
+      debugPrint('[EcommerceViewModel] addToCart invalid product id: ${product.id}');
+      return false;
+    }
+
+    final userId = await SessionManager().getLoggedInUserId() ??
+        await SessionManager().getUserId(fallback: 1);
+
     final existingIndex = _cartItems.indexWhere(
-      (item) => item.productId?.toString() == product.id || item.product.id == product.id,
+      (item) =>
+          item.productId?.toString() == product.id ||
+          item.product.id == product.id,
     );
+    int? prevQuantity;
+    double? prevItemTotal;
+    CartItemModel? addedTempItem;
     if (existingIndex >= 0) {
+      prevQuantity = _cartItems[existingIndex].quantity;
+      prevItemTotal = _cartItems[existingIndex].itemTotalPrice;
       _cartItems[existingIndex].quantity += quantity;
       _cartItems[existingIndex].itemTotalPrice =
-          _cartItems[existingIndex].unitPrice * _cartItems[existingIndex].quantity;
+          _cartItems[existingIndex].unitPrice *
+              _cartItems[existingIndex].quantity;
     } else {
-      _cartItems.add(CartItemModel(
-        productId: int.tryParse(product.id),
+      addedTempItem = CartItemModel(
+        productId: prodId,
         productName: product.title,
         productImage: product.imageUrl,
         unitPrice: product.price,
         quantity: quantity,
         itemTotalPrice: product.price * quantity,
         product: product,
-      ));
+      );
+      _cartItems.add(addedTempItem);
     }
     notifyListeners();
 
+    void revertOptimistic() {
+      if (existingIndex >= 0 &&
+          existingIndex < _cartItems.length &&
+          prevQuantity != null) {
+        _cartItems[existingIndex].quantity = prevQuantity;
+        _cartItems[existingIndex].itemTotalPrice = prevItemTotal;
+      } else if (addedTempItem != null) {
+        _cartItems.remove(addedTempItem);
+      }
+      notifyListeners();
+    }
+
     try {
-      final userId = await SessionManager().getUserId(fallback: 1);
-      final prodId = int.tryParse(product.id) ?? 1;
-      await _repo.addToCart(
+      final added = await _repo.addToCart(
         userId: userId,
         productId: prodId,
         quantity: quantity,
       );
+      if (!added) {
+        revertOptimistic();
+        return false;
+      }
       // Refresh cart directly from backend API: /cart/?user_id=$userId
-      await loadCart();
+      await loadCart(userId: userId);
+      return true;
     } catch (e) {
       debugPrint('[EcommerceViewModel] addToCart API sync error: $e');
+      revertOptimistic();
+      return false;
     }
   }
 
@@ -338,16 +399,25 @@ class EcommerceViewModel extends ViewModel {
   }
 
   Future<void> removeCartItem(CartItemModel item) async {
-    _cartItems.remove(item);
-    notifyListeners();
-
     try {
       if (item.id != null && item.id! > 0) {
         await _repo.removeCartItem(itemId: item.id!);
+      }
+      _cartItems.remove(item);
+      if (_cartItems.isEmpty) {
+        _cartResponse = null;
+      }
+      notifyListeners();
+      if (item.id != null && item.id! > 0) {
         await loadCart();
       }
     } catch (e) {
       debugPrint('[EcommerceViewModel] removeCartItem error: $e');
+      _cartItems.remove(item);
+      if (_cartItems.isEmpty) {
+        _cartResponse = null;
+      }
+      notifyListeners();
     }
   }
 

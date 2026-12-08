@@ -5,6 +5,7 @@ import 'package:cooli/features/services/view/blackbuck_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_vehicle_selection_view.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
+import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
 
 class BlackbuckFindLoadsView extends StatefulWidget {
@@ -22,8 +23,7 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
   final RideLocationService _locationService = RideLocationService();
   final TextEditingController _fromController =
       TextEditingController(text: 'Locating current spot...');
-  final TextEditingController _toController =
-      TextEditingController(text: 'Bengaluru, Karnataka');
+  final TextEditingController _toController = TextEditingController();
 
   double? _pickupLat;
   double? _pickupLng;
@@ -35,63 +35,66 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
   int? _nearbyLoadsCount;
   bool _isCheckingNearbyLoads = false;
 
-  final List<Map<String, dynamic>> _popularCorridors = [
-    {
-      'from': 'Ernakulam',
-      'to': 'Bengaluru',
-      'distance': '461 km',
-      'loadsCount': 28,
-      'avgRate': '₹ 22,000',
-    },
-    {
-      'from': 'Kochi',
-      'to': 'Hyderabad',
-      'distance': '890 km',
-      'loadsCount': 19,
-      'avgRate': '₹ 38,500',
-    },
-    {
-      'from': 'Palakkad',
-      'to': 'Chennai',
-      'distance': '520 km',
-      'loadsCount': 24,
-      'avgRate': '₹ 26,000',
-    },
-    {
-      'from': 'Kochi',
-      'to': 'Coimbatore',
-      'distance': '190 km',
-      'loadsCount': 35,
-      'avgRate': '₹ 14,000',
-    },
-    {
-      'from': 'Thrissur',
-      'to': 'Mumbai',
-      'distance': '1,280 km',
-      'loadsCount': 14,
-      'avgRate': '₹ 54,000',
-    },
-    {
-      'from': 'Kozhikode',
-      'to': 'Bengaluru',
-      'distance': '360 km',
-      'loadsCount': 22,
-      'avgRate': '₹ 19,500',
-    },
-  ];
-
-  final List<Map<String, dynamic>> _statesData = [
-    {'name': 'Kerala', 'loads': 142, 'icon': Icons.location_on_rounded},
-    {'name': 'Karnataka', 'loads': 188, 'icon': Icons.location_city_rounded},
-    {'name': 'Tamil Nadu', 'loads': 210, 'icon': Icons.terrain_rounded},
-    {'name': 'Andhra Pradesh', 'loads': 96, 'icon': Icons.alt_route_rounded},
-    {'name': 'Maharashtra', 'loads': 165, 'icon': Icons.domain_rounded},
-  ];
+  List<Map<String, dynamic>> _popularCorridors = [];
+  List<Map<String, dynamic>> _statesData = [];
 
   @override
   void initState() {
     super.initState();
     _detectCurrentLocation();
+    _loadLiveCorridorsAndStates();
+  }
+
+  Future<void> _loadLiveCorridorsAndStates() async {
+    try {
+      final userId = await SessionManager().getUserId(fallback: 1);
+      final loads = await ServicesRepo().fetchTransportLoads(userId: userId);
+      if (!mounted || loads.isEmpty) return;
+
+      final Map<String, List<dynamic>> byRoute = {};
+      final Map<String, int> byState = {};
+      for (final l in loads) {
+        final from = (l.pickupCity?.trim().isNotEmpty == true)
+            ? l.pickupCity!.trim()
+            : l.loadingPoint.split(',').first.trim();
+        final to = (l.dropCity?.trim().isNotEmpty == true)
+            ? l.dropCity!.trim()
+            : l.unloadingPoint.split(',').first.trim();
+        if (from.isNotEmpty && to.isNotEmpty) {
+          final key = '$from|$to';
+          byRoute.putIfAbsent(key, () => []).add(l);
+        }
+        final st = l.pickupState?.trim() ?? '';
+        if (st.isNotEmpty) {
+          byState[st] = (byState[st] ?? 0) + 1;
+        }
+      }
+
+      final corridors = byRoute.entries.map((entry) {
+        final parts = entry.key.split('|');
+        final first = entry.value.first;
+        return <String, dynamic>{
+          'from': parts[0],
+          'to': parts[1],
+          'distance': first.distance,
+          'loadsCount': entry.value.length,
+          'avgRate': first.totalEarnings,
+        };
+      }).toList();
+
+      final states = byState.entries
+          .map((e) => <String, dynamic>{
+                'name': e.key,
+                'loads': e.value,
+                'icon': Icons.location_on_rounded,
+              })
+          .toList();
+
+      setState(() {
+        _popularCorridors = corridors;
+        _statesData = states;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -655,15 +658,24 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Loading Point (From) with Live GPS & Map button
+                  // Loading Point (From) — Tap anywhere to pick on Map
                   _buildInputBox(
-                    label: 'Loading Point (From)',
+                    label: 'LOADING POINT',
                     controller: _fromController,
-                    hint: 'City, town or industrial hub',
+                    hint: 'Tap to select loading point on map',
                     dotColor: CooliColors.success,
                     isPickup: true,
                     onTapMap: () => _openMapPicker(isPickup: true),
                     onTapGps: () => _detectCurrentLocation(showToast: true),
+                    onClear: () {
+                      setState(() {
+                        _fromController.clear();
+                        _pickupLat = null;
+                        _pickupLng = null;
+                        _isCurrentLocationActive = false;
+                        _nearbyLoadsCount = null;
+                      });
+                    },
                     isGpsLoading: _isLoadingCurrentLocation,
                     isCurrentLocationActive: _isCurrentLocationActive,
                     latitude: _pickupLat,
@@ -673,13 +685,13 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
                   // Route connector with Swap Button
                   Center(
                     child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      margin: const EdgeInsets.symmetric(vertical: 6),
                       child: Row(
                         children: [
                           Expanded(
                             child: Container(
                               height: 1,
-                              color: CooliColors.border,
+                              color: const Color(0xFFE2E8F0),
                             ),
                           ),
                           GestureDetector(
@@ -687,14 +699,15 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
                             child: Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: Colors.white,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                    color: primaryBlue, width: 1.2),
+                                    color: primaryBlue.withValues(alpha: 0.35),
+                                    width: 1.2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 4,
+                                    color: primaryBlue.withValues(alpha: 0.12),
+                                    blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
                                 ],
@@ -709,7 +722,7 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
                           Expanded(
                             child: Container(
                               height: 1,
-                              color: CooliColors.border,
+                              color: const Color(0xFFE2E8F0),
                             ),
                           ),
                         ],
@@ -717,14 +730,21 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
                     ),
                   ),
 
-                  // Unloading Point (To) with Map button
+                  // Unloading Point (To) — Must be selected from Map
                   _buildInputBox(
-                    label: 'Unloading Point (Destination)',
+                    label: 'UNLOADING POINT',
                     controller: _toController,
-                    hint: 'Destination hub or state',
+                    hint: 'Tap to select unloading point on map',
                     dotColor: CooliColors.danger,
                     isPickup: false,
                     onTapMap: () => _openMapPicker(isPickup: false),
+                    onClear: () {
+                      setState(() {
+                        _toController.clear();
+                        _dropLat = null;
+                        _dropLng = null;
+                      });
+                    },
                     latitude: _dropLat,
                     longitude: _dropLng,
                   ),
@@ -768,38 +788,68 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
                     child: Row(
                       children: [25.0, 50.0, 100.0, 250.0, 500.0].map((r) {
                         final isSel = _selectedRadius == r;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(
-                              r == 50.0 ? '50 km (Default)' : '${r.toInt()} km',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight:
-                                    isSel ? FontWeight.w800 : FontWeight.w600,
-                                color: isSel ? Colors.white : CooliColors.textDark,
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _selectedRadius = r;
+                            });
+                            if (_pickupLat != null && _pickupLng != null) {
+                              _checkNearbyLoadsCount(_pickupLat!, _pickupLng!);
+                            }
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            margin: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 13, vertical: 8),
+                            decoration: BoxDecoration(
+                              gradient: isSel
+                                  ? const LinearGradient(
+                                      colors: [Color(0xFF1D4ED8), primaryBlue],
+                                    )
+                                  : null,
+                              color: isSel ? null : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSel
+                                    ? Colors.transparent
+                                    : const Color(0xFFE2E8F0),
                               ),
+                              boxShadow: isSel
+                                  ? [
+                                      BoxShadow(
+                                        color:
+                                            primaryBlue.withValues(alpha: 0.28),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ]
+                                  : null,
                             ),
-                            selected: isSel,
-                            selectedColor: primaryBlue,
-                            backgroundColor: CooliColors.surfaceAlt,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(
-                                color: isSel ? primaryBlue : CooliColors.border,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isSel) ...[
+                                  const Icon(Icons.check_rounded,
+                                      size: 13, color: Colors.white),
+                                  const SizedBox(width: 4),
+                                ],
+                                Text(
+                                  r == 50.0
+                                      ? '50 km (Default)'
+                                      : '${r.toInt()} km',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: isSel
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: isSel
+                                        ? Colors.white
+                                        : const Color(0xFF334155),
+                                  ),
+                                ),
+                              ],
                             ),
-                            onSelected: (selected) {
-                              if (selected) {
-                                setState(() {
-                                  _selectedRadius = r;
-                                });
-                                if (_pickupLat != null && _pickupLng != null) {
-                                  _checkNearbyLoadsCount(
-                                      _pickupLat!, _pickupLng!);
-                                }
-                              }
-                            },
                           ),
                         );
                       }).toList(),
@@ -928,56 +978,62 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            if (_popularCorridors.isNotEmpty) ...[
+              const SizedBox(height: 24),
 
-            // Popular Corridors For You Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Popular Corridors For You',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: CooliColors.textDark,
-                    letterSpacing: -0.3,
+              // Popular Corridors For You Section (Live API)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Active Corridors',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: CooliColors.textDark,
+                      letterSpacing: -0.3,
+                    ),
                   ),
-                ),
-                Text(
-                  '${_popularCorridors.length} Routes',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: primaryBlue,
+                  Text(
+                    '${_popularCorridors.length} Routes',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: primaryBlue,
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              ..._popularCorridors.map((c) => _buildCorridorCard(c)),
+            ],
+
+            if (_statesData.isNotEmpty) ...[
+              const SizedBox(height: 20),
+
+              // Explore by State Section (Live API)
+              const Text(
+                'Explore Loads by Origin State',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: CooliColors.textDark,
+                  letterSpacing: -0.3,
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            ..._popularCorridors.map((c) => _buildCorridorCard(c)),
-
-            const SizedBox(height: 20),
-
-            // Explore by State Section
-            const Text(
-              'Explore Loads by Origin State',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: _statesData.map((st) => _buildStateChipCard(st)).toList(),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: _statesData
+                      .map((st) => _buildStateChipCard(st))
+                      .toList(),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -992,231 +1048,262 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
     required bool isPickup,
     VoidCallback? onTapMap,
     VoidCallback? onTapGps,
+    VoidCallback? onClear,
     bool isGpsLoading = false,
     bool isCurrentLocationActive = false,
     double? latitude,
     double? longitude,
   }) {
+    final text = controller.text.trim();
+    final bool hasLocation =
+        text.isNotEmpty && text != 'Locating current spot...';
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: CooliColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(16),
+        gradient: hasLocation
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isPickup
+                    ? [const Color(0xFFF0FDF4), const Color(0xFFF8FAFC)]
+                    : [const Color(0xFFFFF5F5), const Color(0xFFF8FAFC)],
+              )
+            : null,
+        color: hasLocation ? null : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isCurrentLocationActive
-              ? CooliColors.success.withValues(alpha: 0.4)
-              : CooliColors.border,
-          width: isCurrentLocationActive ? 1.4 : 1.0,
+          color: hasLocation
+              ? dotColor.withValues(alpha: 0.35)
+              : const Color(0xFFE2E8F0),
+          width: hasLocation ? 1.3 : 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTapMap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Header Row
+                Row(
                   children: [
                     Container(
-                      width: 8,
-                      height: 8,
+                      width: 10,
+                      height: 10,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: dotColor,
-                        boxShadow: [
-                          BoxShadow(
-                            color: dotColor.withValues(alpha: 0.4),
-                            blurRadius: 4,
-                            spreadRadius: 1,
-                          ),
-                        ],
+                        border: Border.all(
+                          color: dotColor.withValues(alpha: 0.25),
+                          width: 2.5,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: CooliColors.textMuted,
-                          letterSpacing: 0.2,
-                        ),
+                    const SizedBox(width: 7),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF64748B),
+                        letterSpacing: 0.6,
                       ),
                     ),
                     if (isCurrentLocationActive) ...[
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 2),
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFF86EFAC)),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.my_location_rounded,
-                                size: 9, color: Color(0xFF16A34A)),
-                            SizedBox(width: 2),
-                            Text(
-                              'CURRENT',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF16A34A),
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ],
+                        child: const Text(
+                          'LIVE',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF15803D),
+                            letterSpacing: 0.4,
+                          ),
                         ),
                       ),
                     ],
+                    const Spacer(),
+                    if (isPickup && onTapGps != null)
+                      GestureDetector(
+                        onTap: isGpsLoading ? null : onTapGps,
+                        child: Container(
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: primaryBlue.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isGpsLoading)
+                                const SizedBox(
+                                  width: 11,
+                                  height: 11,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.6,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        primaryBlue),
+                                  ),
+                                )
+                              else
+                                const Icon(Icons.my_location_rounded,
+                                    size: 12, color: primaryBlue),
+                              const SizedBox(width: 4),
+                              Text(
+                                isGpsLoading ? '...' : 'GPS',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: primaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF1E3A8A), primaryBlue],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primaryBlue.withValues(alpha: 0.22),
+                            blurRadius: 5,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.map_rounded,
+                              size: 11, color: Colors.white),
+                          SizedBox(width: 4),
+                          Text(
+                            'MAP',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 6),
-              if (isPickup && onTapGps != null)
-                GestureDetector(
-                  onTap: isGpsLoading ? null : onTapGps,
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 6),
+
+                const SizedBox(height: 10),
+
+                // Tappable Address Display Row (No TextField)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isGpsLoading && !hasLocation
+                            ? 'Detecting current spot...'
+                            : (hasLocation ? text : hint),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: hasLocation ? 14 : 13.5,
+                          fontWeight:
+                              hasLocation ? FontWeight.w800 : FontWeight.w600,
+                          color: hasLocation
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFF94A3B8),
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (hasLocation && onClear != null)
+                      GestureDetector(
+                        onTap: onClear,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE2E8F0),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 13,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: Color(0xFF94A3B8),
+                      ),
+                  ],
+                ),
+
+                // Coordinates Badge
+                if (latitude != null && longitude != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
+                      color: Colors.white.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: primaryBlue.withValues(alpha: 0.3)),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (isGpsLoading)
-                          const SizedBox(
-                            width: 10,
-                            height: 10,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(primaryBlue),
-                            ),
-                          )
-                        else
-                          const Icon(Icons.my_location_rounded,
-                              size: 11, color: primaryBlue),
-                        const SizedBox(width: 3),
+                        Icon(Icons.pin_drop_rounded,
+                            size: 11, color: dotColor),
+                        const SizedBox(width: 4),
                         Text(
-                          isGpsLoading ? '...' : 'GPS',
+                          '${latitude.toStringAsFixed(4)}° N, ${longitude.toStringAsFixed(4)}° E',
                           style: const TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: primaryBlue,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B),
+                            fontFamily: 'monospace',
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              // Pick on Map Button
-              if (onTapMap != null)
-                GestureDetector(
-                  onTap: onTapMap,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: primaryBlue,
-                      borderRadius: BorderRadius.circular(6),
-                      boxShadow: [
-                        BoxShadow(
-                          color: primaryBlue.withValues(alpha: 0.2),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.map_rounded, size: 11, color: Colors.white),
-                        SizedBox(width: 3),
-                        Text(
-                          'MAP',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: CooliColors.textDark,
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                    border: InputBorder.none,
-                    hintText: isGpsLoading ? 'Detecting current spot...' : hint,
-                    hintStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: CooliColors.textLight,
-                    ),
-                  ),
-                ),
-              ),
-              if (controller.text.isNotEmpty)
-                GestureDetector(
-                  onTap: () {
-                    controller.clear();
-                    setState(() {});
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.only(left: 4),
-                    child: Icon(Icons.clear, size: 16, color: CooliColors.textLight),
-                  ),
-                ),
-            ],
-          ),
-          if (latitude != null && longitude != null) ...[
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.pin_drop_outlined,
-                    size: 11, color: CooliColors.textLight),
-                const SizedBox(width: 4),
-                Text(
-                  '${latitude.toStringAsFixed(4)}° N, ${longitude.toStringAsFixed(4)}° E',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: CooliColors.textLight,
-                    fontFamily: 'monospace',
-                  ),
-                ),
+                ],
               ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

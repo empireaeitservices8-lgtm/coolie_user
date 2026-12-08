@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:developer';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cooli/features/wallet/model/wallet_model.dart';
 import 'package:cooli/services/session_manager.dart';
@@ -59,7 +59,7 @@ class WalletRepo {
         return wallet;
       }
     } catch (e) {
-      debugPrint('[WalletRepo] fetchWalletBalance network error: $e');
+      log('[WalletRepo] fetchWalletBalance network error: $e');
     }
 
     // 2. Fallback to persisted balance in SharedPreferences for this user
@@ -108,7 +108,7 @@ class WalletRepo {
         'payment_method': paymentMethod,
       };
 
-      debugPrint('[WalletRepo] addFunds payload: $payload to $urlWalletAddFunds');
+      log('[WalletRepo] addFunds payload: $payload to $urlWalletAddFunds');
       final response = await _dio.post(
         urlWalletAddFunds,
         data: payload,
@@ -119,7 +119,7 @@ class WalletRepo {
         ),
       );
 
-      debugPrint('[WalletRepo] addFunds response: ${response.statusCode} - ${response.data}');
+      log('[WalletRepo] addFunds response: ${response.statusCode} - ${response.data}');
       if (response.statusCode == 200 || response.statusCode == 201) {
         double updatedBalance = expectedNewBalance;
         if (response.data is Map) {
@@ -139,7 +139,7 @@ class WalletRepo {
         );
       }
     } catch (e) {
-      debugPrint('[WalletRepo] addFunds remote error: $e');
+      log('[WalletRepo] addFunds remote error: $e');
     }
 
     // 2. Graceful local persistence for instant responsiveness
@@ -227,7 +227,7 @@ class WalletRepo {
         return list;
       }
     } catch (e) {
-      debugPrint('[WalletRepo] fetchTransactions error: $e');
+      log('[WalletRepo] fetchTransactions error: $e');
     }
 
     // 2. Load from cached JSON in SharedPreferences
@@ -239,7 +239,7 @@ class WalletRepo {
             .map((e) => WalletTransactionModel.fromJson(e as Map<String, dynamic>))
             .toList();
       } catch (e) {
-        debugPrint('[WalletRepo] cache decode error: $e');
+        log('[WalletRepo] cache decode error: $e');
       }
     }
 
@@ -269,7 +269,7 @@ class WalletRepo {
       final encoded = jsonEncode(list.map((e) => e.toJson()).toList());
       await sp.setString(sp_keys.keyWalletTransactions, encoded);
     } catch (e) {
-      debugPrint('[WalletRepo] _cacheTransactions error: $e');
+      log('[WalletRepo] _cacheTransactions error: $e');
     }
   }
 }

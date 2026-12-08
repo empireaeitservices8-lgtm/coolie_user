@@ -16,6 +16,32 @@ class CartView extends StatefulWidget {
 }
 
 class _CartViewState extends State<CartView> {
+  final Set<String> _removingItemKeys = {};
+
+  String _itemKey(dynamic item) =>
+      '${item.id ?? item.productId ?? item.productName}';
+
+  Future<void> _handleRemoveItem(
+      BuildContext context, EcommerceViewModel vm, dynamic item) async {
+    final key = _itemKey(item);
+    if (_removingItemKeys.contains(key)) return;
+    setState(() => _removingItemKeys.add(key));
+    try {
+      await vm.removeCartItem(item);
+      if (!context.mounted) return;
+      showCooliToast(
+        context,
+        message: '${item.productName} removed from cart',
+        icon: Icons.delete_sweep_rounded,
+        iconColor: const Color(0xFFEF4444),
+        duration: const Duration(seconds: 2),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _removingItemKeys.remove(key));
+      }
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -76,8 +102,10 @@ class _CartViewState extends State<CartView> {
           ),
         ],
       ),
-      body: Consumer<EcommerceViewModel>(
-        builder: (context, vm, child) {
+      body: Stack(
+        children: [
+          Consumer<EcommerceViewModel>(
+            builder: (context, vm, child) {
           if (vm.isLoadingCart && vm.cartItems.isEmpty) {
             return const Center(
               child: CircularProgressIndicator(
@@ -253,8 +281,13 @@ class _CartViewState extends State<CartView> {
                                         const BoxConstraints(minWidth: 28),
                                     icon: const Icon(Icons.remove_rounded,
                                         size: 16, color: Color(0xFF334155)),
-                                    onPressed: () =>
-                                        vm.updateCartItemQuantity(item, -1),
+                                    onPressed: () {
+                                      if (item.quantity <= 1) {
+                                        _handleRemoveItem(context, vm, item);
+                                      } else {
+                                        vm.updateCartItemQuantity(item, -1);
+                                      }
+                                    },
                                   ),
                                   GestureDetector(
                                     onTap: () =>
@@ -291,28 +324,28 @@ class _CartViewState extends State<CartView> {
 
                             const SizedBox(width: 4),
 
-                            // Delete button
-                            IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                color: Color(0xFFEF4444),
-                                size: 20,
-                              ),
-                              onPressed: () {
-                                vm.removeCartItem(item);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                        '${item.productName} removed from cart'),
-                                    duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                            // Delete button with loader & premium toast
+                            _removingItemKeys.contains(_itemKey(item))
+                                ? const Padding(
+                                    padding: EdgeInsets.all(10.0),
+                                    child: SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFFEF4444),
+                                      ),
                                     ),
+                                  )
+                                : IconButton(
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Color(0xFFEF4444),
+                                      size: 20,
+                                    ),
+                                    onPressed: () =>
+                                        _handleRemoveItem(context, vm, item),
                                   ),
-                                );
-                              },
-                            ),
                           ],
                         ),
                       );
@@ -421,8 +454,57 @@ class _CartViewState extends State<CartView> {
                 ),
               ],
             ),
-          );
-        },
+              );
+            },
+          ),
+          if (_removingItemKeys.isNotEmpty)
+            Positioned.fill(
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.22),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 22, vertical: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Color(0xFFEF4444),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 14),
+                        Text(
+                          'Removing from cart...',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -435,6 +517,16 @@ class _CartViewState extends State<CartView> {
       return CachedNetworkImage(
         imageUrl: imgUrl,
         fit: BoxFit.contain,
+        memCacheWidth: 200,
+        maxWidthDiskCache: 600,
+        fadeInDuration: const Duration(milliseconds: 120),
+        filterQuality: FilterQuality.medium,
+        placeholder: (_, __) => Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
         errorWidget: (_, __, ___) => Image.asset(
           item.product.fallbackAssetPath,
           fit: BoxFit.contain,

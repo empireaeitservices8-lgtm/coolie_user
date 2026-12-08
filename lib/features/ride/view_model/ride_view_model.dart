@@ -50,30 +50,26 @@ class RideViewModel extends ViewModel {
 
   void loadRideOptions() async {
     isLoading = true;
-    _rideOptions = _repo.getRideOptions();
-    if (_rideOptions.isNotEmpty) {
-      _selectedOption = _rideOptions.firstWhere(
-        (o) => o.name.toLowerCase() == 'car' || o.id == '12',
-        orElse: () => _rideOptions.first,
-      );
-    }
-    _driver = _repo.getAssignedDriver();
+    _driver = null;
     notifyListeners();
 
     try {
       final live = await _repo.fetchVehicleTypes();
-      if (live.isNotEmpty) {
-        _rideOptions = live;
+      _rideOptions = live;
+      if (_rideOptions.isNotEmpty) {
         if (_selectedOption == null ||
             !_rideOptions.any((o) => o.id == _selectedOption!.id)) {
           _selectedOption = _rideOptions.firstWhere(
-            (o) => o.name.toLowerCase() == 'car' || o.id == '12',
+            (o) => o.name.toLowerCase() == 'car',
             orElse: () => _rideOptions.first,
           );
         }
+      } else {
+        _selectedOption = null;
       }
     } catch (_) {
-      // Keep existing options
+      _rideOptions = [];
+      _selectedOption = null;
     } finally {
       isLoading = false;
       notifyListeners();

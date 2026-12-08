@@ -287,7 +287,8 @@ class _RideTrackingViewState extends State<RideTrackingView>
     }
     _isRefreshingBooking = true;
     try {
-      final latest = await _repo.fetchRideBookingDetails(bookingId);
+      final latest = await _repo.fetchRideStatus(bookingId) ??
+          await _repo.fetchRideBookingDetails(bookingId);
       if (!mounted || latest == null) return;
       setState(() {
         _applyBookingData(latest);
@@ -1302,24 +1303,24 @@ class _RideTrackingViewState extends State<RideTrackingView>
 
                   // Cancel Ride Button
                   TextButton(
-                    onPressed: _isCancellingRide ? null : _cancelRide,
-                    child: _isCancellingRide
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Color(0xFFEF4444),
-                            ),
-                          )
-                        : const Text(
-                            'Cancel Ride',
-                            style: TextStyle(
-                              color: Color(0xFFEF4444),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                    onPressed: () async {
+                      final id = _bookingId;
+                      if (id != null && id > 0) {
+                        _bookingPollTimer?.cancel();
+                        await _repo.cancelRideBooking(id);
+                      }
+                      if (context.mounted) {
+                        Navigator.maybePop(context);
+                      }
+                    },
+                    child: const Text(
+                      'Cancel Ride',
+                      style: TextStyle(
+                        color: Color(0xFFEF4444),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),

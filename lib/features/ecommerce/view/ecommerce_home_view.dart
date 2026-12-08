@@ -7,6 +7,7 @@ import 'package:cooli/features/profile/view/profile_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:cooli/features/ecommerce/model/product_model.dart';
+import 'package:cooli/widgets/cooli_widgets.dart';
 
 class EcommerceHomeView extends StatefulWidget {
   static const String routeName = '/ecommerce';
@@ -21,6 +22,15 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
   late EcommerceViewModel _viewModel;
   int _selectedBottomNav = 0;
   bool _didInit = false;
+  final TextEditingController _categorySearchController =
+      TextEditingController();
+  final Set<String> _addingProductIds = {};
+
+  @override
+  void dispose() {
+    _categorySearchController.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -31,6 +41,7 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _viewModel.loadCategories();
+          _viewModel.loadCart();
         }
       });
     }
@@ -67,32 +78,35 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
                     icon: const Icon(Icons.shopping_cart_outlined,
                         color: Color(0xFF111827), size: 22),
                     onPressed: () {
-                      Navigator.pushNamed(context, CartView.routeName);
+                      Navigator.pushNamed(context, CartView.routeName).then((_) {
+                        if (mounted) _viewModel.loadCart();
+                      });
                     },
                   ),
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEF4444),
-                        shape: BoxShape.circle,
-                      ),
-                      constraints:
-                          const BoxConstraints(minWidth: 14, minHeight: 14),
-                      child: Center(
-                        child: Text(
-                          '${vm.cartItems.length}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
+                  if (vm.cartItems.isNotEmpty)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                        ),
+                        constraints:
+                            const BoxConstraints(minWidth: 14, minHeight: 14),
+                        child: Center(
+                          child: Text(
+                            '${vm.cartItems.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               );
             },
@@ -119,82 +133,7 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
               child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Search Bar
-                Container(
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.search_rounded,
-                          color: Color(0xFF9CA3AF), size: 22),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          onChanged: (val) => vm.searchProducts(val),
-                          decoration: const InputDecoration(
-                            hintText: 'Search sand, bricks, cement...',
-                            hintStyle: TextStyle(
-                              color: Color(0xFF9CA3AF),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            filled: false,
-                            fillColor: Colors.transparent,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Hero Banner: "Quality Sand & Bricks for Your Construction"
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF1E293B).withValues(alpha: 0.15),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: Image.asset(
-                      'assets/images/ecom_hero_clean.png',
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.high,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Categories Section Header
+                // Categories Section Header (At Top)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -244,8 +183,11 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
                           borderColor: style.borderColor,
                           textColor: style.textColor,
                           isSelected: isSelected,
-                          onTap: () => vm.filterCategory(category.name,
-                              categoryId: category.id),
+                          onTap: () {
+                            _categorySearchController.clear();
+                            vm.filterCategory(category.name,
+                                categoryId: category.id);
+                          },
                           imageUrl: category.fullImageUrl,
                           iconUrl: category.fullIconUrl,
                           iconName: category.icon,
@@ -255,7 +197,74 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
                   ),
                 ),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
+                // Category-Scoped Search Bar (always shown directly under Categories)
+                Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search_rounded,
+                          color: Color(0xFF2563EB), size: 21),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _categorySearchController,
+                          onChanged: (val) {
+                            setState(() {});
+                            vm.searchProducts(val,
+                                withinSelectedCategory: true);
+                          },
+                          decoration: InputDecoration(
+                            hintText: vm.selectedCategory.isNotEmpty
+                                ? 'Search in ${vm.selectedCategory}...'
+                                : 'Search products in category...',
+                            hintStyle: const TextStyle(
+                              color: Color(0xFF9CA3AF),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            filled: false,
+                            fillColor: Colors.transparent,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                      if (_categorySearchController.text.isNotEmpty)
+                        GestureDetector(
+                          onTap: () {
+                            _categorySearchController.clear();
+                            setState(() {});
+                            vm.searchProducts('',
+                                withinSelectedCategory: true);
+                          },
+                          child: const Icon(Icons.close_rounded,
+                              color: Color(0xFF64748B), size: 18),
+                        ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
 
                 // Popular Products Section Header
                 Row(
@@ -406,16 +415,15 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildBottomNavItem(0, Icons.home_rounded, 'Home'),
-                _buildBottomNavItem(1, Icons.grid_view_rounded, 'Categories'),
                 Consumer<EcommerceViewModel>(
                   builder: (context, vm, _) => _buildBottomNavItem(
-                    2,
+                    1,
                     Icons.shopping_bag_outlined,
                     'Cart',
                     badgeCount: vm.cartItems.length,
                   ),
                 ),
-                _buildBottomNavItem(3, Icons.person_outline_rounded, 'Profile'),
+                _buildBottomNavItem(2, Icons.person_outline_rounded, 'Profile'),
               ],
             ),
           ),
@@ -433,14 +441,16 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
           _selectedBottomNav = index;
         });
         if (index == 0) {
-          // Home Tab
+          _viewModel.searchProducts(_categorySearchController.text,
+              withinSelectedCategory: true);
         } else if (index == 1) {
-          // Categories Tab
-        } else if (index == 2) {
           Navigator.pushNamed(context, CartView.routeName).then((_) {
-            if (mounted) setState(() => _selectedBottomNav = 0);
+            if (mounted) {
+              setState(() => _selectedBottomNav = 0);
+              _viewModel.loadCart();
+            }
           });
-        } else if (index == 3) {
+        } else if (index == 2) {
           Navigator.pushNamed(context, ProfileView.routeName).then((_) {
             if (mounted) setState(() => _selectedBottomNav = 0);
           });
@@ -638,6 +648,10 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
           fit: BoxFit.cover,
           width: 28,
           height: 28,
+          memCacheWidth: 100,
+          maxWidthDiskCache: 150,
+          fadeInDuration: const Duration(milliseconds: 120),
+          filterQuality: FilterQuality.medium,
           placeholder: (_, __) => Icon(fallbackIcon,
               size: 24, color: iconColor.withValues(alpha: 0.5)),
           errorWidget: (_, __, ___) =>
@@ -666,6 +680,10 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
           fit: BoxFit.cover,
           width: 28,
           height: 28,
+          memCacheWidth: 100,
+          maxWidthDiskCache: 150,
+          fadeInDuration: const Duration(milliseconds: 120),
+          filterQuality: FilterQuality.medium,
           placeholder: (_, __) => Icon(fallbackIcon,
               size: 24, color: iconColor.withValues(alpha: 0.5)),
           errorWidget: (_, __, ___) =>
@@ -826,11 +844,31 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
                 child: Padding(
                   padding: const EdgeInsets.all(4.0),
                   child: isNetworkImage
-                      ? Image.network(
-                          product.imageUrl,
+                      ? CachedNetworkImage(
+                          imageUrl: product.imageUrl,
                           fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (_, __, ___) => Image.asset(
+                          memCacheWidth: 400,
+                          maxWidthDiskCache: 600,
+                          fadeInDuration: const Duration(milliseconds: 150),
+                          fadeOutDuration: const Duration(milliseconds: 100),
+                          filterQuality: FilterQuality.medium,
+                          placeholder: (_, __) => Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFF94A3B8),
+                                ),
+                              ),
+                            ),
+                          ),
+                          errorWidget: (_, __, ___) => Image.asset(
                             product.fallbackAssetPath,
                             fit: BoxFit.contain,
                           ),
@@ -887,41 +925,72 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
               ],
             ),
             const SizedBox(height: 10),
-            // Add to Cart Button
-            SizedBox(
-              width: double.infinity,
-              height: 38,
-              child: ElevatedButton(
-                onPressed: () {
-                  vm.addToCart(product);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${product.title} added to cart!'),
-                      duration: const Duration(seconds: 1),
-                      backgroundColor: const Color(0xFF1E1B4B),
-                      behavior: SnackBarBehavior.floating,
+            // Add to Cart Button with per-card loader & premium toast
+            Builder(
+              builder: (context) {
+                final isAdding = _addingProductIds.contains(product.id);
+                return SizedBox(
+                  width: double.infinity,
+                  height: 38,
+                  child: ElevatedButton(
+                    onPressed: isAdding
+                        ? null
+                        : () async {
+                            setState(() => _addingProductIds.add(product.id));
+                            try {
+                              final added = await vm.addToCart(product);
+                              if (!context.mounted) return;
+                              showCooliToast(
+                                context,
+                                message: added
+                                    ? '${product.title} added to cart'
+                                    : 'Failed to add ${product.title} to cart',
+                                icon: added
+                                    ? Icons.shopping_cart_checkout_rounded
+                                    : Icons.error_outline_rounded,
+                                iconColor: added
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444),
+                                duration: const Duration(seconds: 2),
+                              );
+                            } finally {
+                              if (mounted) {
+                                setState(
+                                    () => _addingProductIds.remove(product.id));
+                              }
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      disabledBackgroundColor:
+                          const Color(0xFF2563EB).withValues(alpha: 0.75),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      padding: EdgeInsets.zero,
                     ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+                    child: isAdding
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                        : const Text(
+                            'Add to Cart',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
-                  padding: EdgeInsets.zero,
-                ),
-                child: const Text(
-                  'Add to Cart',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),

@@ -21,7 +21,7 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
   final ServicesRepo _repo = ServicesRepo();
   List<BlackbuckLoadModel> _shipments = [];
   bool _isLoading = true;
-  String _activeFilter = 'All'; // 'All', 'Confirmed', 'In Transit', 'Delivered'
+  String _activeFilter = 'All'; // 'All', 'Pending', 'In Transit', 'Delivered'
 
   @override
   void initState() {
@@ -48,22 +48,32 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
     }
   }
 
+  bool _isInTransitStatus(BlackbuckLoadModel item) {
+    final st = (item.bookingStatus ?? item.status).toLowerCase();
+    return st == 'in_transit' ||
+        st == 'dispatched' ||
+        st == 'on_the_way' ||
+        st == 'loading';
+  }
+
+  bool _isDeliveredStatus(BlackbuckLoadModel item) {
+    final st = (item.bookingStatus ?? item.status).toLowerCase();
+    return st == 'delivered' || st == 'completed';
+  }
+
+  bool _isPendingStatus(BlackbuckLoadModel item) {
+    final st = (item.bookingStatus ?? item.status).toLowerCase();
+    if (_isInTransitStatus(item) || _isDeliveredStatus(item)) return false;
+    return st != 'cancelled' && st != 'canceled' && st != 'rejected';
+  }
+
   List<BlackbuckLoadModel> get _filteredShipments {
-    if (_activeFilter == 'Confirmed') {
-      return _shipments.where((s) {
-        final st = (s.bookingStatus ?? s.status).toLowerCase();
-        return st == 'confirmed' || st == 'bid_accepted' || st == 'accepted';
-      }).toList();
+    if (_activeFilter == 'Pending') {
+      return _shipments.where(_isPendingStatus).toList();
     } else if (_activeFilter == 'In Transit') {
-      return _shipments.where((s) {
-        final st = (s.bookingStatus ?? s.status).toLowerCase();
-        return st == 'in_transit' || st == 'dispatched' || st == 'on_the_way';
-      }).toList();
+      return _shipments.where(_isInTransitStatus).toList();
     } else if (_activeFilter == 'Delivered') {
-      return _shipments.where((s) {
-        final st = (s.bookingStatus ?? s.status).toLowerCase();
-        return st == 'delivered' || st == 'completed';
-      }).toList();
+      return _shipments.where(_isDeliveredStatus).toList();
     }
     return _shipments;
   }
@@ -148,7 +158,7 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
 
   // Filter Tabs Bar
   Widget _buildFilterBar() {
-    final filters = ['All', 'Confirmed', 'In Transit', 'Delivered'];
+    final filters = ['All', 'Pending', 'In Transit', 'Delivered'];
     return Container(
       height: 56,
       color: Colors.white,
@@ -164,23 +174,12 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
           int count = 0;
           if (f == 'All') {
             count = _shipments.length;
-          } else if (f == 'Confirmed') {
-            count = _shipments.where((s) {
-              final st = (s.bookingStatus ?? s.status).toLowerCase();
-              return st == 'confirmed' ||
-                  st == 'bid_accepted' ||
-                  st == 'accepted';
-            }).length;
+          } else if (f == 'Pending') {
+            count = _shipments.where(_isPendingStatus).length;
           } else if (f == 'In Transit') {
-            count = _shipments.where((s) {
-              final st = (s.bookingStatus ?? s.status).toLowerCase();
-              return st == 'in_transit' || st == 'dispatched';
-            }).length;
+            count = _shipments.where(_isInTransitStatus).length;
           } else if (f == 'Delivered') {
-            count = _shipments.where((s) {
-              final st = (s.bookingStatus ?? s.status).toLowerCase();
-              return st == 'delivered' || st == 'completed';
-            }).length;
+            count = _shipments.where(_isDeliveredStatus).length;
           }
 
           return GestureDetector(
@@ -387,9 +386,11 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
   Widget _buildShipmentCard(BlackbuckLoadModel item) {
     final bookingId = item.bookingId ?? item.id;
     final status = (item.bookingStatus ?? item.status).toLowerCase();
-    final bool isConfirmed = status == 'confirmed' || status == 'bid_accepted';
-    final bool isInTransit = status == 'in_transit' || status == 'dispatched';
-    final bool isCompleted = status == 'completed' || status == 'delivered';
+    final bool isConfirmed = status == 'confirmed' ||
+        status == 'bid_accepted' ||
+        status == 'accepted';
+    final bool isInTransit = _isInTransitStatus(item);
+    final bool isCompleted = _isDeliveredStatus(item);
 
     Color statusColor = CooliColors.primary;
     Color statusBg = CooliColors.primary.withValues(alpha: 0.1);
@@ -714,40 +715,44 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        if (isInTransit) ...[
+                          const SizedBox(width: 8),
 
-                        // Track / Full View Button
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: CooliColors.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                          ),
-                          icon: const Icon(Icons.navigation_outlined, size: 15),
-                          label: const Text(
-                            'Track',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => BlackbuckLoadDetailsView(
-                                  load: item,
-                                  bookingId: item.bookingId,
-                                ),
+                          // Track Button (only shown when In Transit)
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: CooliColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                            );
-                          },
-                        ),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                            ),
+                            icon:
+                                const Icon(Icons.navigation_outlined, size: 15),
+                            label: const Text(
+                              'Track',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      BlackbuckLoadDetailsView(
+                                    load: item,
+                                    bookingId: item.bookingId,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -1212,35 +1217,37 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: CooliColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.navigation_outlined, size: 18),
-                      label: const Text('Open Tracker',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => BlackbuckLoadDetailsView(
-                              load: item,
-                              bookingId: item.bookingId,
-                            ),
+                  if (_isInTransitStatus(item)) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: CooliColors.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        );
-                      },
+                        ),
+                        icon: const Icon(Icons.navigation_outlined, size: 18),
+                        label: const Text('Open Tracker',
+                            style: TextStyle(fontWeight: FontWeight.w700)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => BlackbuckLoadDetailsView(
+                                load: item,
+                                bookingId: item.bookingId,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
