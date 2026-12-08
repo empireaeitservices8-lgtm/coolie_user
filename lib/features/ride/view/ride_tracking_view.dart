@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
@@ -50,10 +51,15 @@ class _RideTrackingViewState extends State<RideTrackingView>
   RideBookingData? _bookingData;
   Timer? _bookingPollTimer;
   bool _isRefreshingBooking = false;
+  bool _isCancellingRide = false;
+  bool _hasShownCancelledAlert = false;
+  bool _hasShownCompletedAlert = false;
 
   List<LatLng> _routePoints = [];
+  LatLng? _liveDriverPosition;
   LatLng? _currentCarPosition;
   double _carBearing = 0.0;
+  double _lastCarProgress = -1.0;
   bool _initializedArgs = false;
 
   static const String _darkMapStyleJson = '''
@@ -123,6 +129,152 @@ class _RideTrackingViewState extends State<RideTrackingView>
     if (mobile.isNotEmpty) {
       _driverPhone = mobile;
     }
+    if (data.hasDriverLiveLocation) {
+      final newDriverPos = LatLng(data.driverLat!, data.driverLng!);
+      if (_liveDriverPosition != null && _liveDriverPosition != newDriverPos) {
+        _carBearing = _calculateBearing(_liveDriverPosition!, newDriverPos);
+      }
+      _liveDriverPosition = newDriverPos;
+      _currentCarPosition = newDriverPos;
+      if (_carAnimController.isAnimating) {
+        _carAnimController.stop();
+      }
+    }
+  }
+
+  Future<void> _showCancelledAlertAndGoHome() async {
+    if (!mounted || _hasShownCancelledAlert) return;
+    _hasShownCancelledAlert = true;
+    _bookingPollTimer?.cancel();
+    if (_carAnimController.isAnimating) {
+      _carAnimController.stop();
+    }
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.cancel_rounded, color: Color(0xFFEF4444), size: 26),
+            SizedBox(width: 10),
+            Text(
+              'Ride Cancelled',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Your ride has been cancelled. You will be redirected to the home screen.',
+          style: TextStyle(
+            fontSize: 14,
+            color: Color(0xFF475569),
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2563EB),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'Go to Home',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      MainNavigationView.routeName,
+      (route) => false,
+    );
+  }
+
+  Future<void> _showCompletedAlertAndGoHome(RideBookingData latest) async {
+    if (!mounted || _hasShownCompletedAlert) return;
+    _hasShownCompletedAlert = true;
+    _bookingPollTimer?.cancel();
+    if (_carAnimController.isAnimating) {
+      _carAnimController.stop();
+    }
+
+    final amount = latest.finalFare ?? latest.estimatedFare ?? _fare;
+    final amountText = amount != null ? _formatFareText(amount) : null;
+    final message = amountText != null
+        ? 'Your drive has been completed. Please pay $amountText.'
+        : 'Your drive has been completed. Please pay the fare amount.';
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle_rounded,
+                color: Color(0xFF10B981), size: 26),
+            SizedBox(width: 10),
+            Text(
+              'Ride Completed',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Color(0xFF475569),
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2563EB),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'Go Home',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      MainNavigationView.routeName,
+      (route) => false,
+    );
   }
 
   Future<void> _refreshBookingDetails() async {
@@ -141,8 +293,12 @@ class _RideTrackingViewState extends State<RideTrackingView>
         _applyBookingData(latest);
       });
       final st = latest.status.toLowerCase().trim();
-      if (st == 'completed' || st == 'cancelled') {
+      if (st == 'cancelled' || st == 'canceled') {
         _bookingPollTimer?.cancel();
+        await _showCancelledAlertAndGoHome();
+      } else if (st == 'completed') {
+        _bookingPollTimer?.cancel();
+        await _showCompletedAlertAndGoHome(latest);
       }
     } finally {
       _isRefreshingBooking = false;
@@ -197,6 +353,56 @@ class _RideTrackingViewState extends State<RideTrackingView>
           _refreshBookingDetails();
         });
       }
+    }
+  }
+
+  Future<void> _cancelRide() async {
+    if (_isCancellingRide) return;
+    final bookingId = _bookingId;
+    if (bookingId == null || bookingId <= 0) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        MainNavigationView.routeName,
+        (route) => false,
+      );
+      return;
+    }
+
+    setState(() => _isCancellingRide = true);
+    final userId = (_bookingData != null && _bookingData!.user > 0)
+        ? _bookingData!.user
+        : (_viewModel.userId != null && _viewModel.userId! > 0
+            ? _viewModel.userId
+            : null);
+    final result = await _repo.cancelRideBooking(
+      bookingId,
+      userId: userId,
+      reason: 'Change of plan',
+    );
+    if (!mounted) return;
+
+    if (result.success) {
+      _bookingPollTimer?.cancel();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        MainNavigationView.routeName,
+        (route) => false,
+      );
+    } else {
+      setState(() => _isCancellingRide = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: const Color(0xFFEF4444),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     }
   }
 
@@ -311,15 +517,24 @@ class _RideTrackingViewState extends State<RideTrackingView>
 
     setState(() {
       _routePoints = points.isNotEmpty ? points : [start, end];
-      _currentCarPosition = _routePoints.first;
+      _currentCarPosition = _liveDriverPosition ?? _routePoints.first;
     });
 
     _fitMapToBounds(start, end, _routePoints);
   }
 
   void _updateCarPosition() {
-    if (_routePoints.length < 2) return;
+    if (_liveDriverPosition != null ||
+        _bookingData?.otpVerified == true ||
+        _routePoints.length < 2 ||
+        !mounted) {
+      return;
+    }
     final progress = _carProgress.value;
+    // Throttle map marker updates (~5 Hz instead of 60 Hz) to avoid JNI/GL-Map contention and ANRs.
+    if ((progress - _lastCarProgress).abs() < 0.015) return;
+    _lastCarProgress = progress;
+
     final totalSegments = _routePoints.length - 1;
     final floatIndex = progress.clamp(0.0, 1.0) * totalSegments;
     final index = floatIndex.floor().clamp(0, totalSegments - 1);
@@ -415,20 +630,29 @@ class _RideTrackingViewState extends State<RideTrackingView>
       ),
     );
 
-    // Moving Driver Car Marker along real road route
-    if (_currentCarPosition != null) {
+    // Driver Live Marker (uses driver_live coordinates from API when available)
+    final driverMarkerPos = _liveDriverPosition ?? _currentCarPosition;
+    if (driverMarkerPos != null) {
       final dName = _resolvedDriverName();
       final vLabel = _resolvedVehicleLabel();
+      final isOtpVerified = _bookingData?.otpVerified == true;
       markers.add(
         Marker(
           markerId: const MarkerId('driver_car'),
-          position: _currentCarPosition!,
+          position: driverMarkerPos,
           rotation: _carBearing,
           flat: true,
           anchor: const Offset(0.5, 0.5),
           icon:
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
-          infoWindow: InfoWindow(title: '$dName ($vLabel)'),
+          infoWindow: InfoWindow(
+            title: '$dName ($vLabel)',
+            snippet: _liveDriverPosition != null
+                ? (isOtpVerified
+                    ? 'Live location • On trip'
+                    : 'Live driver location')
+                : null,
+          ),
         ),
       );
     }
@@ -484,8 +708,15 @@ class _RideTrackingViewState extends State<RideTrackingView>
         .join(' ');
   }
 
+  bool get _isTravelling {
+    final st = _bookingData?.status.toLowerCase().trim() ?? '';
+    return st == 'traveling' || st == 'travelling';
+  }
+
   String _formatFareText(double fare) {
-    return fare % 1 == 0 ? '₹${fare.toStringAsFixed(0)}' : '₹${fare.toStringAsFixed(2)}';
+    return fare % 1 == 0
+        ? '₹${fare.toStringAsFixed(0)}'
+        : '₹${fare.toStringAsFixed(2)}';
   }
 
   @override
@@ -882,82 +1113,84 @@ class _RideTrackingViewState extends State<RideTrackingView>
                     ),
                     child: Column(
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF10B981),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Pickup point',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF64748B),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    _pickupTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            GestureDetector(
-                              onTap: () => _editLocation(isPickup: true),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
+                        if (!_isTravelling) ...[
+                          Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF10B981),
+                                  shape: BoxShape.circle,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.edit_rounded,
-                                      size: 13,
-                                      color: Color(0xFF2563EB),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Edit',
+                                    const Text(
+                                      'Pickup point',
                                       style: TextStyle(
-                                        fontSize: 11.5,
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      _pickupTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF2563EB),
+                                        color: Color(0xFF0F172A),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Divider(height: 1, color: Color(0xFFE2E8F0)),
-                        ),
+                              const SizedBox(width: 8),
+                              GestureDetector(
+                                onTap: () => _editLocation(isPickup: true),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEFF6FF),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.edit_rounded,
+                                        size: 13,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Edit',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+                          ),
+                        ],
                         Row(
                           children: [
                             Container(
@@ -1034,63 +1267,59 @@ class _RideTrackingViewState extends State<RideTrackingView>
                     ),
                   ),
 
-                  const SizedBox(height: 12),
+                  if (!_isTravelling) ...[
+                    const SizedBox(height: 12),
 
-                  // 3 Action Buttons: Call, OTP, Chat
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildActionTile(
-                          icon: Icons.phone_rounded,
-                          label: 'Call',
-                          onTap: _callDriver,
+                    // 3 Action Buttons: Call, OTP, Chat
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildActionTile(
+                            icon: Icons.phone_rounded,
+                            label: 'Call',
+                            onTap: _callDriver,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _buildActionTile(
-                          icon: Icons.pin_rounded,
-                          label: _bookingData?.otpVerified == true
-                              ? 'OTP Verified'
-                              : ((_bookingData?.startOtp?.trim().isNotEmpty ==
-                                      true)
-                                  ? 'OTP: ${_bookingData!.startOtp!.trim()}'
-                                  : 'OTP: Pending'),
-                          isHighlighted: true,
-                          onTap: () {},
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildActionTile(
+                            icon: Icons.message_rounded,
+                            label: _bookingData?.otpVerified == true
+                                ? 'OTP Verified'
+                                : ((_bookingData?.startOtp?.trim().isNotEmpty ==
+                                        true)
+                                    ? 'OTP: ${_bookingData!.startOtp!.trim()}'
+                                    : 'OTP: Pending'),
+                            isHighlighted: true,
+                            onTap: () {},
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _buildActionTile(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          label: 'Chat',
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Opening chat with driver...'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
 
                   const SizedBox(height: 6),
 
                   // Cancel Ride Button
                   TextButton(
-                    onPressed: () => Navigator.maybePop(context),
-                    child: const Text(
-                      'Cancel Ride',
-                      style: TextStyle(
-                        color: Color(0xFFEF4444),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    onPressed: _isCancellingRide ? null : _cancelRide,
+                    child: _isCancellingRide
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFFEF4444),
+                            ),
+                          )
+                        : const Text(
+                            'Cancel Ride',
+                            style: TextStyle(
+                              color: Color(0xFFEF4444),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
                 ],
               ),
@@ -1126,7 +1355,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
           children: [
             Icon(
               icon,
-              size: 20,
+              size: 25,
               color: isHighlighted
                   ? const Color(0xFF4F46E5)
                   : const Color(0xFF475569),
@@ -1135,8 +1364,8 @@ class _RideTrackingViewState extends State<RideTrackingView>
             Text(
               label,
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: isHighlighted ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 16,
+                fontWeight: isHighlighted ? FontWeight.w400 : FontWeight.w400,
                 color: isHighlighted
                     ? const Color(0xFF0F172A)
                     : const Color(0xFF475569),

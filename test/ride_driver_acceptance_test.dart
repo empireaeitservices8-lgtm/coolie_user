@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/view/ride_searching_driver_view.dart';
@@ -9,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -201,6 +203,7 @@ void main() {
     expect(pollCount, 1);
     expect(find.byType(RideSearchingDriverView), findsOneWidget);
     expect(find.byType(GoogleMap), findsOneWidget);
+    expect(find.byType(Lottie), findsOneWidget);
     expect(find.text('Connecting you to a driver'), findsOneWidget);
     expect(find.text('Pick-up by 123 Main St'), findsOneWidget);
     expect(find.text('vipin'), findsOneWidget);
@@ -309,5 +312,611 @@ void main() {
     expect(find.text('4.9'), findsNothing);
     expect(find.text('KL 07 AB 1234'), findsNothing);
     expect(find.text('OTP: 4219'), findsNothing);
+  });
+
+  test('RideRepo.cancelRideBooking calls /ride/bookings/{id}/cancel/ with user_id and reason',
+      () async {
+    String? requestedPath;
+    String? requestedMethod;
+    dynamic requestedBody;
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      requestedPath = options.uri.path;
+      requestedMethod = options.method;
+      requestedBody = options.data;
+      return ResponseBody.fromString(
+        jsonEncode({'message': 'Ride booking cancelled'}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+    final result = await repo.cancelRideBooking(239, userId: 73);
+
+    expect(requestedMethod, 'POST');
+    expect(requestedPath, endsWith('/ride/bookings/239/cancel/'));
+    expect(requestedBody, {'user_id': 73, 'reason': 'Change of plan'});
+    expect(result.success, isTrue);
+    expect(result.message, 'Ride booking cancelled');
+  });
+
+  testWidgets(
+      'Tapping Cancel Ride on RideSearchingDriverView calls cancel API and navigates to home',
+      (tester) async {
+    bool cancelCalled = false;
+    dynamic cancelBody;
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      if (options.uri.path.endsWith('/ride/bookings/239/cancel/')) {
+        cancelCalled = true;
+        cancelBody = options.data;
+        return ResponseBody.fromString(
+          jsonEncode({'message': 'Ride cancelled'}),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      if (options.uri.path.endsWith('/ride/bookings/239/')) {
+        return ResponseBody.fromString(
+          jsonEncode(
+              _bookingJson(status: 'pending', statusDisplay: 'Searching')),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          MainNavigationView.routeName: (_) =>
+              const Scaffold(body: Text('Home Screen')),
+        },
+        home: RideSearchingDriverView(
+          bookingId: 239,
+          pickupLocation: '123 Main St',
+          dropLocation: 'vipin',
+          rideRepo: repo,
+          pollInterval: const Duration(seconds: 30),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    expect(find.text('Cancel Ride'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel Ride'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(cancelCalled, isTrue);
+    expect(cancelBody, {'user_id': 1, 'reason': 'Change of plan'});
+    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.byType(RideSearchingDriverView), findsNothing);
+  });
+
+  testWidgets(
+      'Tapping Cancel Ride on RideTrackingView calls cancel API and navigates to home',
+      (tester) async {
+    bool cancelCalled = false;
+    dynamic cancelBody;
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      if (options.uri.path.endsWith('/ride/bookings/239/cancel/')) {
+        cancelCalled = true;
+        cancelBody = options.data;
+        return ResponseBody.fromString(
+          jsonEncode({'message': 'Ride cancelled'}),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      if (options.uri.path.endsWith('/ride/bookings/239/')) {
+        return ResponseBody.fromString(
+          jsonEncode(_bookingJson(
+            status: 'driver_assigned',
+            statusDisplay: 'Driver Assigned',
+            driverId: 45,
+            driverName: 'neww',
+            driverMobile: '6482111212',
+          )),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+    final rideVm = RideViewModel(repo: repo);
+    final acceptedBooking = RideBookingData.fromJson(_bookingJson(
+      status: 'driver_assigned',
+      statusDisplay: 'Driver Assigned',
+      driverId: 45,
+      driverName: 'neww',
+      driverMobile: '6482111212',
+    ));
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RideViewModel>.value(
+        value: rideVm,
+        child: MaterialApp(
+          routes: {
+            MainNavigationView.routeName: (_) =>
+                const Scaffold(body: Text('Home Screen')),
+          },
+          onGenerateRoute: (_) => MaterialPageRoute(
+            settings: RouteSettings(
+              name: RideTrackingView.routeName,
+              arguments: {
+                'bookingId': 239,
+                'bookingData': acceptedBooking,
+                'paymentMethod': 'Cash',
+              },
+            ),
+            builder: (_) => RideTrackingView(
+              rideRepo: repo,
+              pollInterval: const Duration(seconds: 30),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final cancelFinder = find.text('Cancel Ride');
+    expect(cancelFinder, findsOneWidget);
+    await tester.ensureVisible(cancelFinder);
+    await tester.pump();
+    await tester.tap(cancelFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(cancelCalled, isTrue);
+    expect(cancelBody, {'user_id': 76, 'reason': 'Change of plan'});
+    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.byType(RideTrackingView), findsNothing);
+  });
+
+  test('RideBookingData.fromJson parses driver_live and traveling status', () {
+    final booking = RideBookingData.fromJson({
+      'id': 283,
+      'user': 73,
+      'user_mobile': '+918585858585',
+      'vehicle_type': 10,
+      'vehicle_type_name': 'Bike',
+      'vehicle_type_service': 'Ride',
+      'pickup_address': 'Kalamassery, Kanayannur, Ernakulam, Kerala, 683104',
+      'pickup_latitude': '10.052168',
+      'pickup_longitude': '76.319903',
+      'drop_address': 'Vypin, Pallipuram, Kochi, Ernakulam, Kerala',
+      'drop_latitude': '10.078103',
+      'drop_longitude': '76.205973',
+      'number_of_passengers': 1,
+      'driver_id': 27,
+      'driver_name': 'pavi',
+      'driver_mobile': '1234567890',
+      'distance_km': '12.80',
+      'estimated_fare': '756.00',
+      'estimated_travel_time': 25,
+      'status': 'traveling',
+      'status_display': 'Traveling',
+      'start_otp': '1622',
+      'otp_verified': true,
+      'pickup_lat': 10.052168,
+      'pickup_lng': 76.319903,
+      'drop_lat': 10.078103,
+      'drop_lng': 76.205973,
+      'driver_lat': 10.003891,
+      'driver_lng': 76.375734,
+      'route': {
+        'stage': 'to_dropoff',
+        'origin': {'lat': 10.003891, 'lng': 76.375734},
+        'pickup': {
+          'lat': 10.052168,
+          'lng': 76.319903,
+          'address': 'Kalamassery, Kanayannur, Ernakulam, Kerala, 683104',
+        },
+        'destination': {
+          'lat': 10.078103,
+          'lng': 76.205973,
+          'address': 'Vypin, Pallipuram, Kochi, Ernakulam, Kerala',
+        },
+        'driver_live': {'lat': 10.003891, 'lng': 76.375734},
+      },
+    });
+
+    expect(booking.id, 283);
+    expect(booking.status, 'traveling');
+    expect(booking.otpVerified, isTrue);
+    expect(booking.hasDriverAccepted, isTrue);
+    expect(booking.hasDriverLiveLocation, isTrue);
+    expect(booking.driverLat, 10.003891);
+    expect(booking.driverLng, 76.375734);
+    expect(booking.routeStage, 'to_dropoff');
+  });
+
+  testWidgets(
+      'RideTrackingView displays live driver_live marker after OTP verified and updates on poll',
+      (tester) async {
+    int pollCount = 0;
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      if (options.uri.path.endsWith('/ride/bookings/283/')) {
+        pollCount++;
+        final lat = pollCount == 1 ? 10.003891 : 10.015555;
+        final lng = pollCount == 1 ? 76.375734 : 76.351111;
+        return ResponseBody.fromString(
+          jsonEncode({
+            ..._bookingJson(
+              status: 'traveling',
+              statusDisplay: 'Traveling',
+              driverId: 27,
+              driverName: 'pavi',
+              driverMobile: '1234567890',
+              startOtp: '1622',
+            ),
+            'id': 283,
+            'otp_verified': true,
+            'driver_lat': lat,
+            'driver_lng': lng,
+            'route': {
+              'stage': 'to_dropoff',
+              'driver_live': {'lat': lat, 'lng': lng},
+            },
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+    final rideVm = RideViewModel(repo: repo);
+    final initialBooking = RideBookingData.fromJson({
+      ..._bookingJson(
+        status: 'traveling',
+        statusDisplay: 'Traveling',
+        driverId: 27,
+        driverName: 'pavi',
+        driverMobile: '1234567890',
+        startOtp: '1622',
+      ),
+      'id': 283,
+      'otp_verified': true,
+      'route': {
+        'stage': 'to_dropoff',
+        'driver_live': {'lat': 10.003891, 'lng': 76.375734},
+      },
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RideViewModel>.value(
+        value: rideVm,
+        child: MaterialApp(
+          onGenerateRoute: (_) => MaterialPageRoute(
+            settings: RouteSettings(
+              name: RideTrackingView.routeName,
+              arguments: {
+                'bookingId': 283,
+                'bookingData': initialBooking,
+                'paymentMethod': 'Cash',
+              },
+            ),
+            builder: (_) => RideTrackingView(
+              rideRepo: repo,
+              pollInterval: const Duration(milliseconds: 200),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Travelling status hides Call, OTP, and Pickup point container while keeping Drop-off visible
+    expect(find.text('Call'), findsNothing);
+    expect(find.text('OTP Verified'), findsNothing);
+    expect(find.text('Pickup point'), findsNothing);
+    expect(find.text('Drop-off location'), findsOneWidget);
+    final map1 = tester.widget<GoogleMap>(find.byType(GoogleMap));
+    final driverMarker1 = map1.markers
+        .firstWhere((m) => m.markerId == const MarkerId('driver_car'));
+    expect(driverMarker1.position, const LatLng(10.003891, 76.375734));
+
+    // Next poll updates driver_live coordinates
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    final map2 = tester.widget<GoogleMap>(find.byType(GoogleMap));
+    final driverMarker2 = map2.markers
+        .firstWhere((m) => m.markerId == const MarkerId('driver_car'));
+    expect(driverMarker2.position, const LatLng(10.015555, 76.351111));
+  });
+
+  testWidgets(
+      'RideTrackingView shows alert when status becomes cancelled and navigates home',
+      (tester) async {
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      if (options.uri.path.endsWith('/ride/bookings/283/')) {
+        return ResponseBody.fromString(
+          jsonEncode({
+            ..._bookingJson(
+              status: 'cancelled',
+              statusDisplay: 'Cancelled',
+              driverId: 27,
+              driverName: 'pavi',
+              driverMobile: '1234567890',
+            ),
+            'id': 283,
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+    final rideVm = RideViewModel(repo: repo);
+    final initialBooking = RideBookingData.fromJson({
+      ..._bookingJson(
+        status: 'driver_assigned',
+        statusDisplay: 'Driver Assigned',
+        driverId: 27,
+        driverName: 'pavi',
+        driverMobile: '1234567890',
+      ),
+      'id': 283,
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RideViewModel>.value(
+        value: rideVm,
+        child: MaterialApp(
+          routes: {
+            MainNavigationView.routeName: (_) =>
+                const Scaffold(body: Text('Home Screen')),
+          },
+          onGenerateRoute: (_) => MaterialPageRoute(
+            settings: RouteSettings(
+              name: RideTrackingView.routeName,
+              arguments: {
+                'bookingId': 283,
+                'bookingData': initialBooking,
+              },
+            ),
+            builder: (_) => RideTrackingView(
+              rideRepo: repo,
+              pollInterval: const Duration(seconds: 30),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Ride Cancelled'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Go to Home'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.byType(RideTrackingView), findsNothing);
+  });
+
+  testWidgets(
+      'RideSearchingDriverView shows alert when status becomes cancelled and navigates home',
+      (tester) async {
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      if (options.uri.path.endsWith('/ride/bookings/239/')) {
+        return ResponseBody.fromString(
+          jsonEncode(
+              _bookingJson(status: 'cancelled', statusDisplay: 'Cancelled')),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          MainNavigationView.routeName: (_) =>
+              const Scaffold(body: Text('Home Screen')),
+        },
+        home: RideSearchingDriverView(
+          bookingId: 239,
+          pickupLocation: '123 Main St',
+          dropLocation: 'vipin',
+          rideRepo: repo,
+          pollInterval: const Duration(seconds: 30),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Ride Cancelled'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Go to Home'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.byType(RideSearchingDriverView), findsNothing);
+  });
+
+  testWidgets(
+      'RideTrackingView shows completed alert with payable amount and Go Home button',
+      (tester) async {
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      if (options.uri.path.endsWith('/ride/bookings/283/')) {
+        return ResponseBody.fromString(
+          jsonEncode({
+            ..._bookingJson(
+              status: 'completed',
+              statusDisplay: 'Completed',
+              driverId: 27,
+              driverName: 'pavi',
+              driverMobile: '1234567890',
+            ),
+            'id': 283,
+            'estimated_fare': '756.00',
+            'final_fare': '780.00',
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '[]',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+    final rideVm = RideViewModel(repo: repo);
+    final initialBooking = RideBookingData.fromJson({
+      ..._bookingJson(
+        status: 'traveling',
+        statusDisplay: 'Traveling',
+        driverId: 27,
+        driverName: 'pavi',
+        driverMobile: '1234567890',
+      ),
+      'id': 283,
+      'otp_verified': true,
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RideViewModel>.value(
+        value: rideVm,
+        child: MaterialApp(
+          routes: {
+            MainNavigationView.routeName: (_) =>
+                const Scaffold(body: Text('Home Screen')),
+          },
+          onGenerateRoute: (_) => MaterialPageRoute(
+            settings: RouteSettings(
+              name: RideTrackingView.routeName,
+              arguments: {
+                'bookingId': 283,
+                'bookingData': initialBooking,
+              },
+            ),
+            builder: (_) => RideTrackingView(
+              rideRepo: repo,
+              pollInterval: const Duration(seconds: 30),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Ride Completed'), findsOneWidget);
+    expect(
+      find.text('Your drive has been completed. Please pay ₹780.'),
+      findsOneWidget,
+    );
+    expect(find.text('Go Home'), findsOneWidget);
+
+    await tester.tap(find.text('Go Home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.byType(RideTrackingView), findsNothing);
   });
 }

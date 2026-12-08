@@ -227,6 +227,7 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
     _searchDebounce?.cancel();
     final trimmed = value.trim();
     if (trimmed.isEmpty) {
+      _searchRequestSeq++;
       setState(() {
         _searchResults = [];
         _isSearching = false;
@@ -235,7 +236,7 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
       return;
     }
 
-    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+    _searchDebounce = Timer(const Duration(milliseconds: 500), () {
       _runLocationSearch(trimmed, includeMore: false);
     });
   }
@@ -556,10 +557,10 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
 
   Future<void> _pickScheduleDateTime(Color primaryBlue) async {
     final now = DateTime.now();
-    final initialDate = _scheduledDateTime != null &&
-            !_scheduledDateTime!.isBefore(now)
-        ? _scheduledDateTime!
-        : now;
+    final initialDate =
+        _scheduledDateTime != null && !_scheduledDateTime!.isBefore(now)
+            ? _scheduledDateTime!
+            : now;
 
     final pickedDate = await showDatePicker(
       context: context,
@@ -886,7 +887,7 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                         }
                         setSheetState(() => searchingCities = true);
                         cityDebounce =
-                            Timer(const Duration(milliseconds: 300), () async {
+                            Timer(const Duration(milliseconds: 500), () async {
                           final res = await _locationService.searchCities(q);
                           if (!ctx.mounted) return;
                           setSheetState(() {
@@ -1015,7 +1016,8 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            child: Text('Search in "${cityController.text.trim()}"'),
+                            child: Text(
+                                'Search in "${cityController.text.trim()}"'),
                           ),
                         ),
                       ),
@@ -1163,9 +1165,7 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: isSelected
-          ? _appColors.colorEDF2FF
-          : CooliColors.background,
+      color: isSelected ? _appColors.colorEDF2FF : CooliColors.background,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -1374,7 +1374,9 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                                           color: CooliColors.textDark,
                                         ),
                                       ),
-                                      for (int i = 0; i < _stops.length; i++) ...[
+                                      for (int i = 0;
+                                          i < _stops.length;
+                                          i++) ...[
                                         _buildStopMarker(primaryBlue),
                                         Expanded(
                                           child: Container(
@@ -1457,25 +1459,25 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                       ),
                       const SizedBox(width: 10),
 
-                      // "+" Add Stop Button outside the location card
-                      Material(
-                        color: softPillBg,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          onTap: _addStop,
-                          customBorder: const CircleBorder(),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.add_rounded,
-                              color: CooliColors.textDark,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
+                      // // "+" Add Stop Button outside the location card
+                      // Material(
+                      //   color: softPillBg,
+                      //   shape: const CircleBorder(),
+                      //   child: InkWell(
+                      //     onTap: _addStop,
+                      //     customBorder: const CircleBorder(),
+                      //     child: Container(
+                      //       width: 38,
+                      //       height: 38,
+                      //       alignment: Alignment.center,
+                      //       child: const Icon(
+                      //         Icons.add_rounded,
+                      //         color: CooliColors.textDark,
+                      //         size: 22,
+                      //       ),
+                      //     ),
+                      //   ),
+                      // ),
                     ],
                   ),
                 ),
@@ -1568,30 +1570,30 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                       ],
 
                       // Bottom Additional Location Options
-                      _buildActionOptionRow(
-                        icon: Icons.language_rounded,
-                        label: 'Search in a Different City',
-                        bgColor: softPillBg,
-                        onTap: () => _openDifferentCitySheet(primaryBlue),
-                      ),
-                      const Divider(
-                        height: 1,
-                        indent: 66,
-                        endIndent: 16,
-                        color: CooliColors.borderLight,
-                      ),
-                      _buildActionOptionRow(
-                        icon: Icons.search_rounded,
-                        label: moreResultsLabel,
-                        bgColor: softPillBg,
-                        onTap: _handleGetMoreResults,
-                      ),
-                      const Divider(
-                        height: 1,
-                        indent: 66,
-                        endIndent: 16,
-                        color: CooliColors.borderLight,
-                      ),
+                      // _buildActionOptionRow(
+                      //   icon: Icons.language_rounded,
+                      //   label: 'Search in a Different City',
+                      //   bgColor: softPillBg,
+                      //   onTap: () => _openDifferentCitySheet(primaryBlue),
+                      // ),
+                      // const Divider(
+                      //   height: 1,
+                      //   indent: 66,
+                      //   endIndent: 16,
+                      //   color: CooliColors.borderLight,
+                      // ),
+                      // _buildActionOptionRow(
+                      //   icon: Icons.search_rounded,
+                      //   label: moreResultsLabel,
+                      //   bgColor: softPillBg,
+                      //   onTap: _handleGetMoreResults,
+                      // ),
+                      // const Divider(
+                      //   height: 1,
+                      //   indent: 66,
+                      //   endIndent: 16,
+                      //   color: CooliColors.borderLight,
+                      // ),
                       _buildActionOptionRow(
                         icon: Icons.place_outlined,
                         label: 'Set Location on Map',
@@ -1603,7 +1605,6 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                 ),
               ],
             ),
-
             if (_isResolvingSelection)
               Positioned.fill(
                 child: ColoredBox(

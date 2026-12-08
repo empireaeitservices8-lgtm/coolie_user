@@ -72,11 +72,11 @@ class AuthRepo {
   }) async {
     final formattedNumber = formatMobileNumber(phoneNumber);
     debugPrint(
-        '➡️ [AuthRepo] Calling Send OTP API: $urlSendOtp with $formattedNumber');
+        '➡️ [AuthRepo] Calling Send OTP API: $urlSendLoginOtp with $formattedNumber');
 
     try {
       final response = await _dio.post(
-        urlSendOtp,
+        urlSendLoginOtp,
         data: {
           'mobile_number': formattedNumber,
         },
@@ -226,14 +226,14 @@ class AuthRepo {
   }) async {
     final formattedNumber = formatMobileNumber(phoneNumber);
     debugPrint('======================================================');
-    debugPrint('➡️ [AuthRepo] Calling Verify OTP API: $urlVerifyOtp');
+    debugPrint('➡️ [AuthRepo] Calling Verify OTP API: $urlLogin');
     debugPrint('📱 MOBILE NUMBER: $formattedNumber');
     debugPrint('🔑 OTP CODE: $otp');
     debugPrint('======================================================');
 
     try {
       final response = await _dio.post(
-        urlVerifyOtp,
+        urlLogin,
         data: {
           'mobile_number': formattedNumber,
           'otp_code': otp,
@@ -353,7 +353,8 @@ class AuthRepo {
       if (rawData is Map<String, dynamic>) {
         loginResult = LoginResponse.fromJson(rawData);
       } else if (rawData is Map) {
-        loginResult = LoginResponse.fromJson(Map<String, dynamic>.from(rawData));
+        loginResult =
+            LoginResponse.fromJson(Map<String, dynamic>.from(rawData));
       } else {
         loginResult = const LoginResponse(
           message: 'Invalid response from server',
@@ -367,8 +368,10 @@ class AuthRepo {
       debugPrint('🔑 [AuthRepo] LOGIN RESPONSE PARSED');
       debugPrint('💬 MESSAGE: ${loginResult.message}');
       debugPrint('🔑 TOKEN: ${loginResult.token}');
-      debugPrint('👤 USER: ${loginResult.user?.fullName} (ID: ${loginResult.user?.id})');
-      debugPrint('📋 REGISTERED: ${loginResult.isRegistered}, PROFILE_COMPLETE: ${loginResult.profileComplete}');
+      debugPrint(
+          '👤 USER: ${loginResult.user?.fullName} (ID: ${loginResult.user?.id})');
+      debugPrint(
+          '📋 REGISTERED: ${loginResult.isRegistered}, PROFILE_COMPLETE: ${loginResult.profileComplete}');
       debugPrint('✅ SUCCESS: ${loginResult.success}');
       debugPrint('======================================================');
 
@@ -385,7 +388,8 @@ class AuthRepo {
           } catch (_) {}
         }
         if (data is Map) {
-          final parsed = LoginResponse.fromJson(Map<String, dynamic>.from(data));
+          final parsed =
+              LoginResponse.fromJson(Map<String, dynamic>.from(data));
           final isNotRegistered = !parsed.isRegistered ||
               statusCode == 404 ||
               _looksLikeNotRegistered(parsed.message);

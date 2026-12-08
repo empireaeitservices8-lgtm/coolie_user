@@ -75,7 +75,7 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
             child: const OnboardingView(),
           ),
       LoginView.routeName: (context) => const LoginView(),
-      RegisterView.routeName: (context) => const RegisterView(),
+      //    RegisterView.routeName: (context) => const RegisterView(),
       RegisterDetailsView.routeName: (context) => const RegisterDetailsView(),
       OtpVerificationView.routeName: (context) => const OtpVerificationView(),
       MainNavigationView.routeName: (context) => const MainNavigationView(),
@@ -134,8 +134,7 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
       BlackbuckLoadsView.routeName: (context) => const BlackbuckLoadsView(),
       BlackbuckLoadDetailsView.routeName: (context) =>
           const BlackbuckLoadDetailsView(),
-      BlackbuckBiddingView.routeName: (context) =>
-          const BlackbuckBiddingView(),
+      BlackbuckBiddingView.routeName: (context) => const BlackbuckBiddingView(),
       BlackbuckVehicleSelectionView.routeName: (context) =>
           const BlackbuckVehicleSelectionView(),
       PostTruckRequirementView.routeName: (context) =>
@@ -157,9 +156,11 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
             truckNumber: args['truckNumber']?.toString() ?? 'TN 11 AB 4321',
             driverName: args['driverName']?.toString() ?? 'Ramesh Kumar',
             driverPhone: args['driverPhone']?.toString() ?? '+91 98765 43210',
-            pickupTime: args['pickupTime']?.toString() ?? '22 Apr 2025, 10:00 AM',
+            pickupTime:
+                args['pickupTime']?.toString() ?? '22 Apr 2025, 10:00 AM',
             truckType: args['truckType']?.toString(),
-            paymentMethod: args['paymentMethod']?.toString() ?? 'Cash on Delivery',
+            paymentMethod:
+                args['paymentMethod']?.toString() ?? 'Cash on Delivery',
           );
         }
         return const ServiceConfirmedView();

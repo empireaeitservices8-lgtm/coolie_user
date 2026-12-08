@@ -34,7 +34,8 @@ class _LoginViewState extends State<LoginView> {
     final authVm = context.read<AuthViewModel>();
     final canAutoLogin = await authVm.tryAutoLogin();
     if (canAutoLogin && mounted) {
-      debugPrint('🚀 [LoginView] Saved token detected, auto logging back in...');
+      debugPrint(
+          '🚀 [LoginView] Saved token detected, auto logging back in...');
       Navigator.pushNamedAndRemoveUntil(
         context,
         MainNavigationView.routeName,
@@ -306,37 +307,37 @@ class _LoginViewState extends State<LoginView> {
                       const SizedBox(height: 28),
 
                       // Don't have an account? Register
-                      Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text(
-                              "Don't have an account? ",
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                Navigator.pushNamed(
-                                  context,
-                                  RegisterView.routeName,
-                                );
-                              },
-                              child: const Text(
-                                'Register',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF2563EB),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      // Center(
+                      //   child: Row(
+                      //     mainAxisAlignment: MainAxisAlignment.center,
+                      //     children: [
+                      //       const Text(
+                      //         "Don't have an account? ",
+                      //         style: TextStyle(
+                      //           fontSize: 14,
+                      //           color: Color(0xFF64748B),
+                      //           fontWeight: FontWeight.w400,
+                      //         ),
+                      //       ),
+                      //       GestureDetector(
+                      //         onTap: () {
+                      //           Navigator.pushNamed(
+                      //             context,
+                      //             RegisterView.routeName,
+                      //           );
+                      //         },
+                      //         child: const Text(
+                      //           'Register',
+                      //           style: TextStyle(
+                      //             fontSize: 14,
+                      //             fontWeight: FontWeight.w700,
+                      //             color: Color(0xFF2563EB),
+                      //           ),
+                      //         ),
+                      //       ),
+                      //     ],
+                      //   ),
+                      // ),
 
                       const SizedBox(height: 36),
 

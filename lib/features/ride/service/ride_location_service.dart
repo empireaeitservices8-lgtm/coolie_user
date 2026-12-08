@@ -43,8 +43,22 @@ class RideMapSelectionResult {
 class RideLocationService {
   final Dio _dio;
   static const String apiKey = googleMapsApiKey;
+  static const Duration _nominatimMinInterval = Duration(milliseconds: 1100);
+  static const Duration _nominatimCooldownDuration = Duration(seconds: 45);
+  static const int _maxCacheEntries = 60;
+
+  static final Map<String, List<LocationResult>> _searchCache = {};
+  static DateTime? _lastNominatimRequestAt;
+  static DateTime? _nominatimCooldownUntil;
+  CancelToken? _activeSearchCancelToken;
 
   RideLocationService({Dio? dio}) : _dio = dio ?? Dio();
+
+  static void resetRateLimitForTest() {
+    _searchCache.clear();
+    _lastNominatimRequestAt = null;
+    _nominatimCooldownUntil = null;
+  }
 
   /// Places Search Autocomplete with optional origin distance, city filter, and extended results
   Future<List<LocationResult>> searchPlaces(
@@ -64,6 +78,17 @@ class RideLocationService {
         ? '$rawQuery, ${cityFilter.trim()}'
         : rawQuery;
 
+    final cacheKey =
+        '${effectiveQuery.toLowerCase()}|${cityFilter?.toLowerCase() ?? ''}|$includeMore|${types ?? ''}';
+    final cached = _searchCache[cacheKey];
+    if (cached != null) {
+      return cached;
+    }
+
+    _activeSearchCancelToken?.cancel('Superseded by newer search query');
+    final cancelToken = CancelToken();
+    _activeSearchCancelToken = cancelToken;
+
     final List<LocationResult> collected = [];
     final Set<String> seenKeys = {};
 
@@ -74,6 +99,16 @@ class RideLocationService {
         seenKeys.add(key);
         collected.add(item);
       }
+    }
+
+    List<LocationResult> cacheAndReturn(List<LocationResult> results) {
+      if (results.isNotEmpty) {
+        if (_searchCache.length >= _maxCacheEntries) {
+          _searchCache.remove(_searchCache.keys.first);
+        }
+        _searchCache[cacheKey] = results;
+      }
+      return results;
     }
 
     // 1. Google Places Autocomplete API
@@ -87,6 +122,7 @@ class RideLocationService {
           'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${Uri.encodeComponent(effectiveQuery)}&components=country:in$originParam$typesParam&key=$apiKey';
       final res = await _dio.get(
         legacyUrl,
+        cancelToken: cancelToken,
         options: Options(
           sendTimeout: const Duration(seconds: 4),
           receiveTimeout: const Duration(seconds: 4),
@@ -116,11 +152,13 @@ class RideLocationService {
             );
           }
           if (!includeMore && collected.isNotEmpty) {
-            return collected;
+            return cacheAndReturn(collected);
           }
         }
       }
     } catch (_) {}
+
+    if (cancelToken.isCancelled) return const [];
 
     // 2. Google Places API (New) fallback (or extended search)
     if (collected.isEmpty || includeMore) {
@@ -136,6 +174,7 @@ class RideLocationService {
         final response = await _dio.post(
           newPlacesUrl,
           data: body,
+          cancelToken: cancelToken,
           options: Options(
             headers: {
               'Content-Type': 'application/json',
@@ -171,12 +210,14 @@ class RideLocationService {
               );
             }
             if (!includeMore && collected.isNotEmpty) {
-              return collected;
+              return cacheAndReturn(collected);
             }
           }
         }
       } catch (_) {}
     }
+
+    if (cancelToken.isCancelled) return const [];
 
     // 3. Google Places Text Search (when includeMore is requested)
     if (includeMore && types != '(cities)') {
@@ -188,6 +229,7 @@ class RideLocationService {
             'https://maps.googleapis.com/maps/api/place/textsearch/json?query=${Uri.encodeComponent(effectiveQuery)}$locationBias&key=$apiKey';
         final res = await _dio.get(
           textSearchUrl,
+          cancelToken: cancelToken,
           options: Options(
             sendTimeout: const Duration(seconds: 5),
             receiveTimeout: const Duration(seconds: 5),
@@ -224,14 +266,27 @@ class RideLocationService {
       } catch (_) {}
     }
 
+    if (cancelToken.isCancelled) return const [];
+
     // 4. OpenStreetMap Nominatim Search fallback / extended results
-    if (collected.isEmpty || includeMore) {
+    final now = DateTime.now();
+    final isNominatimCoolingDown =
+        _nominatimCooldownUntil != null && now.isBefore(_nominatimCooldownUntil!);
+    final isTooSoonForNominatim = _lastNominatimRequestAt != null &&
+        now.difference(_lastNominatimRequestAt!) < _nominatimMinInterval;
+
+    if ((collected.isEmpty || includeMore) &&
+        rawQuery.length >= 3 &&
+        !isNominatimCoolingDown &&
+        !isTooSoonForNominatim) {
+      _lastNominatimRequestAt = now;
       try {
         final limit = includeMore ? 12 : 6;
         final osmUrl =
             'https://nominatim.openstreetmap.org/search?format=json&q=${Uri.encodeComponent(effectiveQuery)}&addressdetails=1&countrycodes=in&limit=$limit';
         final res = await _dio.get(
           osmUrl,
+          cancelToken: cancelToken,
           options: Options(
             headers: {'User-Agent': 'CooliUserApp/1.0 (contact@cooli.com)'},
             sendTimeout: const Duration(seconds: 5),
@@ -276,12 +331,21 @@ class RideLocationService {
             );
           }
         }
+      } on DioException catch (e) {
+        if (!CancelToken.isCancel(e)) {
+          final status = e.response?.statusCode;
+          if (status == 429 || status == 629) {
+            _nominatimCooldownUntil =
+                DateTime.now().add(_nominatimCooldownDuration);
+          }
+          debugPrint('[RideLocationService] nominatim search error: $e');
+        }
       } catch (e) {
         debugPrint('[RideLocationService] nominatim search error: $e');
       }
     }
 
-    return collected;
+    return cacheAndReturn(collected);
   }
 
   /// Searches cities dynamically for "Search in a Different City"
@@ -516,7 +580,15 @@ class RideLocationService {
     }
 
     // 3. Tier 3: OpenStreetMap Nominatim Reverse Geocoding (Guaranteed address resolution worldwide)
-    try {
+    final reverseNow = DateTime.now();
+    final isReverseCoolingDown = _nominatimCooldownUntil != null &&
+        reverseNow.isBefore(_nominatimCooldownUntil!);
+    final isTooSoonForReverse = _lastNominatimRequestAt != null &&
+        reverseNow.difference(_lastNominatimRequestAt!) < _nominatimMinInterval;
+
+    if (!isReverseCoolingDown && !isTooSoonForReverse) {
+      _lastNominatimRequestAt = reverseNow;
+      try {
       final osmUrl = 'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1';
       final res = await _dio.get(
         osmUrl,
@@ -569,8 +641,16 @@ class RideLocationService {
           );
         }
       }
-    } catch (e) {
-      debugPrint('[RideLocationService] osm nominatim error: $e');
+      } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        if (status == 429 || status == 629) {
+          _nominatimCooldownUntil =
+              DateTime.now().add(_nominatimCooldownDuration);
+        }
+        debugPrint('[RideLocationService] osm nominatim error: $e');
+      } catch (e) {
+        debugPrint('[RideLocationService] osm nominatim error: $e');
+      }
     }
 
     // 4. Tier 4: Regional Geographic Fallback (Human-readable, NEVER coordinates)

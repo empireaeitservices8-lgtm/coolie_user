@@ -6,11 +6,13 @@ String urlBase = UrlHelpers.baseURL;
 const String googleMapsApiKey = 'AIzaSyD29p1a11QGiUsbYCTM1sPBkWpkLAHITqo';
 
 // Authentication Endpoints
-String urlSendOtp = "${urlBase}auth/send-otp/";
-String urlSendLoginOtp = "${urlBase}auth/send-login-otp/";
-String urlVerifyOtp = "${urlBase}auth/verify-otp/";
-String urlLogin = "${urlBase}auth/login/";
 String urlRegister = "${urlBase}auth/register/";
+//String urlSendOtp = "${urlBase}auth/send-otp/";
+
+String urlLogin = "${urlBase}auth/login/";
+String urlSendLoginOtp = "${urlBase}auth/send-login-otp/";
+//String urlVerifyOtp = "${urlBase}auth/verify-otp/";
+
 String urlProfile = "${urlBase}profile/";
 
 // Home Screen Data
@@ -21,6 +23,8 @@ String urlRideVehicleTypes = "${urlBase}ride/vehicle-types/";
 String urlRideCalculateFare = "${urlBase}ride/calculate-fare/";
 String urlRideBookings = "${urlBase}ride/bookings/";
 String urlRideBookingsList = "${urlBase}ride/bookings/list/";
+String urlRideBookingCancel(int bookId) =>
+    "${urlBase}ride/bookings/$bookId/cancel/";
 
 // Goods Booking (Porter Model)
 String urlGoodsVehicleTypes = "${urlBase}goods/vehicle-types/";

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
@@ -76,6 +77,10 @@ class _RideBookingViewState extends State<RideBookingView> {
 
   List<LocationResult> _pickupSuggestions = [];
   List<LocationResult> _dropSuggestions = [];
+  Timer? _pickupSearchDebounce;
+  Timer? _dropSearchDebounce;
+  int _pickupSearchSeq = 0;
+  int _dropSearchSeq = 0;
 
   int? _loggedInUserId;
   bool _isLoadingRecentRides = false;
@@ -430,6 +435,8 @@ class _RideBookingViewState extends State<RideBookingView> {
 
   @override
   void dispose() {
+    _pickupSearchDebounce?.cancel();
+    _dropSearchDebounce?.cancel();
     _pickupController.dispose();
     _dropController.dispose();
     _mapController?.dispose();
@@ -723,9 +730,12 @@ class _RideBookingViewState extends State<RideBookingView> {
     _updateRouteAndMap();
   }
 
-  void _onPickupSearch(String query) async {
+  void _onPickupSearch(String query) {
     _viewModel.setPickup(query);
-    if (query.trim().isEmpty) {
+    _pickupSearchDebounce?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      _pickupSearchSeq++;
       setState(() {
         _pickupSuggestions = [];
         _pickupLat = null;
@@ -734,17 +744,23 @@ class _RideBookingViewState extends State<RideBookingView> {
       _updateRouteAndMap();
       return;
     }
-    final results = await _locationService.searchPlaces(query);
-    if (mounted) {
-      setState(() {
-        _pickupSuggestions = results;
-      });
-    }
+    final seq = ++_pickupSearchSeq;
+    _pickupSearchDebounce = Timer(const Duration(milliseconds: 500), () async {
+      final results = await _locationService.searchPlaces(trimmed);
+      if (mounted && seq == _pickupSearchSeq) {
+        setState(() {
+          _pickupSuggestions = results;
+        });
+      }
+    });
   }
 
-  void _onDropSearch(String query) async {
+  void _onDropSearch(String query) {
     _viewModel.setDrop(query);
-    if (query.trim().isEmpty) {
+    _dropSearchDebounce?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      _dropSearchSeq++;
       setState(() {
         _dropSuggestions = [];
         _dropLat = null;
@@ -753,12 +769,15 @@ class _RideBookingViewState extends State<RideBookingView> {
       _updateRouteAndMap();
       return;
     }
-    final results = await _locationService.searchPlaces(query);
-    if (mounted) {
-      setState(() {
-        _dropSuggestions = results;
-      });
-    }
+    final seq = ++_dropSearchSeq;
+    _dropSearchDebounce = Timer(const Duration(milliseconds: 500), () async {
+      final results = await _locationService.searchPlaces(trimmed);
+      if (mounted && seq == _dropSearchSeq) {
+        setState(() {
+          _dropSuggestions = results;
+        });
+      }
+    });
   }
 
   void _openMapPicker({required bool isPickup, String? saveAsType}) async {

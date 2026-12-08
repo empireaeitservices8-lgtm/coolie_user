@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -67,6 +68,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   bool _isLoadingAddress = false;
   bool _isSearching = false;
   List<LocationResult> _searchResults = [];
+  Timer? _searchDebounce;
+  int _searchSeq = 0;
   List<LatLng> _routePoints = [];
   String _routeEstimate = '';
 
@@ -250,6 +253,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _mapController?.dispose();
     super.dispose();
@@ -320,8 +324,11 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     );
   }
 
-  void _onSearchChanged(String val) async {
-    if (val.trim().isEmpty) {
+  void _onSearchChanged(String val) {
+    _searchDebounce?.cancel();
+    final trimmed = val.trim();
+    if (trimmed.isEmpty) {
+      _searchSeq++;
       setState(() {
         _isSearching = false;
         _searchResults = [];
@@ -329,13 +336,17 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       return;
     }
 
+    final seq = ++_searchSeq;
     setState(() => _isSearching = true);
-    final results = await _locationService.searchPlaces(val);
-    if (mounted) {
-      setState(() {
-        _searchResults = results;
-      });
-    }
+    _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
+      final results = await _locationService.searchPlaces(trimmed);
+      if (mounted && seq == _searchSeq) {
+        setState(() {
+          _searchResults = results;
+          _isSearching = false;
+        });
+      }
+    });
   }
 
   void _selectSearchResult(LocationResult result) async {

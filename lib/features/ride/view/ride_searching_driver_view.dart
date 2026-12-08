@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
@@ -9,6 +10,7 @@ import 'package:cooli/features/ride/view/ride_tracking_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:lottie/lottie.dart' hide Marker;
 
 class RideSearchingDriverView extends StatefulWidget {
   static const String routeName = '/ride-searching-driver';
@@ -52,9 +54,8 @@ class RideSearchingDriverView extends StatefulWidget {
 }
 
 class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late AnimationController _progressController;
-  late AnimationController _avatarPulseController;
 
   late final RideRepo _repo;
   late final RideLocationService _locationService;
@@ -67,6 +68,8 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
   bool _isPollingInFlight = false;
   bool _hasNavigated = false;
   bool _isCancelled = false;
+  bool _isCancelling = false;
+  bool _hasShownCancelledAlert = false;
   RideBookingData? _latestBooking;
 
   int _searchStep = 1;
@@ -78,8 +81,11 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
 
   BitmapDescriptor? _pickupIcon;
   BitmapDescriptor? _dropIcon;
-  Offset? _pickupScreenOffset;
-  Offset? _dropScreenOffset;
+  final ValueNotifier<Offset?> _pickupScreenOffset = ValueNotifier<Offset?>(null);
+  final ValueNotifier<Offset?> _dropScreenOffset = ValueNotifier<Offset?>(null);
+  bool _isUpdatingCallouts = false;
+  bool _isDisposed = false;
+  DateTime _lastCalloutUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   int? get _effectiveBookingId => widget.bookingId ?? widget.bookingData?.id;
 
@@ -132,11 +138,6 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
       duration: const Duration(milliseconds: 2400),
     )..repeat();
 
-    _avatarPulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat(reverse: true);
-
     _routePoints = [_pickupLatLng, _dropLatLng];
     _initMarkerIcons();
     _loadRoute();
@@ -188,8 +189,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
     const center = Offset(size / 2, size / 2);
 
     final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      ..color = Colors.black.withValues(alpha: 0.18);
 
     final whitePaint = Paint()..color = Colors.white;
     final blackPaint = Paint()..color = const Color(0xFF111827);
@@ -198,12 +198,12 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
       final outerRect = Rect.fromCenter(center: center, width: 32, height: 32);
       final midRect = Rect.fromCenter(center: center, width: 26, height: 26);
       final innerRect = Rect.fromCenter(center: center, width: 9, height: 9);
-      canvas.drawRect(outerRect.shift(const Offset(0, 1.5)), shadowPaint);
+      canvas.drawRect(outerRect.shift(const Offset(0, 2)), shadowPaint);
       canvas.drawRect(outerRect, whitePaint);
       canvas.drawRect(midRect, blackPaint);
       canvas.drawRect(innerRect, whitePaint);
     } else {
-      canvas.drawCircle(center.translate(0, 1.5), 16, shadowPaint);
+      canvas.drawCircle(center.translate(0, 2), 16, shadowPaint);
       canvas.drawCircle(center, 16, whitePaint);
       canvas.drawCircle(center, 13, blackPaint);
       canvas.drawCircle(center, 4.5, whitePaint);
@@ -242,7 +242,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
 
   Future<void> _fitMapToBounds() async {
     final controller = _mapController;
-    if (controller == null) return;
+    if (controller == null || _isDisposed || !mounted) return;
 
     final start = _pickupLatLng;
     final end = _dropLatLng;
@@ -258,29 +258,35 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
       if (p.longitude > east) east = p.longitude;
     }
 
-    if ((north - south).abs() < 0.0005 && (east - west).abs() < 0.0005) {
-      await controller.animateCamera(CameraUpdate.newLatLngZoom(start, 14.5));
-    } else {
-      final bounds = LatLngBounds(
-        southwest: LatLng(south, west),
-        northeast: LatLng(north, east),
-      );
-      try {
-        await controller.animateCamera(
-          CameraUpdate.newLatLngBounds(bounds, 72),
+    try {
+      if ((north - south).abs() < 0.0005 && (east - west).abs() < 0.0005) {
+        await controller.moveCamera(CameraUpdate.newLatLngZoom(start, 14.5));
+      } else {
+        final bounds = LatLngBounds(
+          southwest: LatLng(south, west),
+          northeast: LatLng(north, east),
         );
-      } catch (_) {
         await controller.moveCamera(
           CameraUpdate.newLatLngBounds(bounds, 72),
         );
       }
+    } catch (_) {
+      // Ignore camera update errors if map surface is not ready or disposed.
     }
-    await _updateCalloutPositions();
+    await _updateCalloutPositions(force: true);
   }
 
-  Future<void> _updateCalloutPositions() async {
+  Future<void> _updateCalloutPositions({bool force = false}) async {
     final controller = _mapController;
-    if (controller == null || !mounted) return;
+    if (controller == null || _isDisposed || !mounted || _isUpdatingCallouts) {
+      return;
+    }
+    final now = DateTime.now();
+    if (!force && now.difference(_lastCalloutUpdate).inMilliseconds < 80) {
+      return;
+    }
+    _isUpdatingCallouts = true;
+    _lastCalloutUpdate = now;
     try {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final scale =
@@ -289,16 +295,134 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
               : 1.0;
 
       final pCoord = await controller.getScreenCoordinate(_pickupLatLng);
+      if (_isDisposed || !mounted) return;
       final dCoord = await controller.getScreenCoordinate(_dropLatLng);
-      if (!mounted) return;
+      if (_isDisposed || !mounted) return;
 
-      setState(() {
-        _pickupScreenOffset = Offset(pCoord.x / scale, pCoord.y / scale);
-        _dropScreenOffset = Offset(dCoord.x / scale, dCoord.y / scale);
-      });
+      _pickupScreenOffset.value = Offset(pCoord.x / scale, pCoord.y / scale);
+      _dropScreenOffset.value = Offset(dCoord.x / scale, dCoord.y / scale);
     } catch (_) {
       // Screen coordinate lookup may not be supported in test/headless bindings.
+    } finally {
+      _isUpdatingCallouts = false;
     }
+  }
+
+  Future<void> _cancelRide() async {
+    if (_isCancelling || _hasNavigated) return;
+    final bookingId = _effectiveBookingId;
+    if (bookingId == null || bookingId <= 0) {
+      _goToHome();
+      return;
+    }
+
+    setState(() {
+      _isCancelling = true;
+    });
+
+    final userId = (_latestBooking != null && _latestBooking!.user > 0)
+        ? _latestBooking!.user
+        : null;
+    final result = await _repo.cancelRideBooking(
+      bookingId,
+      userId: userId,
+      reason: 'Change of plan',
+    );
+    if (!mounted || _hasNavigated) return;
+
+    if (result.success) {
+      _pollTimer?.cancel();
+      _stepTimer1?.cancel();
+      _progressController.stop();
+      setState(() {
+        _isCancelling = false;
+        _isCancelled = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      _goToHome();
+    } else {
+      setState(() {
+        _isCancelling = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: const Color(0xFFEF4444),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showCancelledAlertAndGoHome() async {
+    if (!mounted || _hasNavigated || _hasShownCancelledAlert) return;
+    _hasShownCancelledAlert = true;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.cancel_rounded, color: Color(0xFFEF4444), size: 26),
+            SizedBox(width: 10),
+            Text(
+              'Ride Cancelled',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Your ride has been cancelled. You will be redirected to the home screen.',
+          style: TextStyle(
+            fontSize: 14,
+            color: Color(0xFF475569),
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2563EB),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'Go to Home',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    _goToHome();
+  }
+
+  void _goToHome() {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    _pollTimer?.cancel();
+    _stepTimer1?.cancel();
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      MainNavigationView.routeName,
+      (route) => false,
+    );
   }
 
   Future<void> _pollBookingStatus() async {
@@ -318,7 +442,10 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
       _latestBooking = booking;
       final st = booking.status.toLowerCase().trim();
 
-      if (st == 'cancelled' || st == 'rejected' || st == 'failed') {
+      if (st == 'cancelled' ||
+          st == 'canceled' ||
+          st == 'rejected' ||
+          st == 'failed') {
         _pollTimer?.cancel();
         _stepTimer1?.cancel();
         _progressController.stop();
@@ -329,6 +456,9 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
               : 'Ride request cancelled';
           _statusSubtext = 'Please try booking another ride';
         });
+        if (st == 'cancelled' || st == 'canceled') {
+          await _showCancelledAlertAndGoHome();
+        }
         return;
       }
 
@@ -465,11 +595,14 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
 
   @override
   void dispose() {
+    _isDisposed = true;
     _progressController.dispose();
-    _avatarPulseController.dispose();
     _stepTimer1?.cancel();
     _pollTimer?.cancel();
+    _pickupScreenOffset.dispose();
+    _dropScreenOffset.dispose();
     _mapController?.dispose();
+    _mapController = null;
     super.dispose();
   }
 
@@ -483,7 +616,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
         children: [
           // Top Map Section with Route & Floating Location Callouts
           Expanded(
-            flex: 62,
+            flex: 60,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final mapWidth = constraints.maxWidth;
@@ -502,10 +635,14 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
                       ),
                       onMapCreated: (controller) {
                         _mapController = controller;
-                        _fitMapToBounds();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!_isDisposed && mounted) {
+                            _fitMapToBounds();
+                          }
+                        });
                       },
                       onCameraMove: (_) => _updateCalloutPositions(),
-                      onCameraIdle: _updateCalloutPositions,
+                      onCameraIdle: () => _updateCalloutPositions(force: true),
                       markers: _buildMarkers(),
                       polylines: _buildPolylines(),
                       myLocationEnabled: false,
@@ -516,29 +653,36 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
                     ),
 
                     // Floating Pickup Callout Card
-                    _buildMapCallout(
-                      mapWidth: mapWidth,
-                      mapHeight: mapHeight,
-                      topPadding: topPadding,
-                      screenOffset: _pickupScreenOffset,
-                      fallbackLeft: math.max(16.0, (mapWidth - 200) * 0.48),
-                      fallbackTop: topPadding + 16.0,
-                      dxOffset: -185.0,
-                      dyOffset: 10.0,
-                      text: 'Pick-up by $_pickupAddress',
+                    ValueListenableBuilder<Offset?>(
+                      valueListenable: _pickupScreenOffset,
+                      builder: (context, offset, _) => _buildMapCallout(
+                        mapWidth: mapWidth,
+                        mapHeight: mapHeight,
+                        topPadding: topPadding,
+                        screenOffset: offset,
+                        fallbackLeft: math.max(16.0, (mapWidth - 200) * 0.48),
+                        fallbackTop: topPadding + 16.0,
+                        dxOffset: -185.0,
+                        dyOffset: 10.0,
+                        text: 'Pick-up by $_pickupAddress',
+                      ),
                     ),
 
                     // Floating Dropoff Callout Card
-                    _buildMapCallout(
-                      mapWidth: mapWidth,
-                      mapHeight: mapHeight,
-                      topPadding: topPadding,
-                      screenOffset: _dropScreenOffset,
-                      fallbackLeft: 24.0,
-                      fallbackTop: math.max(topPadding + 72.0, mapHeight - 92.0),
-                      dxOffset: 12.0,
-                      dyOffset: -58.0,
-                      text: _dropAddress,
+                    ValueListenableBuilder<Offset?>(
+                      valueListenable: _dropScreenOffset,
+                      builder: (context, offset, _) => _buildMapCallout(
+                        mapWidth: mapWidth,
+                        mapHeight: mapHeight,
+                        topPadding: topPadding,
+                        screenOffset: offset,
+                        fallbackLeft: 24.0,
+                        fallbackTop:
+                            math.max(topPadding + 72.0, mapHeight - 92.0),
+                        dxOffset: 12.0,
+                        dyOffset: -58.0,
+                        text: _dropAddress,
+                      ),
                     ),
 
                     // Subtle Back / Cancel Button at Top-Left
@@ -573,7 +717,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
 
           // Bottom White Connecting Sheet
           Expanded(
-            flex: 38,
+            flex: 40,
             child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
@@ -589,7 +733,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -607,7 +751,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
                           letterSpacing: -0.3,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
                       // 4-Segment Progress Bar
                       AnimatedBuilder(
@@ -621,33 +765,31 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
                         },
                       ),
 
-                      // Center Circular Driver Illustration
+                      // Center Driver Lottie Animation
                       Expanded(
                         child: Center(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: AnimatedBuilder(
-                              animation: _avatarPulseController,
-                              builder: (context, child) {
-                                final scale = _isCancelled
-                                    ? 1.0
-                                    : 1.0 + 0.02 * _avatarPulseController.value;
-                                return Transform.scale(
-                                  scale: scale,
-                                  child: child,
-                                );
-                              },
-                              child: Container(
-                                width: 108,
-                                height: 108,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(0xFFE8EEFB),
-                                ),
-                                child: ClipOval(
-                                  child: CustomPaint(
-                                    size: const Size(108, 108),
-                                    painter: _DriverIllustrationPainter(),
+                            child: SizedBox(
+                              width: 112,
+                              height: 112,
+                              child: Lottie.asset(
+                                'assets/animation/driver.json',
+                                fit: BoxFit.contain,
+                                repeat: true,
+                                animate: !_isCancelled,
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 104,
+                                  height: 104,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0xFFE8EEFB),
+                                  ),
+                                  child: ClipOval(
+                                    child: CustomPaint(
+                                      size: const Size(104, 104),
+                                      painter: _DriverIllustrationPainter(),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -658,52 +800,51 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
 
                       // Dropoff ETA / Status Text
                       Center(
-                        child: _isCancelled
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      _computeDropoffLabel(),
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Color(0xFF6B7280),
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
+                        child: Text(
+                          _computeDropoffLabel(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFF1F2937),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Cancel Ride Button
+                      Center(
+                        child: TextButton(
+                          onPressed: _isCancelling
+                              ? null
+                              : (_isCancelled ? _goToHome : _cancelRide),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: const Color(0xFFEF4444),
+                          ),
+                          child: _isCancelling
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Color(0xFFEF4444),
                                   ),
-                                  const SizedBox(width: 8),
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.maybePop(context),
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 4),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    child: const Text(
-                                      'Go Back',
-                                      style: TextStyle(
-                                        color: Color(0xFF276EF1),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                )
+                              : Text(
+                                  _isCancelled ? 'Go to Home' : 'Cancel Ride',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                ],
-                              )
-                            : Text(
-                                _computeDropoffLabel(),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Color(0xFF1F2937),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: -0.1,
                                 ),
-                              ),
+                        ),
                       ),
                     ],
                   ),

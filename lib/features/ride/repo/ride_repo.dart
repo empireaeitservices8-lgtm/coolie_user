@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
+import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/services/web_api_services.dart';
 import 'package:cooli/utils/urls.dart';
 
@@ -265,6 +266,78 @@ class RideRepo {
     return [];
   }
 
+  /// Cancel Ride Booking: POST /ride/bookings/{booking_id}/cancel/
+  Future<({bool success, String message})> cancelRideBooking(
+    int bookingId, {
+    int? userId,
+    String reason = 'Change of plan',
+  }) async {
+    final effectiveUserId = (userId != null && userId > 0)
+        ? userId
+        : (await SessionManager().getLoggedInUserId() ?? 1);
+    final endpoint = urlRideBookingCancel(bookingId);
+    final payload = <String, dynamic>{
+      'user_id': effectiveUserId,
+      'reason': reason.trim().isNotEmpty ? reason.trim() : 'Change of plan',
+    };
+    final options = Options(
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      sendTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
+    );
+
+    try {
+      Response response;
+      try {
+        response = await _dio.post(
+          endpoint,
+          data: payload,
+          options: options,
+        );
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 405) {
+          response = await _dio.patch(
+            endpoint,
+            data: payload,
+            options: options,
+          );
+        } else {
+          rethrow;
+        }
+      }
+
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204) {
+        String msg = 'Ride cancelled successfully';
+        if (response.data is Map) {
+          final map = response.data as Map;
+          final serverMsg = map['message'] ?? map['detail'];
+          if (serverMsg != null && serverMsg.toString().trim().isNotEmpty) {
+            msg = serverMsg.toString().trim();
+          }
+        }
+        return (success: true, message: msg);
+      }
+
+      return (success: false, message: 'Failed to cancel ride');
+    } catch (e) {
+      debugPrint('[RideRepo] cancelRideBooking error: $e');
+      String errorMsg = 'Unable to cancel ride. Please try again.';
+      if (e is DioException && e.response?.data is Map) {
+        final map = e.response!.data as Map;
+        final detail = map['detail'] ?? map['message'] ?? map['error'];
+        if (detail != null && detail.toString().trim().isNotEmpty) {
+          errorMsg = detail.toString().trim();
+        }
+      }
+      return (success: false, message: errorMsg);
+    }
+  }
+
   List<RideOption> getRideOptions() {
     return const [
       RideOption(
@@ -347,11 +420,11 @@ class RideRepo {
 
   DriverModel getAssignedDriver() {
     return const DriverModel(
-      name: 'Rahul Kumar',
-      rating: 4.9,
-      vehicleName: 'Toyota Etios',
-      vehicleNumber: 'KL 07 AB 1234',
-      arrivingTime: '4 min',
+      name: '',
+      rating: 0,
+      vehicleName: '',
+      vehicleNumber: '',
+      arrivingTime: '',
       photoUrl: '',
     );
   }

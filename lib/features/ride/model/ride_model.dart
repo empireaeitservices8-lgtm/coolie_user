@@ -335,6 +335,9 @@ class RideBookingData {
   final String? driverArrivingTime;
   final String? driverArrivedTime;
   final String? driversNotifiedTime;
+  final double? driverLat;
+  final double? driverLng;
+  final String? routeStage;
 
   const RideBookingData({
     required this.id,
@@ -375,9 +378,55 @@ class RideBookingData {
     this.driverArrivingTime,
     this.driverArrivedTime,
     this.driversNotifiedTime,
+    this.driverLat,
+    this.driverLng,
+    this.routeStage,
   });
 
+  static double? _parseNullableDouble(dynamic val) {
+    if (val == null) return null;
+    if (val is num) return val.toDouble();
+    return double.tryParse(val.toString());
+  }
+
   factory RideBookingData.fromJson(Map<String, dynamic> json) {
+    final routeMap = json['route'] is Map ? json['route'] as Map : null;
+    final routeDriverLive =
+        routeMap?['driver_live'] is Map ? routeMap!['driver_live'] as Map : null;
+    final topDriverLive =
+        json['driver_live'] is Map ? json['driver_live'] as Map : null;
+    final driverLiveMap = routeDriverLive ?? topDriverLive;
+
+    final parsedDriverLat = _parseNullableDouble(
+      driverLiveMap?['lat'] ??
+          driverLiveMap?['latitude'] ??
+          json['driver_lat'] ??
+          json['driver_latitude'],
+    );
+    final parsedDriverLng = _parseNullableDouble(
+      driverLiveMap?['lng'] ??
+          driverLiveMap?['longitude'] ??
+          json['driver_lng'] ??
+          json['driver_longitude'],
+    );
+
+    final parsedPickupLat = _parseNullableDouble(
+          json['pickup_latitude'] ?? json['pickup_lat'],
+        ) ??
+        0.0;
+    final parsedPickupLng = _parseNullableDouble(
+          json['pickup_longitude'] ?? json['pickup_lng'],
+        ) ??
+        0.0;
+    final parsedDropLat = _parseNullableDouble(
+          json['drop_latitude'] ?? json['drop_lat'],
+        ) ??
+        0.0;
+    final parsedDropLng = _parseNullableDouble(
+          json['drop_longitude'] ?? json['drop_lng'],
+        ) ??
+        0.0;
+
     return RideBookingData(
       id: json['id'] is int
           ? json['id'] as int
@@ -389,19 +438,11 @@ class RideBookingData {
           ? json['vehicle_type'] as int
           : int.tryParse(json['vehicle_type']?.toString() ?? '') ?? 10,
       pickupAddress: json['pickup_address']?.toString() ?? '',
-      pickupLatitude: (json['pickup_latitude'] is num)
-          ? (json['pickup_latitude'] as num).toDouble()
-          : double.tryParse(json['pickup_latitude']?.toString() ?? '') ?? 0.0,
-      pickupLongitude: (json['pickup_longitude'] is num)
-          ? (json['pickup_longitude'] as num).toDouble()
-          : double.tryParse(json['pickup_longitude']?.toString() ?? '') ?? 0.0,
+      pickupLatitude: parsedPickupLat,
+      pickupLongitude: parsedPickupLng,
       dropAddress: json['drop_address']?.toString() ?? '',
-      dropLatitude: (json['drop_latitude'] is num)
-          ? (json['drop_latitude'] as num).toDouble()
-          : double.tryParse(json['drop_latitude']?.toString() ?? '') ?? 0.0,
-      dropLongitude: (json['drop_longitude'] is num)
-          ? (json['drop_longitude'] as num).toDouble()
-          : double.tryParse(json['drop_longitude']?.toString() ?? '') ?? 0.0,
+      dropLatitude: parsedDropLat,
+      dropLongitude: parsedDropLng,
       numberOfPassengers: json['number_of_passengers'] is int
           ? json['number_of_passengers'] as int
           : int.tryParse(json['number_of_passengers']?.toString() ?? '') ?? 1,
@@ -447,12 +488,24 @@ class RideBookingData {
       driverArrivingTime: json['driver_arriving_time']?.toString(),
       driverArrivedTime: json['driver_arrived_time']?.toString(),
       driversNotifiedTime: json['drivers_notified_time']?.toString(),
+      driverLat: parsedDriverLat,
+      driverLng: parsedDriverLng,
+      routeStage: routeMap?['stage']?.toString(),
     );
   }
 
+  bool get hasDriverLiveLocation =>
+      driverLat != null &&
+      driverLng != null &&
+      driverLat != 0.0 &&
+      driverLng != 0.0;
+
   bool get hasDriverAccepted {
     final st = status.toLowerCase().trim();
-    if (st == 'cancelled' || st == 'rejected' || st == 'failed') {
+    if (st == 'cancelled' ||
+        st == 'canceled' ||
+        st == 'rejected' ||
+        st == 'failed') {
       return false;
     }
     const acceptedStatuses = {
@@ -461,6 +514,7 @@ class RideBookingData {
       'driver_arrived',
       'in_progress',
       'started',
+      'traveling',
       'accepted',
       'confirmed',
       'completed',
@@ -512,6 +566,16 @@ class RideBookingData {
         'status_display': statusDisplay,
         'start_otp': startOtp,
         'otp_verified': otpVerified,
+        if (driverLat != null) 'driver_lat': driverLat,
+        if (driverLng != null) 'driver_lng': driverLng,
+        if (driverLat != null && driverLng != null)
+          'route': {
+            if (routeStage != null) 'stage': routeStage,
+            'driver_live': {
+              'lat': driverLat,
+              'lng': driverLng,
+            },
+          },
       };
 
   String get statusBadgeLabel {
@@ -522,6 +586,7 @@ class RideBookingData {
         return 'DRIVER ASSIGNED';
       case 'in_progress':
       case 'started':
+      case 'traveling':
         return 'ON TRIP';
       case 'completed':
         return 'COMPLETED';
