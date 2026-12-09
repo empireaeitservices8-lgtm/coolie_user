@@ -182,7 +182,11 @@ class PorterRepo {
         options: Options(headers: {'Accept': 'application/json'}),
       );
       if (response.data is Map) {
-        return Map<String, dynamic>.from(response.data as Map);
+        final data = Map<String, dynamic>.from(response.data as Map);
+        if (data['booking'] is Map && data['id'] == null) {
+          return Map<String, dynamic>.from(data['booking'] as Map);
+        }
+        return data;
       }
     } catch (e) {
       log('[PorterRepo] fetchBookingDetails error: $e');

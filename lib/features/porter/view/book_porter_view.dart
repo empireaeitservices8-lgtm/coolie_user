@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:intl_phone_field/countries.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/features/porter/view/track_porter_view.dart';
 import 'package:cooli/features/porter/view/my_porter_bookings_view.dart';
@@ -38,15 +39,13 @@ class _BookPorterViewState extends State<BookPorterView> {
   final TextEditingController _itemCountCtrl = TextEditingController(text: '1');
   final TextEditingController _specialInstructionsCtrl =
       TextEditingController();
-  bool _loadingRequired = false;
+  bool _loadingRequired = true;
   bool _unloadingRequired = false;
 
-  // Country dial codes for phone fields (default: India +91)
-  String _pickupDialCode = '+91';
-  String _receiverDialCode = '+91';
+  static const String _defaultDialCode = '+91';
 
-  double? _pickupLat = 0.00;
-  double? _pickupLng = 0.00;
+  double? _pickupLat;
+  double? _pickupLng;
   double? _dropLat;
   double? _dropLng;
 
@@ -55,6 +54,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   List<LatLng> _routePoints = [];
   bool _isLoadingRoute = false;
   bool _isLoadingLocation = false;
+  String? _locationError;
 
   bool _didInit = false;
 
@@ -99,23 +99,88 @@ class _BookPorterViewState extends State<BookPorterView> {
     }
   }
 
+  void _showLocationError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded,
+                color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFFEF4444),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
   Future<void> _fetchAndSetCurrentLocation({bool showFeedback = false}) async {
     if (!mounted) return;
-    setState(() => _isLoadingLocation = true);
+    setState(() {
+      _isLoadingLocation = true;
+      _locationError = null;
+    });
 
     try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        const msg =
+            'Location services (GPS) are turned off. Please enable GPS and try again.';
+        if (mounted) {
+          setState(() => _locationError = msg);
+          _showLocationError(msg);
+        }
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        const msg =
+            'Location permission denied. Please allow location access or select on map.';
+        if (mounted) {
+          setState(() => _locationError = msg);
+          _showLocationError(msg);
+        }
+        return;
+      }
+
       final clientLoc = await _locationService.getCurrentClientLocation();
-      if (mounted && clientLoc != null) {
+      if (!mounted) return;
+
+      if (clientLoc != null) {
         final address = clientLoc.fullAddress.isNotEmpty
             ? clientLoc.fullAddress
-            : (clientLoc.title.isNotEmpty
-                ? clientLoc.title
-                : 'Current Location');
+            : clientLoc.title;
+        if (address.trim().isEmpty) {
+          const msg =
+              'Unable to fetch location address. Please check your internet connection or select on map.';
+          setState(() => _locationError = msg);
+          _showLocationError(msg);
+          return;
+        }
 
         setState(() {
           _pickupLat = clientLoc.latitude;
           _pickupLng = clientLoc.longitude;
           _pickupCtrl.text = address;
+          _locationError = null;
         });
 
         _viewModel.setPickup(address,
@@ -124,6 +189,7 @@ class _BookPorterViewState extends State<BookPorterView> {
         await _updateRouteAndCamera();
 
         if (showFeedback && mounted) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Row(
@@ -150,9 +216,20 @@ class _BookPorterViewState extends State<BookPorterView> {
             ),
           );
         }
+      } else {
+        const msg =
+            'Unable to fetch current location. Please check GPS & internet connection, or select on map.';
+        setState(() => _locationError = msg);
+        _showLocationError(msg);
       }
     } catch (e) {
       debugPrint('[BookPorterView] fetch current location error: $e');
+      if (mounted) {
+        const msg =
+            'Failed to fetch current location. Please try again or select on map.';
+        setState(() => _locationError = msg);
+        _showLocationError(msg);
+      }
     } finally {
       if (mounted) {
         setState(() => _isLoadingLocation = false);
@@ -325,6 +402,7 @@ class _BookPorterViewState extends State<BookPorterView> {
             _pickupCtrl.text = pAddress;
             _pickupLat = result.pickup.latitude;
             _pickupLng = result.pickup.longitude;
+            _locationError = null;
           });
           _viewModel.setPickup(pAddress,
               lat: result.pickup.latitude, lng: result.pickup.longitude);
@@ -347,6 +425,7 @@ class _BookPorterViewState extends State<BookPorterView> {
             _pickupCtrl.text = address;
             _pickupLat = result.latitude;
             _pickupLng = result.longitude;
+            _locationError = null;
           });
           _viewModel.setPickup(address,
               lat: result.latitude, lng: result.longitude);
@@ -624,8 +703,70 @@ class _BookPorterViewState extends State<BookPorterView> {
                         onGpsTap: () =>
                             _fetchAndSetCurrentLocation(showFeedback: true),
                         isGpsLoading: _isLoadingLocation,
-                        hintText: 'Detecting current location...',
+                        hintText: _isLoadingLocation
+                            ? 'Detecting current location...'
+                            : (_locationError != null
+                                ? 'Location unavailable — retry GPS or pick on map'
+                                : 'Select pickup location'),
                       ),
+
+                      if (_locationError != null)
+                        Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFFECACA),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                color: Color(0xFFDC2626),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _locationError!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF991B1B),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              GestureDetector(
+                                onTap: _isLoadingLocation
+                                    ? null
+                                    : () => _fetchAndSetCurrentLocation(
+                                        showFeedback: true),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFDC2626),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text(
+                                    'Retry',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
 
                       if (vm.distanceKm > 0)
                         Padding(
@@ -837,6 +978,8 @@ class _BookPorterViewState extends State<BookPorterView> {
       );
       return;
     }
+
+    String? sheetError;
 
     showModalBottomSheet(
       context: ctx,
@@ -1050,10 +1193,6 @@ class _BookPorterViewState extends State<BookPorterView> {
                               _phoneInputField(
                                 controller: _pickupMobileCtrl,
                                 label: 'Pickup Mobile Number *',
-                                dialCode: _pickupDialCode,
-                                onDialCodeChanged: (code) =>
-                                    setState(() => _pickupDialCode = code),
-                                setSheetState: setSheetState,
                               ),
                               const SizedBox(height: 10),
                               _modernSheetField(
@@ -1088,10 +1227,6 @@ class _BookPorterViewState extends State<BookPorterView> {
                               _phoneInputField(
                                 controller: _receiverMobileCtrl,
                                 label: 'Receiver Mobile Number *',
-                                dialCode: _receiverDialCode,
-                                onDialCodeChanged: (code) =>
-                                    setState(() => _receiverDialCode = code),
-                                setSheetState: setSheetState,
                               ),
                               const SizedBox(height: 10),
                               _modernSheetField(
@@ -1160,15 +1295,16 @@ class _BookPorterViewState extends State<BookPorterView> {
                             iconColor: const Color(0xFF059669),
                             iconBg: const Color(0xFFD1FAE5),
                             title: 'Helper Requirements',
-                            subtitle:
-                                'Do you need help with loading or unloading?',
+                            subtitle: '',
                             children: [
                               Row(
                                 children: [
                                   Expanded(
                                     child: GestureDetector(
-                                      onTap: () => setSheetState(() =>
-                                          _loadingRequired = !_loadingRequired),
+                                      onTap: () => setSheetState(() {
+                                        _loadingRequired = true;
+                                        _unloadingRequired = false;
+                                      }),
                                       child: AnimatedContainer(
                                         duration:
                                             const Duration(milliseconds: 200),
@@ -1240,9 +1376,10 @@ class _BookPorterViewState extends State<BookPorterView> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: GestureDetector(
-                                      onTap: () => setSheetState(() =>
-                                          _unloadingRequired =
-                                              !_unloadingRequired),
+                                      onTap: () => setSheetState(() {
+                                        _unloadingRequired = true;
+                                        _loadingRequired = false;
+                                      }),
                                       child: AnimatedContainer(
                                         duration:
                                             const Duration(milliseconds: 200),
@@ -1325,80 +1462,136 @@ class _BookPorterViewState extends State<BookPorterView> {
                               Icon(Icons.info_outline_rounded,
                                   size: 13, color: Color(0xFF94A3B8)),
                               SizedBox(width: 5),
-                              Text(
-                                '* Required fields must be filled to confirm.',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF94A3B8),
-                                  fontWeight: FontWeight.w500,
+                              Expanded(
+                                child: Text(
+                                  '* Required fields must be filled to confirm.',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF94A3B8),
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
 
+                          if (sheetError != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: const Color(0xFFFECACA)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.error_outline_rounded,
+                                      size: 16, color: Color(0xFFDC2626)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      sheetError!,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF991B1B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
                           const SizedBox(height: 16),
 
                           // ── Confirm Booking Button ─────────────────────
-                          SizedBox(
-                            width: double.infinity,
-                            height: 56,
-                            child: ElevatedButton(
-                              onPressed: vm.isCreatingBooking
-                                  ? null
-                                  : () => _submitBooking(ctx, vm),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4F46E5),
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor: const Color(0xFF4F46E5)
-                                    .withValues(alpha: 0.45),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                              ),
-                              child: vm.isCreatingBooking
-                                  ? const Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                    Colors.white),
+                          ListenableBuilder(
+                            listenable: vm,
+                            builder: (context, _) {
+                              final isSubmitting = vm.isCreatingBooking;
+                              return SizedBox(
+                                width: double.infinity,
+                                height: 56,
+                                child: ElevatedButton(
+                                  onPressed: isSubmitting
+                                      ? null
+                                      : () => _submitBooking(
+                                            ctx,
+                                            vm,
+                                            onValidationError: (msg) {
+                                              setSheetState(
+                                                  () => sheetError = msg);
+                                            },
+                                            onClearError: () {
+                                              if (sheetError != null) {
+                                                setSheetState(
+                                                    () => sheetError = null);
+                                              }
+                                            },
                                           ),
-                                        ),
-                                        SizedBox(width: 10),
-                                        Text(
-                                          'Confirming...',
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : const Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.check_circle_rounded,
-                                            size: 22),
-                                        SizedBox(width: 10),
-                                        Text(
-                                          'Confirm Booking',
-                                          style: TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.2,
-                                          ),
-                                        ),
-                                      ],
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF4F46E5),
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor:
+                                        const Color(0xFF4F46E5)
+                                            .withValues(alpha: 0.65),
+                                    disabledForegroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18),
                                     ),
-                            ),
+                                  ),
+                                  child: isSubmitting
+                                      ? const Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.5,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                        Color>(Colors.white),
+                                              ),
+                                            ),
+                                            SizedBox(width: 10),
+                                            Text(
+                                              'Confirming...',
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : const Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Icons.check_circle_rounded,
+                                                size: 22),
+                                            SizedBox(width: 10),
+                                            Text(
+                                              'Confirm Booking',
+                                              style: TextStyle(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -1413,61 +1606,55 @@ class _BookPorterViewState extends State<BookPorterView> {
     );
   }
 
-  /// Strips spaces, dashes, dots and parentheses then checks digit count (7–15).
+  /// Checks that the entered phone number has exactly 10 digits.
   bool _isValidPhone(String raw) {
-    final digits = raw.replaceAll(RegExp(r'[\s\-().+]+'), '');
-    return digits.length >= 7 &&
-        digits.length <= 15 &&
-        RegExp(r'^\d+$').hasMatch(digits);
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    return digits.length == 10;
   }
 
-  Future<void> _submitBooking(BuildContext ctx, PorterViewModel vm) async {
+  Future<void> _submitBooking(
+    BuildContext ctx,
+    PorterViewModel vm, {
+    ValueChanged<String>? onValidationError,
+    VoidCallback? onClearError,
+  }) async {
     if (vm.isCreatingBooking) return;
+    onClearError?.call();
 
     final contactName = _pickupContactCtrl.text.trim();
-    final pickupMobile = _pickupMobileCtrl.text.trim();
+    final pickupMobile = _pickupMobileCtrl.text.replaceAll(RegExp(r'\D'), '');
     final receiverName = _receiverNameCtrl.text.trim();
-    final receiverMobile = _receiverMobileCtrl.text.trim();
+    final receiverMobile =
+        _receiverMobileCtrl.text.replaceAll(RegExp(r'\D'), '');
+
+    void reportError(String msg) {
+      onValidationError?.call(msg);
+      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.fixed,
+        ),
+      );
+    }
 
     // ── Required field check ─────────────────────────────────────────────────
     if (contactName.isEmpty ||
         pickupMobile.isEmpty ||
         receiverName.isEmpty ||
         receiverMobile.isEmpty) {
-      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(
-          content: const Text('Please fill in contact person & mobile fields.'),
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
+      reportError('Please fill in contact person & mobile fields.');
       return;
     }
 
     // ── Phone format validation ──────────────────────────────────────────────
     if (!_isValidPhone(pickupMobile)) {
-      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(
-          content: const Text(
-              'Pickup mobile number is not valid. Enter 7–15 digits.'),
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
+      reportError('Pickup mobile number must be 10 digits.');
       return;
     }
     if (!_isValidPhone(receiverMobile)) {
-      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(
-          content: const Text(
-              'Receiver mobile number is not valid. Enter 7–15 digits.'),
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
+      reportError('Receiver mobile number must be 10 digits.');
       return;
     }
 
@@ -1476,22 +1663,14 @@ class _BookPorterViewState extends State<BookPorterView> {
     if (weightStr.isNotEmpty) {
       final parsedW = double.tryParse(weightStr);
       if (parsedW == null || parsedW <= 0) {
-        ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(
-            content: const Text(
-                'Please enter a valid weight in kg (greater than 0).'),
-            backgroundColor: const Color(0xFFEF4444),
-            behavior: SnackBarBehavior.fixed,
-          ),
-        );
+        reportError('Please enter a valid weight in kg (greater than 0).');
         return;
       }
     }
 
-    // Combine dial code + digits → full number for the API
-    final fullPickupMobile = _pickupDialCode + pickupMobile.trim();
-    final fullReceiverMobile = _receiverDialCode + receiverMobile.trim();
+    // Combine +91 + 10 digits → full number for the API
+    final fullPickupMobile = '$_defaultDialCode$pickupMobile';
+    final fullReceiverMobile = '$_defaultDialCode$receiverMobile';
 
     final result = await vm.createBooking(
       pickupContactPerson: contactName,
@@ -1634,174 +1813,12 @@ class _BookPorterViewState extends State<BookPorterView> {
     );
   }
 
-  // ── Phone field with country code picker ───────────────────────────────────
+  // ── Phone field with fixed +91 prefix and 10-digit limit ──────────────────
 
-  /// Opens a bottom-sheet country picker and calls [onDialCodeChanged] with
-  /// the selected dial code string (e.g. "+91").
-  Future<void> _pickCountryCode({
-    required BuildContext ctx,
-    required String current,
-    required ValueChanged<String> onDialCodeChanged,
-    required StateSetter setSheetState,
-  }) async {
-    final searchCtrl = TextEditingController();
-    List<Country> filtered = List.from(countries);
-
-    await showModalBottomSheet(
-      context: ctx,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (bsCtx) {
-        return StatefulBuilder(
-          builder: (bsCtx, setBS) {
-            return Container(
-              height: MediaQuery.of(bsCtx).size.height * 0.72,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: Column(
-                children: [
-                  // Handle
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(top: 12, bottom: 16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  const Text(
-                    'Select Country',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Search bar
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search_rounded,
-                              size: 18, color: Color(0xFF94A3B8)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: searchCtrl,
-                              style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Color(0xFF0F172A),
-                                  height: 1.2),
-                              decoration: const InputDecoration(
-                                hintText: 'Search country...',
-                                hintStyle: TextStyle(
-                                    color: Color(0xFFB0BAC8), fontSize: 14),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                                isCollapsed: true,
-                              ),
-                              onChanged: (q) {
-                                setBS(() {
-                                  filtered = countries
-                                      .where((c) =>
-                                          c.name
-                                              .toLowerCase()
-                                              .contains(q.toLowerCase()) ||
-                                          c.dialCode.contains(q))
-                                      .toList();
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  // List
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (_, i) {
-                        final c = filtered[i];
-                        final dialCode = '+${c.dialCode}';
-                        final isSelected = dialCode == current;
-                        return InkWell(
-                          onTap: () {
-                            onDialCodeChanged(dialCode);
-                            setSheetState(() {});
-                            Navigator.pop(bsCtx);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
-                            color: isSelected
-                                ? const Color(0xFFEEF2FF)
-                                : Colors.transparent,
-                            child: Row(
-                              children: [
-                                Text(
-                                  c.flag,
-                                  style: const TextStyle(fontSize: 22),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    c.name,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: const Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  dialCode,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: isSelected
-                                        ? const Color(0xFF4F46E5)
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  /// Phone input with a tappable country-code pill + digit TextField.
+  /// Phone input with a fixed +91 country-code pill + 10-digit TextField.
   Widget _phoneInputField({
     required TextEditingController controller,
     required String label,
-    required String dialCode,
-    required ValueChanged<String> onDialCodeChanged,
-    required StateSetter setSheetState,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1825,45 +1842,29 @@ class _BookPorterViewState extends State<BookPorterView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Country code pill
-              GestureDetector(
-                onTap: () => _pickCountryCode(
-                  ctx: context,
-                  current: dialCode,
-                  onDialCodeChanged: onDialCodeChanged,
-                  setSheetState: setSheetState,
+              // Fixed +91 Country code pill
+              Container(
+                margin: const EdgeInsets.only(left: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
-                child: Container(
-                  margin: const EdgeInsets.only(left: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(9),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        dialCode,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF4F46E5),
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.keyboard_arrow_down_rounded,
-                          size: 16, color: Color(0xFF94A3B8)),
-                    ],
+                child: const Text(
+                  _defaultDialCode,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF4F46E5),
+                    letterSpacing: 0.3,
                   ),
                 ),
               ),
@@ -1871,11 +1872,16 @@ class _BookPorterViewState extends State<BookPorterView> {
               // Divider
               Container(width: 1, height: 22, color: const Color(0xFFDDE3ED)),
               const SizedBox(width: 10),
-              // Phone number text field
+              // 10-digit Phone number text field
               Expanded(
                 child: TextField(
                   controller: controller,
-                  keyboardType: TextInputType.phone,
+                  keyboardType: TextInputType.number,
+                  maxLength: 10,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1883,7 +1889,8 @@ class _BookPorterViewState extends State<BookPorterView> {
                     height: 1.3,
                   ),
                   decoration: const InputDecoration(
-                    hintText: 'Phone number',
+                    hintText: '10-digit mobile number',
+                    counterText: '',
                     hintStyle: TextStyle(
                       fontSize: 13.5,
                       color: Color(0xFFB0BAC8),
@@ -2266,9 +2273,12 @@ class _BookPorterViewState extends State<BookPorterView> {
                 Positioned.fill(
                   child: GoogleMap(
                     initialCameraPosition: CameraPosition(
-                      target:
-                          LatLng(_pickupLat ?? 9.9816, _pickupLng ?? 76.2763),
-                      zoom: 13.0,
+                      target: LatLng(
+                        _pickupLat ?? _dropLat ?? 10.8505,
+                        _pickupLng ?? _dropLng ?? 76.2711,
+                      ),
+                      zoom:
+                          (_pickupLat != null || _dropLat != null) ? 13.0 : 7.0,
                     ),
                     onMapCreated: (controller) {
                       _mapController = controller;
@@ -2281,7 +2291,7 @@ class _BookPorterViewState extends State<BookPorterView> {
                         () => EagerGestureRecognizer(),
                       ),
                     },
-                    myLocationEnabled: true,
+                    myLocationEnabled: _locationError == null,
                     myLocationButtonEnabled: false,
                     zoomControlsEnabled: false,
                     compassEnabled: true,

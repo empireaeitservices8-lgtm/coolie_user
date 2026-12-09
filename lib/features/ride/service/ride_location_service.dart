@@ -60,405 +60,13 @@ class RideLocationService {
     _nominatimCooldownUntil = null;
   }
 
-  /// Curated instant prefix-search directory for major Kerala & India cities/hubs
-  static const List<({String title, String subtitle, double lat, double lng})>
-      _instantPlacesCatalog = [
-    // Kerala (K-places and major hubs)
-    (title: 'Kozhikode', subtitle: 'Kerala, India', lat: 11.2588, lng: 75.7804),
-    (title: 'Kochi', subtitle: 'Ernakulam, Kerala', lat: 9.9312, lng: 76.2673),
-    (title: 'Kakkanad', subtitle: 'Kochi, Kerala', lat: 10.0159, lng: 76.3419),
-    (title: 'Kannur', subtitle: 'Kerala, India', lat: 11.8745, lng: 75.3704),
-    (title: 'Kollam', subtitle: 'Kerala, India', lat: 8.8932, lng: 76.6141),
-    (title: 'Kottayam', subtitle: 'Kerala, India', lat: 9.5916, lng: 76.5222),
-    (
-      title: 'Kalpetta',
-      subtitle: 'Wayanad, Kerala',
-      lat: 11.6103,
-      lng: 76.0828
-    ),
-    (title: 'Kasaragod', subtitle: 'Kerala, India', lat: 12.4996, lng: 74.9869),
-    (
-      title: 'Kottakkal',
-      subtitle: 'Malappuram, Kerala',
-      lat: 11.0018,
-      lng: 76.0044
-    ),
-    (
-      title: 'Kodungallur',
-      subtitle: 'Thrissur, Kerala',
-      lat: 10.2270,
-      lng: 76.1971
-    ),
-    (
-      title: 'Kayamkulam',
-      subtitle: 'Alappuzha, Kerala',
-      lat: 9.1748,
-      lng: 76.5013
-    ),
-    (
-      title: 'Kanhangad',
-      subtitle: 'Kasaragod, Kerala',
-      lat: 12.3075,
-      lng: 75.0916
-    ),
-    (
-      title: 'Kunnamkulam',
-      subtitle: 'Thrissur, Kerala',
-      lat: 10.6487,
-      lng: 76.0695
-    ),
-    (
-      title: 'Kothamangalam',
-      subtitle: 'Ernakulam, Kerala',
-      lat: 10.0604,
-      lng: 76.6353
-    ),
-    (
-      title: 'Kalamassery',
-      subtitle: 'Kochi, Kerala',
-      lat: 10.0553,
-      lng: 76.3219
-    ),
-    (
-      title: 'Koyilandy',
-      subtitle: 'Kozhikode, Kerala',
-      lat: 11.4429,
-      lng: 75.6976
-    ),
-    (
-      title: 'Kondotty',
-      subtitle: 'Malappuram, Kerala',
-      lat: 11.1456,
-      lng: 75.9647
-    ),
-    (
-      title: 'Karunagappally',
-      subtitle: 'Kollam, Kerala',
-      lat: 9.0558,
-      lng: 76.5356
-    ),
-    // Other Kerala cities & towns
-    (title: 'Ernakulam', subtitle: 'Kochi, Kerala', lat: 9.9816, lng: 76.2999),
-    (title: 'Edappally', subtitle: 'Kochi, Kerala', lat: 10.0261, lng: 76.3125),
-    (title: 'Aluva', subtitle: 'Ernakulam, Kerala', lat: 10.1004, lng: 76.3570),
-    (
-      title: 'Angamaly',
-      subtitle: 'Ernakulam, Kerala',
-      lat: 10.1960,
-      lng: 76.3860
-    ),
-    (title: 'Alappuzha', subtitle: 'Kerala, India', lat: 9.4981, lng: 76.3388),
-    (
-      title: 'Attingal',
-      subtitle: 'Thiruvananthapuram, Kerala',
-      lat: 8.6980,
-      lng: 76.8142
-    ),
-    (title: 'Thrissur', subtitle: 'Kerala, India', lat: 10.5276, lng: 76.2144),
-    (
-      title: 'Thiruvananthapuram',
-      subtitle: 'Kerala, India',
-      lat: 8.5241,
-      lng: 76.9366
-    ),
-    (
-      title: 'Thalassery',
-      subtitle: 'Kannur, Kerala',
-      lat: 11.7491,
-      lng: 75.4890
-    ),
-    (
-      title: 'Tirur',
-      subtitle: 'Malappuram, Kerala',
-      lat: 10.9165,
-      lng: 75.9245
-    ),
-    (
-      title: 'Thodupuzha',
-      subtitle: 'Idukki, Kerala',
-      lat: 9.8959,
-      lng: 76.7184
-    ),
-    (title: 'Palakkad', subtitle: 'Kerala, India', lat: 10.7867, lng: 76.6548),
-    (
-      title: 'Perinthalmanna',
-      subtitle: 'Malappuram, Kerala',
-      lat: 10.9760,
-      lng: 76.2254
-    ),
-    (
-      title: 'Pathanamthitta',
-      subtitle: 'Kerala, India',
-      lat: 9.2648,
-      lng: 76.7870
-    ),
-    (
-      title: 'Ponnani',
-      subtitle: 'Malappuram, Kerala',
-      lat: 10.7677,
-      lng: 75.9259
-    ),
-    (title: 'Payyanur', subtitle: 'Kannur, Kerala', lat: 12.1009, lng: 75.2060),
-    (
-      title: 'Malappuram',
-      subtitle: 'Kerala, India',
-      lat: 11.0510,
-      lng: 76.0711
-    ),
-    (
-      title: 'Manjeri',
-      subtitle: 'Malappuram, Kerala',
-      lat: 11.1202,
-      lng: 76.1199
-    ),
-    (
-      title: 'Muvattupuzha',
-      subtitle: 'Ernakulam, Kerala',
-      lat: 9.9894,
-      lng: 76.5790
-    ),
-    (title: 'Munnar', subtitle: 'Idukki, Kerala', lat: 10.0889, lng: 77.0595),
-    (
-      title: 'Mananthavady',
-      subtitle: 'Wayanad, Kerala',
-      lat: 11.8014,
-      lng: 76.0044
-    ),
-    (title: 'Wayanad', subtitle: 'Kerala, India', lat: 11.6854, lng: 76.1320),
-    (
-      title: 'Sulthan Bathery',
-      subtitle: 'Wayanad, Kerala',
-      lat: 11.6629,
-      lng: 76.2570
-    ),
-    (
-      title: 'Vadakara',
-      subtitle: 'Kozhikode, Kerala',
-      lat: 11.6085,
-      lng: 75.5917
-    ),
-    (
-      title: 'Guruvayur',
-      subtitle: 'Thrissur, Kerala',
-      lat: 10.5940,
-      lng: 76.0365
-    ),
-    (
-      title: 'Chalakudy',
-      subtitle: 'Thrissur, Kerala',
-      lat: 10.3070,
-      lng: 76.3341
-    ),
-    (
-      title: 'Changanassery',
-      subtitle: 'Kottayam, Kerala',
-      lat: 9.4428,
-      lng: 76.5368
-    ),
-    (
-      title: 'Cherthala',
-      subtitle: 'Alappuzha, Kerala',
-      lat: 9.6838,
-      lng: 76.3360
-    ),
-    (
-      title: 'Nedumbassery',
-      subtitle: 'Kochi Airport, Kerala',
-      lat: 10.1520,
-      lng: 76.4019
-    ),
-    (
-      title: 'Nilambur',
-      subtitle: 'Malappuram, Kerala',
-      lat: 11.2794,
-      lng: 76.2258
-    ),
-    (
-      title: 'Ottapalam',
-      subtitle: 'Palakkad, Kerala',
-      lat: 10.7720,
-      lng: 76.3770
-    ),
-    (title: 'Idukki', subtitle: 'Kerala, India', lat: 9.9189, lng: 77.1025),
-    (
-      title: 'Varkala',
-      subtitle: 'Thiruvananthapuram, Kerala',
-      lat: 8.7379,
-      lng: 76.7163
-    ),
-    (
-      title: 'Calicut',
-      subtitle: 'Kozhikode, Kerala',
-      lat: 11.2588,
-      lng: 75.7804
-    ),
-    (
-      title: 'Trivandrum',
-      subtitle: 'Thiruvananthapuram, Kerala',
-      lat: 8.5241,
-      lng: 76.9366
-    ),
-    // Major South & All-India hubs
-    (
-      title: 'Bengaluru',
-      subtitle: 'Karnataka, India',
-      lat: 12.9716,
-      lng: 77.5946
-    ),
-    (title: 'Mysuru', subtitle: 'Karnataka, India', lat: 12.2958, lng: 76.6394),
-    (
-      title: 'Mangaluru',
-      subtitle: 'Karnataka, India',
-      lat: 12.9141,
-      lng: 74.8560
-    ),
-    (
-      title: 'Hubballi',
-      subtitle: 'Karnataka, India',
-      lat: 15.3647,
-      lng: 75.1240
-    ),
-    (
-      title: 'Chennai',
-      subtitle: 'Tamil Nadu, India',
-      lat: 13.0827,
-      lng: 80.2707
-    ),
-    (
-      title: 'Coimbatore',
-      subtitle: 'Tamil Nadu, India',
-      lat: 11.0168,
-      lng: 76.9558
-    ),
-    (
-      title: 'Madurai',
-      subtitle: 'Tamil Nadu, India',
-      lat: 9.9252,
-      lng: 78.1198
-    ),
-    (title: 'Salem', subtitle: 'Tamil Nadu, India', lat: 11.6643, lng: 78.1460),
-    (
-      title: 'Tiruchirappalli',
-      subtitle: 'Tamil Nadu, India',
-      lat: 10.7905,
-      lng: 78.7047
-    ),
-    (title: 'Erode', subtitle: 'Tamil Nadu, India', lat: 11.3410, lng: 77.7172),
-    (
-      title: 'Tiruppur',
-      subtitle: 'Tamil Nadu, India',
-      lat: 11.1085,
-      lng: 77.3411
-    ),
-    (title: 'Hosur', subtitle: 'Tamil Nadu, India', lat: 12.7409, lng: 77.8253),
-    (
-      title: 'Nagercoil',
-      subtitle: 'Tamil Nadu, India',
-      lat: 8.1833,
-      lng: 77.4119
-    ),
-    (
-      title: 'Kanyakumari',
-      subtitle: 'Tamil Nadu, India',
-      lat: 8.0883,
-      lng: 77.5385
-    ),
-    (
-      title: 'Hyderabad',
-      subtitle: 'Telangana, India',
-      lat: 17.3850,
-      lng: 78.4867
-    ),
-    (
-      title: 'Visakhapatnam',
-      subtitle: 'Andhra Pradesh, India',
-      lat: 17.6868,
-      lng: 83.2185
-    ),
-    (
-      title: 'Vijayawada',
-      subtitle: 'Andhra Pradesh, India',
-      lat: 16.5062,
-      lng: 80.6480
-    ),
-    (
-      title: 'Mumbai',
-      subtitle: 'Maharashtra, India',
-      lat: 19.0760,
-      lng: 72.8777
-    ),
-    (title: 'Pune', subtitle: 'Maharashtra, India', lat: 18.5204, lng: 73.8567),
-    (
-      title: 'Nagpur',
-      subtitle: 'Maharashtra, India',
-      lat: 21.1458,
-      lng: 79.0882
-    ),
-    (
-      title: 'Ahmedabad',
-      subtitle: 'Gujarat, India',
-      lat: 23.0225,
-      lng: 72.5714
-    ),
-    (title: 'Surat', subtitle: 'Gujarat, India', lat: 21.1702, lng: 72.8311),
-    (title: 'New Delhi', subtitle: 'Delhi, India', lat: 28.6139, lng: 77.2090),
-    (
-      title: 'Kolkata',
-      subtitle: 'West Bengal, India',
-      lat: 22.5726,
-      lng: 88.3639
-    ),
-    (title: 'Jaipur', subtitle: 'Rajasthan, India', lat: 26.9124, lng: 75.7873),
-    (title: 'Goa', subtitle: 'Panaji, Goa, India', lat: 15.4909, lng: 73.8278),
-  ];
-
-  /// Instant synchronous letter-by-letter prefix/substring search (0ms latency)
+  /// Offline instant places directory removed; returns empty so live APIs are used.
   List<LocationResult> quickLocalSearch(
     String query, {
     double? originLat,
     double? originLng,
   }) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-
-    final List<({LocationResult item, int rank})> matches = [];
-    for (final p in _instantPlacesCatalog) {
-      final t = p.title.toLowerCase();
-      final s = p.subtitle.toLowerCase();
-      int? rank;
-      if (t.startsWith(q)) {
-        rank = 0;
-      } else if (t.split(RegExp(r'[\s,-]+')).any((w) => w.startsWith(q))) {
-        rank = 1;
-      } else if (t.contains(q)) {
-        rank = 2;
-      } else if (s.startsWith(q) || s.contains(q)) {
-        rank = 3;
-      }
-      if (rank != null) {
-        final distKm = (originLat != null && originLng != null)
-            ? calculateDistanceKm(originLat, originLng, p.lat, p.lng)
-            : null;
-        matches.add((
-          rank: rank,
-          item: LocationResult(
-            title: p.title,
-            subtitle: p.subtitle,
-            latitude: p.lat,
-            longitude: p.lng,
-            distanceKm: distKm,
-          ),
-        ));
-      }
-    }
-
-    matches.sort((a, b) {
-      final r = a.rank.compareTo(b.rank);
-      if (r != 0) return r;
-      return a.item.title.compareTo(b.item.title);
-    });
-
-    return matches.map((m) => m.item).toList();
+    return const [];
   }
 
   /// Places Search Autocomplete with optional origin distance, city filter, and extended results
@@ -713,7 +321,7 @@ class RideLocationService {
               final lat = (coords[1] as num).toDouble();
               final name = props['name']?.toString().trim() ?? '';
               if (name.isEmpty) continue;
-              final subParts = <String>[
+              final subParts = <String>{
                 if (props['district'] != null &&
                     props['district'].toString().trim() != name)
                   props['district'].toString().trim(),
@@ -725,7 +333,7 @@ class RideLocationService {
                   props['state'].toString().trim(),
                 if (props['country'] != null)
                   props['country'].toString().trim(),
-              ].toSet().toList();
+              }.toList();
               final distKm = (originLat != null && originLng != null)
                   ? calculateDistanceKm(originLat, originLng, lat, lng)
                   : null;
@@ -919,50 +527,6 @@ class RideLocationService {
     return null;
   }
 
-  /// Regional human-readable fallback when offline - NEVER shows raw coordinates
-  static ({String title, String subtitle}) _getRegionFallback(
-      double lat, double lng) {
-    if (lat >= 9.98 && lat <= 10.06 && lng >= 76.33 && lng <= 76.42) {
-      return (title: 'Kakkanad', subtitle: 'Keralam');
-    }
-    if (lat >= 9.85 && lat <= 10.15 && lng >= 76.15 && lng <= 76.45) {
-      return (title: 'Kochi Area', subtitle: 'Ernakulam, Kerala');
-    }
-    if (lat >= 8.40 && lat <= 8.65 && lng >= 76.80 && lng <= 77.05) {
-      return (title: 'Thiruvananthapuram', subtitle: 'Kerala');
-    }
-    if (lat >= 11.15 && lat <= 11.35 && lng >= 75.70 && lng <= 75.90) {
-      return (title: 'Kozhikode', subtitle: 'Kerala');
-    }
-    if (lat >= 10.45 && lat <= 10.60 && lng >= 76.15 && lng <= 76.30) {
-      return (title: 'Thrissur', subtitle: 'Kerala');
-    }
-    if (lat >= 11.70 && lat <= 12.10 && lng >= 75.25 && lng <= 75.80) {
-      return (title: 'Kannur', subtitle: 'Kerala');
-    }
-    if (lat >= 12.80 && lat <= 13.15 && lng >= 77.45 && lng <= 77.75) {
-      return (title: 'Bengaluru City', subtitle: 'Karnataka');
-    }
-    if (lat >= 12.90 && lat <= 13.20 && lng >= 80.10 && lng <= 80.35) {
-      return (title: 'Chennai City', subtitle: 'Tamil Nadu');
-    }
-    if (lat >= 18.90 && lat <= 19.30 && lng >= 72.75 && lng <= 73.05) {
-      return (title: 'Mumbai City', subtitle: 'Maharashtra');
-    }
-    if (lat >= 28.40 && lat <= 28.90 && lng >= 76.90 && lng <= 77.40) {
-      return (title: 'New Delhi Region', subtitle: 'Delhi NCR');
-    }
-    // Kerala wide fallback
-    if (lat >= 8.15 && lat <= 12.85 && lng >= 74.85 && lng <= 77.50) {
-      return (title: 'Kerala', subtitle: 'India');
-    }
-    // India wide fallback
-    if (lat >= 6.0 && lat <= 37.0 && lng >= 68.0 && lng <= 97.5) {
-      return (title: 'Location in India', subtitle: 'India');
-    }
-    return (title: 'Current Spot', subtitle: 'Map Location');
-  }
-
   /// Multi-tier Reverse Geocoder: Native Device Placemark -> Google Maps API -> OpenStreetMap Nominatim
   Future<LocationResult?> reverseGeocode(double lat, double lng) async {
     // 1. Tier 1: Device Native Geocoder (Uses Android/iOS native system geocoding without requiring API keys)
@@ -1042,22 +606,6 @@ class RideLocationService {
             !title.contains(postal) &&
             !subParts.contains(postal)) {
           subParts.add(postal);
-        }
-
-        if (locality.isEmpty && subAdmin.isEmpty && admin.isEmpty) {
-          final fallback = _getRegionFallback(lat, lng);
-          if (RegExp(r'^[0-9A-Za-z/\-]{1,4}$').hasMatch(title)) {
-            title = fallback.title;
-          }
-          if (!subParts.contains(fallback.title) && title != fallback.title) {
-            subParts.insert(0, fallback.title);
-          }
-          if (!subParts.contains(fallback.subtitle)) {
-            subParts.insert(
-              subParts.isNotEmpty ? subParts.length - 1 : 0,
-              fallback.subtitle,
-            );
-          }
         }
 
         if (title.isNotEmpty) {
@@ -1212,14 +760,7 @@ class RideLocationService {
       }
     }
 
-    // 4. Tier 4: Regional Geographic Fallback (Human-readable, NEVER coordinates)
-    final fallback = _getRegionFallback(lat, lng);
-    return LocationResult(
-      title: fallback.title,
-      subtitle: fallback.subtitle,
-      latitude: lat,
-      longitude: lng,
-    );
+    return null;
   }
 
   /// Distance calculation using haversine formula
@@ -1248,7 +789,7 @@ class RideLocationService {
   Future<LocationResult?> getCurrentClientLocation() async {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {}
+      if (!serviceEnabled) return null;
 
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -1296,14 +837,7 @@ class RideLocationService {
               longitude: position.longitude,
             );
           }
-          final fallback =
-              _getRegionFallback(position.latitude, position.longitude);
-          return LocationResult(
-            title: fallback.title,
-            subtitle: fallback.subtitle,
-            latitude: position.latitude,
-            longitude: position.longitude,
-          );
+          return null;
         }
       }
     } catch (_) {}

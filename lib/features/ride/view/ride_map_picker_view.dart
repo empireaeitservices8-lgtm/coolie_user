@@ -109,6 +109,19 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     }
   }
 
+  void _showLocationError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFEF4444),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
   void _onMapTappedDirectly(LatLng pos) async {
     setState(() {
       _isLoadingAddress = true;
@@ -128,7 +141,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
     final res =
         await _locationService.reverseGeocode(pos.latitude, pos.longitude);
-    if (mounted && res != null) {
+    if (!mounted) return;
+    if (res != null) {
       setState(() {
         _isLoadingAddress = false;
         if (_isSelectingPickup) {
@@ -140,6 +154,21 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
         }
       });
       _updateRoadRoute();
+    } else {
+      setState(() {
+        _isLoadingAddress = false;
+        if (_isSelectingPickup) {
+          _hasPickupLocation = false;
+          _pickupTitle = '';
+          _pickupSubtitle = '';
+        } else {
+          _hasDropLocation = false;
+          _dropTitle = '';
+          _dropSubtitle = '';
+        }
+      });
+      _showLocationError(
+          'Unable to fetch address for this spot. Please check your internet connection.');
     }
   }
 
@@ -282,7 +311,19 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     } else if (mounted) {
       setState(() {
         _isLoadingAddress = false;
+        if (_pickupTitle == 'Locating current spot...' ||
+            _pickupTitle == 'Locating pickup spot...') {
+          _pickupTitle = '';
+          _pickupSubtitle = '';
+          _hasPickupLocation = false;
+        }
       });
+      if (widget.isPickup &&
+          (widget.initialPickupAddress == null ||
+              widget.initialPickupAddress!.isEmpty)) {
+        _showLocationError(
+            'Unable to fetch current location. Please check GPS & internet connection.');
+      }
     }
   }
 
@@ -301,7 +342,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     required double lng,
   }) async {
     final res = await _locationService.reverseGeocode(lat, lng);
-    if (mounted && res != null) {
+    if (!mounted) return;
+    if (res != null) {
       setState(() {
         if (isPickup) {
           _pickupTitle = res.title;
@@ -312,6 +354,16 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
         }
       });
       _updateRoadRoute();
+    } else {
+      setState(() {
+        if (isPickup && _pickupTitle == 'Locating pickup spot...') {
+          _pickupTitle = '';
+          _hasPickupLocation = false;
+        } else if (!isPickup && _dropTitle == 'Selecting destination...') {
+          _dropTitle = '';
+          _hasDropLocation = false;
+        }
+      });
     }
   }
 
@@ -540,30 +592,53 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
             _dropTitle = res.title;
             _dropSubtitle = res.subtitle;
           }
+        } else {
+          if (_isSelectingPickup) {
+            _hasPickupLocation = false;
+            _pickupTitle = '';
+            _pickupSubtitle = '';
+          } else {
+            _hasDropLocation = false;
+            _dropTitle = '';
+            _dropSubtitle = '';
+          }
         }
       });
-      _updateRoadRoute();
+      if (res != null) {
+        _updateRoadRoute();
+      } else {
+        _showLocationError(
+            'Unable to fetch address for this spot. Please check your internet connection.');
+      }
     }
   }
 
   void _resetToCurrentLocation() async {
+    final prevTitle = _pickupTitle;
     setState(() {
       _isLoadingAddress = true;
       _pickupTitle = 'Locating current spot...';
     });
 
     final clientLoc = await _locationService.getCurrentClientLocation();
-    LatLng target = _defaultCurrentLocation;
-    String title = 'Current Spot';
-    String sub = '';
+    if (!mounted) return;
 
-    if (clientLoc != null) {
-      target = LatLng(clientLoc.latitude, clientLoc.longitude);
-      title = clientLoc.title.isNotEmpty ? clientLoc.title : 'Current Spot';
-      sub = clientLoc.subtitle;
+    if (clientLoc == null) {
+      setState(() {
+        _isLoadingAddress = false;
+        _pickupTitle = prevTitle == 'Locating current spot...' ? '' : prevTitle;
+        if (_pickupTitle.isEmpty) {
+          _hasPickupLocation = false;
+        }
+      });
+      _showLocationError(
+          'Unable to fetch current location. Please check GPS & internet connection.');
+      return;
     }
 
-    if (!mounted) return;
+    final target = LatLng(clientLoc.latitude, clientLoc.longitude);
+    final title = clientLoc.title;
+    final sub = clientLoc.subtitle;
 
     setState(() {
       _isLoadingAddress = false;
@@ -586,13 +661,23 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
   void _confirmSelection() {
     if (widget.singleLocationOnly) {
+      if (!_hasPickupLocation || _pickupTitle.trim().isEmpty) {
+        _showLocationError('Unable to confirm location. Please select a valid spot.');
+        return;
+      }
       final pickupResult = LocationResult(
-        title: _pickupTitle.isNotEmpty ? _pickupTitle : 'Current Location',
+        title: _pickupTitle,
         subtitle: _pickupSubtitle,
         latitude: _pickupLat,
         longitude: _pickupLng,
       );
       Navigator.pop(context, pickupResult);
+      return;
+    }
+
+    if (_isSelectingPickup &&
+        (!_hasPickupLocation || _pickupTitle.trim().isEmpty)) {
+      _showLocationError('Please select or search your pickup location');
       return;
     }
 

@@ -40,8 +40,18 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
     try {
       final dt = DateTime.parse(raw).toLocal();
       const months = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
       ];
       final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
       final minute = dt.minute.toString().padLeft(2, '0');
@@ -124,7 +134,8 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
         final pickup = (b['pickup_address'] ?? '').toString().toLowerCase();
         final drop = (b['delivery_address'] ?? '').toString().toLowerCase();
         final goods = (b['goods_category'] ?? '').toString().toLowerCase();
-        final contact = (b['pickup_contact_person'] ?? '').toString().toLowerCase();
+        final contact =
+            (b['pickup_contact_person'] ?? '').toString().toLowerCase();
         final receiver = (b['receiver_name'] ?? '').toString().toLowerCase();
 
         return id.contains(query) ||
@@ -199,131 +210,133 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
           child: Container(color: const Color(0xFFF1F5F9), height: 1),
         ),
       ),
-        body: Consumer<PorterViewModel>(
-          builder: (context, vm, child) {
-            final allBookings = vm.myBookings;
-            final filtered = _filterBookings(allBookings);
+      body: Consumer<PorterViewModel>(
+        builder: (context, vm, child) {
+          final allBookings = vm.myBookings;
+          final filtered = _filterBookings(allBookings);
 
-            final activeCount = allBookings.where((b) {
-              final s = (b['status'] ?? '').toString().toLowerCase();
-              return s != 'delivered' && s != 'cancelled';
-            }).length;
-            final deliveredCount = allBookings.where((b) {
-              final s = (b['status'] ?? '').toString().toLowerCase();
-              return s == 'delivered';
-            }).length;
+          final activeCount = allBookings.where((b) {
+            final s = (b['status'] ?? '').toString().toLowerCase();
+            return s != 'delivered' && s != 'cancelled';
+          }).length;
+          final deliveredCount = allBookings.where((b) {
+            final s = (b['status'] ?? '').toString().toLowerCase();
+            return s == 'delivered';
+          }).length;
 
-            return Column(
-              children: [
-                // Top Search & Filter Bar
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    children: [
-                      // Search field
-                      Container(
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(12),
+          return Column(
+            children: [
+              // Top Search & Filter Bar
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  children: [
+                    // Search field
+                    Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (val) {
+                          setState(() {
+                            _searchQuery = val.trim();
+                          });
+                        },
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: CooliColors.textDark,
+                          fontWeight: FontWeight.w500,
                         ),
-                        child: TextField(
-                          controller: _searchCtrl,
-                          onChanged: (val) {
-                            setState(() {
-                              _searchQuery = val.trim();
-                            });
-                          },
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: CooliColors.textDark,
-                            fontWeight: FontWeight.w500,
+                        decoration: InputDecoration(
+                          hintText: 'Search by ID, location, or goods...',
+                          hintStyle: const TextStyle(
+                            fontSize: 13,
+                            color: CooliColors.textMuted,
                           ),
-                          decoration: InputDecoration(
-                            hintText: 'Search by ID, location, or goods...',
-                            hintStyle: const TextStyle(
-                              fontSize: 13,
-                              color: CooliColors.textMuted,
-                            ),
-                            prefixIcon: const Icon(
-                              Icons.search_rounded,
-                              size: 20,
-                              color: CooliColors.textMuted,
-                            ),
-                            suffixIcon: _searchQuery.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear_rounded, size: 18),
-                                    onPressed: () {
-                                      _searchCtrl.clear();
-                                      setState(() {
-                                        _searchQuery = '';
-                                      });
-                                    },
-                                  )
-                                : null,
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 20,
+                            color: CooliColors.textMuted,
                           ),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon:
+                                      const Icon(Icons.clear_rounded, size: 18),
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() {
+                                      _searchQuery = '';
+                                    });
+                                  },
+                                )
+                              : null,
+                          border: InputBorder.none,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                    ),
+                    const SizedBox(height: 12),
 
-                      // Filter chips
-                      Row(
-                        children: [
-                          _buildFilterTab(
-                            title: 'All (${allBookings.length})',
-                            key: 'all',
-                          ),
-                          const SizedBox(width: 8),
-                          _buildFilterTab(
-                            title: 'Active ($activeCount)',
-                            key: 'active',
-                          ),
-                          const SizedBox(width: 8),
-                          _buildFilterTab(
-                            title: 'Delivered ($deliveredCount)',
-                            key: 'delivered',
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    // Filter chips
+                    Row(
+                      children: [
+                        _buildFilterTab(
+                          title: 'All (${allBookings.length})',
+                          key: 'all',
+                        ),
+                        const SizedBox(width: 8),
+                        _buildFilterTab(
+                          title: 'Active ($activeCount)',
+                          key: 'active',
+                        ),
+                        const SizedBox(width: 8),
+                        _buildFilterTab(
+                          title: 'Delivered ($deliveredCount)',
+                          key: 'delivered',
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
+              ),
 
-                // Main Content
-                Expanded(
-                  child: vm.isLoadingBookings
-                      ? _buildLoadingState()
-                      : vm.bookingsError != null
-                          ? _buildErrorState(vm)
-                          : filtered.isEmpty
-                              ? _buildEmptyState()
-                              : RefreshIndicator(
-                                  color: CooliColors.primary,
-                                  onRefresh: () => vm.fetchMyBookings(),
-                                  child: ListView.separated(
-                                    physics: const AlwaysScrollableScrollPhysics(
-                                      parent: BouncingScrollPhysics(),
-                                    ),
-                                    padding: const EdgeInsets.all(16),
-                                    itemCount: filtered.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(height: 14),
-                                    itemBuilder: (context, index) {
-                                      return _buildBookingCard(
-                                          filtered[index], vm);
-                                    },
+              // Main Content
+              Expanded(
+                child: vm.isLoadingBookings
+                    ? _buildLoadingState()
+                    : vm.bookingsError != null
+                        ? _buildErrorState(vm)
+                        : filtered.isEmpty
+                            ? _buildEmptyState()
+                            : RefreshIndicator(
+                                color: CooliColors.primary,
+                                onRefresh: () => vm.fetchMyBookings(),
+                                child: ListView.separated(
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: BouncingScrollPhysics(),
                                   ),
+                                  padding: const EdgeInsets.all(16),
+                                  itemCount: filtered.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 14),
+                                  itemBuilder: (context, index) {
+                                    return _buildBookingCard(
+                                        filtered[index], vm);
+                                  },
                                 ),
-                ),
-              ],
-            );
-          },
-        ),
-      );
-    }
+                              ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 
   Widget _buildFilterTab({required String title, required String key}) {
     final isSelected = _selectedFilter == key;
@@ -382,7 +395,9 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
       final dist = distRaw is num
           ? distRaw.toDouble()
           : (double.tryParse(distRaw?.toString() ?? '') ?? 5.0);
-      final vMatch = vm.vehicles.where((v) => v.id == vehicleTypeId?.toString()).firstOrNull;
+      final vMatch = vm.vehicles
+          .where((v) => v.id == vehicleTypeId?.toString())
+          .firstOrNull;
       final base = vMatch?.basePrice ?? 300.0;
       final perKm = vMatch?.perKmRate ?? 15.0;
       fareNum = base + (dist * perKm);
@@ -549,7 +564,8 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
                         approximateWeight != '0.00')
                       _buildPillTag(
                         icon: Icons.scale_outlined,
-                        label: '${double.tryParse(approximateWeight)?.toStringAsFixed(0) ?? approximateWeight} kg',
+                        label:
+                            '${double.tryParse(approximateWeight)?.toStringAsFixed(0) ?? approximateWeight} kg',
                         color: const Color(0xFF0F172A),
                         bg: const Color(0xFFF1F5F9),
                       ),
@@ -611,7 +627,8 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
+                            color:
+                                const Color(0xFF4F46E5).withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -670,7 +687,8 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0xFF10B981).withValues(alpha: 0.2),
-                    border: Border.all(color: const Color(0xFF10B981), width: 2),
+                    border:
+                        Border.all(color: const Color(0xFF10B981), width: 2),
                   ),
                   child: Center(
                     child: Container(
@@ -717,7 +735,9 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
                 ],
               ),
             ),
-            if (distanceKm != null && distanceKm.isNotEmpty && distanceKm != 'null')
+            if (distanceKm != null &&
+                distanceKm.isNotEmpty &&
+                distanceKm != 'null')
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -894,7 +914,8 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: CooliColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -956,7 +977,8 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: CooliColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),

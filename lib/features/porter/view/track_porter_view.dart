@@ -1,4 +1,6 @@
+import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/utils/cooli_theme.dart';
@@ -33,7 +35,9 @@ class _TrackPorterViewState extends State<TrackPorterView> {
 
       final bId = widget.bookingId ??
           initialMap?['id']?.toString() ??
-          (routeArgs is String || routeArgs is int ? routeArgs.toString() : null);
+          (routeArgs is String || routeArgs is int
+              ? routeArgs.toString()
+              : null);
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -52,8 +56,18 @@ class _TrackPorterViewState extends State<TrackPorterView> {
     try {
       final dt = DateTime.parse(raw).toLocal();
       const months = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
       ];
       final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
       final minute = dt.minute.toString().padLeft(2, '0');
@@ -89,16 +103,23 @@ class _TrackPorterViewState extends State<TrackPorterView> {
       builder: (context, vm, child) {
         final bookingData = vm.activeBooking ?? widget.booking ?? {};
         final isLoading = vm.isLoadingBookingDetails;
-        final bookingId = bookingData['id']?.toString() ?? widget.bookingId ?? '--';
+        final bookingId =
+            bookingData['id']?.toString() ?? widget.bookingId ?? '--';
         final status = (bookingData['status'] ?? 'pending').toString();
         final pickupAddress = bookingData['pickup_address']?.toString() ?? '--';
-        final deliveryAddress = bookingData['delivery_address']?.toString() ?? '--';
-        final pickupContact = bookingData['pickup_contact_person']?.toString() ?? '--';
-        final pickupPhone = bookingData['pickup_mobile_number']?.toString() ?? '--';
-        final pickupInstructions = bookingData['pickup_instructions']?.toString();
+        final deliveryAddress =
+            bookingData['delivery_address']?.toString() ?? '--';
+        final pickupContact =
+            bookingData['pickup_contact_person']?.toString() ?? '--';
+        final pickupPhone =
+            bookingData['pickup_mobile_number']?.toString() ?? '--';
+        final pickupInstructions =
+            bookingData['pickup_instructions']?.toString();
         final receiverName = bookingData['receiver_name']?.toString() ?? '--';
-        final receiverPhone = bookingData['receiver_mobile_number']?.toString() ?? '--';
-        final deliveryInstructions = bookingData['delivery_instructions']?.toString();
+        final receiverPhone =
+            bookingData['receiver_mobile_number']?.toString() ?? '--';
+        final deliveryInstructions =
+            bookingData['delivery_instructions']?.toString();
 
         final vehicleType = bookingData['vehicle_name']?.toString() ??
             bookingData['vehicle_type_name']?.toString() ??
@@ -108,10 +129,12 @@ class _TrackPorterViewState extends State<TrackPorterView> {
         final goodsCategory = bookingData['goods_category']?.toString() ?? '--';
         final approxWeight = bookingData['approximate_weight']?.toString();
         final numberOfItems = bookingData['number_of_items']?.toString();
-        final specialInstructions = bookingData['special_instructions']?.toString();
+        final specialInstructions =
+            bookingData['special_instructions']?.toString();
         final distanceKm = bookingData['distance_km']?.toString();
 
-        final rawFare = bookingData['final_fare'] ?? bookingData['estimated_fare'];
+        final rawFare =
+            bookingData['final_fare'] ?? bookingData['estimated_fare'];
         double? fareNum;
         if (rawFare != null) {
           fareNum = double.tryParse(rawFare.toString());
@@ -120,22 +143,54 @@ class _TrackPorterViewState extends State<TrackPorterView> {
           final distRaw = bookingData['distance_km'];
           final dist = distRaw is num
               ? distRaw.toDouble()
-              : (double.tryParse(distRaw?.toString() ?? '') ?? 5.0);
-          final vMatch = vm.vehicles.where((v) => v.id == bookingData['vehicle_type']?.toString()).firstOrNull;
-          final base = vMatch?.basePrice ?? 300.0;
-          final perKm = vMatch?.perKmRate ?? 15.0;
+              : (double.tryParse(distRaw?.toString() ?? '') ?? 0.0);
+          final vMatch = vm.vehicles
+              .where((v) => v.id == bookingData['vehicle_type']?.toString())
+              .firstOrNull;
+          final base = vMatch?.basePrice ?? 0.0;
+          final perKm = vMatch?.perKmRate ?? 0.0;
           fareNum = base + (dist * perKm);
         }
         final fareStr = '₹${fareNum.toStringAsFixed(0)}';
 
-        final scheduledTime = _formatDateTime(bookingData['scheduled_pickup_time']?.toString());
-        final actualPickupTime = _formatDateTime(bookingData['actual_pickup_time']?.toString());
-        final deliveryTime = _formatDateTime(bookingData['delivery_time']?.toString());
-        final createdAt = _formatDateTime(bookingData['created_at']?.toString());
-        final updatedAt = _formatDateTime(bookingData['updated_at']?.toString());
+        final scheduledTime =
+            _formatDateTime(bookingData['scheduled_pickup_time']?.toString());
+        final actualPickupTime =
+            _formatDateTime(bookingData['actual_pickup_time']?.toString());
+        final deliveryTime =
+            _formatDateTime(bookingData['delivery_time']?.toString());
+        final createdAt =
+            _formatDateTime(bookingData['created_at']?.toString());
+        final updatedAt =
+            _formatDateTime(bookingData['updated_at']?.toString());
 
         final loadingReq = bookingData['loading_requirement'] == true;
         final unloadingReq = bookingData['unloading_requirement'] == true;
+
+        String? firstNonEmpty(List<dynamic> candidates) {
+          for (final c in candidates) {
+            final s = c?.toString().trim();
+            if (s != null && s.isNotEmpty && s.toLowerCase() != 'null') {
+              return s;
+            }
+          }
+          return null;
+        }
+
+        final deliveryOtp = firstNonEmpty([
+          bookingData['delivery_pin'],
+          bookingData['receiver_pin'],
+          bookingData['deliveryPin'],
+          bookingData['receiverPin'],
+          bookingData['delivery_otp'],
+          bookingData['deliveryOtp'],
+          bookingData['pod_otp'],
+          bookingData['POD_otp'],
+          bookingData['otp_code'],
+          bookingData['otp'],
+        ]);
+        final hasDeliveryOtp = deliveryOtp != null;
+        final statusLower = status.toLowerCase();
 
         final steps = [
           {
@@ -174,7 +229,9 @@ class _TrackPorterViewState extends State<TrackPorterView> {
             'title': 'Delivered',
             'subtitle': deliveryTime != '--'
                 ? 'Delivered at $deliveryTime'
-                : (status == 'delivered' ? 'Completed' : 'Expected destination arrival'),
+                : (status == 'delivered'
+                    ? 'Completed'
+                    : 'Expected destination arrival'),
             'done': status == 'delivered',
             'icon': Icons.where_to_vote_rounded,
           },
@@ -185,11 +242,7 @@ class _TrackPorterViewState extends State<TrackPorterView> {
           appBar: AppBar(
             backgroundColor: Colors.white,
             elevation: 0,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                  color: CooliColors.textDark, size: 20),
-              onPressed: () => Navigator.maybePop(context),
-            ),
+            automaticallyImplyLeading: false,
             title: Column(
               children: [
                 const Text(
@@ -219,14 +272,18 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(CooliColors.primary),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                              CooliColors.primary),
                         ),
                       )
-                    : const Icon(Icons.refresh_rounded, color: CooliColors.primary),
+                    : const Icon(Icons.refresh_rounded,
+                        color: CooliColors.primary),
                 tooltip: 'Refresh Status',
                 onPressed: () {
                   if (bookingId != '--') {
-                    context.read<PorterViewModel>().fetchBookingDetails(bookingId);
+                    context
+                        .read<PorterViewModel>()
+                        .fetchBookingDetails(bookingId);
                   }
                 },
               ),
@@ -240,7 +297,9 @@ class _TrackPorterViewState extends State<TrackPorterView> {
             color: CooliColors.primary,
             onRefresh: () async {
               if (bookingId != '--') {
-                await context.read<PorterViewModel>().fetchBookingDetails(bookingId);
+                await context
+                    .read<PorterViewModel>()
+                    .fetchBookingDetails(bookingId);
               }
             },
             child: SingleChildScrollView(
@@ -254,7 +313,8 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                   // Top Status Hero Banner
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
@@ -264,7 +324,8 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
+                          color:
+                              const Color(0xFF4F46E5).withValues(alpha: 0.25),
                           blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),
@@ -310,13 +371,13 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                           ),
                         ),
                         Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
-                            border:
-                                Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3)),
                           ),
                           child: Text(
                             status.toUpperCase(),
@@ -331,6 +392,195 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                       ],
                     ),
                   ),
+                  // if (hasDeliveryOtp && statusLower != 'cancelled') ...[
+                  //   const SizedBox(height: 12),
+                  //   Container(
+                  //     width: double.infinity,
+                  //     padding: const EdgeInsets.symmetric(
+                  //         horizontal: 16, vertical: 14),
+                  //     decoration: BoxDecoration(
+                  //       gradient: const LinearGradient(
+                  //         colors: [Color(0xFF059669), Color(0xFF10B981)],
+                  //         begin: Alignment.centerLeft,
+                  //         end: Alignment.centerRight,
+                  //       ),
+                  //       borderRadius: BorderRadius.circular(18),
+                  //       boxShadow: [
+                  //         BoxShadow(
+                  //           color: const Color(0xFF059669)
+                  //               .withValues(alpha: 0.25),
+                  //           blurRadius: 14,
+                  //           offset: const Offset(0, 4),
+                  //         ),
+                  //       ],
+                  //     ),
+                  //     child: Row(
+                  //       children: [
+                  //         Container(
+                  //           padding: const EdgeInsets.all(10),
+                  //           decoration: BoxDecoration(
+                  //             color: Colors.white.withValues(alpha: 0.2),
+                  //             borderRadius: BorderRadius.circular(12),
+                  //           ),
+                  //           child: const Icon(
+                  //             Icons.verified_user_rounded,
+                  //             color: Colors.white,
+                  //             size: 22,
+                  //           ),
+                  //         ),
+                  //         const SizedBox(width: 12),
+                  //         Expanded(
+                  //           child: Column(
+                  //             crossAxisAlignment: CrossAxisAlignment.start,
+                  //             children: [
+                  //               const Text(
+                  //                 'Delivery OTP',
+                  //                 style: TextStyle(
+                  //                   color: Colors.white,
+                  //                   fontSize: 15,
+                  //                   fontWeight: FontWeight.w800,
+                  //                 ),
+                  //               ),
+                  //               const SizedBox(height: 2),
+                  //               Text(
+                  //                 statusLower == 'delivered'
+                  //                     ? 'Verified at delivery'
+                  //                     : 'Share with driver at delivery',
+                  //                 style: TextStyle(
+                  //                   color:
+                  //                       Colors.white.withValues(alpha: 0.9),
+                  //                   fontSize: 12,
+                  //                   fontWeight: FontWeight.w500,
+                  //                 ),
+                  //               ),
+                  //             ],
+                  //           ),
+                  //         ),
+                  //         GestureDetector(
+                  //           onTap: () {
+                  //             Clipboard.setData(
+                  //                 ClipboardData(text: deliveryOtp));
+                  //             ScaffoldMessenger.of(context)
+                  //               ..hideCurrentSnackBar()
+                  //               ..showSnackBar(
+                  //                 const SnackBar(
+                  //                   content: Text('Delivery OTP copied'),
+                  //                   duration: Duration(seconds: 2),
+                  //                   behavior: SnackBarBehavior.floating,
+                  //                 ),
+                  //               );
+                  //           },
+                  //           child: Container(
+                  //             padding: const EdgeInsets.symmetric(
+                  //                 horizontal: 12, vertical: 8),
+                  //             decoration: BoxDecoration(
+                  //               color: Colors.white,
+                  //               borderRadius: BorderRadius.circular(12),
+                  //             ),
+                  //             child: Row(
+                  //               mainAxisSize: MainAxisSize.min,
+                  //               children: [
+                  //                 Text(
+                  //                   deliveryOtp,
+                  //                   style: const TextStyle(
+                  //                     color: Color(0xFF065F46),
+                  //                     fontSize: 16,
+                  //                     fontWeight: FontWeight.w900,
+                  //                     letterSpacing: 2.5,
+                  //                   ),
+                  //                 ),
+                  //                 const SizedBox(width: 6),
+                  //                 const Icon(
+                  //                   Icons.copy_rounded,
+                  //                   size: 14,
+                  //                   color: Color(0xFF059669),
+                  //                 ),
+                  //               ],
+                  //             ),
+                  //           ),
+                  //         ),
+                  //       ],
+                  //     ),
+                  //   ),
+                  // ] else if (statusLower != 'cancelled' &&
+                  //     statusLower != 'delivered') ...[
+                  //   const SizedBox(height: 12),
+                  //   Container(
+                  //     width: double.infinity,
+                  //     padding: const EdgeInsets.symmetric(
+                  //         horizontal: 16, vertical: 12),
+                  //     decoration: BoxDecoration(
+                  //       color: const Color(0xFFECFDF5),
+                  //       borderRadius: BorderRadius.circular(16),
+                  //       border: Border.all(
+                  //         color: const Color(0xFFA7F3D0),
+                  //       ),
+                  //     ),
+                  //     child: Row(
+                  //       children: [
+                  //         Container(
+                  //           padding: const EdgeInsets.all(8),
+                  //           decoration: BoxDecoration(
+                  //             color: const Color(0xFFD1FAE5),
+                  //             borderRadius: BorderRadius.circular(10),
+                  //           ),
+                  //           child: const Icon(
+                  //             Icons.verified_user_outlined,
+                  //             color: Color(0xFF059669),
+                  //             size: 20,
+                  //           ),
+                  //         ),
+                  //         const SizedBox(width: 12),
+                  //         Expanded(
+                  //           child: Column(
+                  //             crossAxisAlignment: CrossAxisAlignment.start,
+                  //             children: [
+                  //               const Text(
+                  //                 'Delivery OTP',
+                  //                 style: TextStyle(
+                  //                   color: Color(0xFF065F46),
+                  //                   fontSize: 14,
+                  //                   fontWeight: FontWeight.w800,
+                  //                 ),
+                  //               ),
+                  //               const SizedBox(height: 2),
+                  //               Text(
+                  //                 isLoading
+                  //                     ? 'Fetching OTP from server...'
+                  //                     : 'OTP will appear once generated',
+                  //                 style: const TextStyle(
+                  //                   color: Color(0xFF047857),
+                  //                   fontSize: 11.5,
+                  //                   fontWeight: FontWeight.w500,
+                  //                 ),
+                  //               ),
+                  //             ],
+                  //           ),
+                  //         ),
+                  //         Container(
+                  //           padding: const EdgeInsets.symmetric(
+                  //               horizontal: 10, vertical: 5),
+                  //           decoration: BoxDecoration(
+                  //             color: Colors.white,
+                  //             borderRadius: BorderRadius.circular(10),
+                  //             border: Border.all(
+                  //               color: const Color(0xFFA7F3D0),
+                  //             ),
+                  //           ),
+                  //           child: Text(
+                  //             isLoading ? '...' : 'PENDING',
+                  //             style: const TextStyle(
+                  //               color: Color(0xFF059669),
+                  //               fontSize: 11,
+                  //               fontWeight: FontWeight.w800,
+                  //               letterSpacing: 0.6,
+                  //             ),
+                  //           ),
+                  //         ),
+                  //       ],
+                  //     ),
+                  //   ),
+                  // ],
 
                   const SizedBox(height: 16),
 
@@ -356,13 +606,18 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                           instructions: pickupInstructions,
                         ),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 4),
                           child: Row(
                             children: [
-                              Container(width: 2, height: 26, color: const Color(0xFFCBD5E1)),
+                              Container(
+                                  width: 2,
+                                  height: 26,
+                                  color: const Color(0xFFCBD5E1)),
                               const SizedBox(width: 12),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(6),
@@ -428,242 +683,276 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                             final isDone = step['done'] as bool;
                             final isLast = index == steps.length - 1;
                             final isActive = !isDone &&
-                                (index == 0 || (steps[index - 1]['done'] as bool));
+                                (index == 0 ||
+                                    (steps[index - 1]['done'] as bool));
 
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Column(
-                              children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: isDone
-                                        ? const Color(0xFF4F46E5)
-                                        : isActive
-                                            ? const Color(0xFFEEF2FF)
-                                            : CooliColors.surfaceAlt,
-                                    border: Border.all(
-                                      color: isDone
-                                          ? const Color(0xFF4F46E5)
-                                          : isActive
-                                              ? const Color(0xFF4F46E5)
-                                              : CooliColors.border,
-                                      width: isActive ? 2 : 1.5,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: isDone
-                                        ? const Icon(Icons.check_rounded,
-                                            size: 16, color: Colors.white)
-                                        : isActive
-                                            ? Container(
-                                                width: 10,
-                                                height: 10,
-                                                decoration: const BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: Color(0xFF4F46E5),
-                                                ),
-                                              )
-                                            : null,
-                                  ),
-                                ),
-                                if (!isLast)
-                                  Container(
-                                    width: 2,
-                                    height: 52,
-                                    color: isDone
-                                        ? const Color(0xFF4F46E5)
-                                        : CooliColors.border,
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 5),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      step['title'] as String,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDone || isActive
-                                            ? CooliColors.textDark
-                                            : CooliColors.textMuted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      step['subtitle'] as String,
-                                      style: TextStyle(
-                                        fontSize: 11,
+                                    Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
                                         color: isDone
                                             ? const Color(0xFF4F46E5)
-                                            : CooliColors.textMuted,
-                                        fontWeight: isDone
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
+                                            : isActive
+                                                ? const Color(0xFFEEF2FF)
+                                                : CooliColors.surfaceAlt,
+                                        border: Border.all(
+                                          color: isDone
+                                              ? const Color(0xFF4F46E5)
+                                              : isActive
+                                                  ? const Color(0xFF4F46E5)
+                                                  : CooliColors.border,
+                                          width: isActive ? 2 : 1.5,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: isDone
+                                            ? const Icon(Icons.check_rounded,
+                                                size: 16, color: Colors.white)
+                                            : isActive
+                                                ? Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    decoration:
+                                                        const BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      color: Color(0xFF4F46E5),
+                                                    ),
+                                                  )
+                                                : null,
                                       ),
                                     ),
-                                    if (!isLast) const SizedBox(height: 28),
+                                    if (!isLast)
+                                      Container(
+                                        width: 2,
+                                        height: 52,
+                                        color: isDone
+                                            ? const Color(0xFF4F46E5)
+                                            : CooliColors.border,
+                                      ),
                                   ],
                                 ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 5),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          step['title'] as String,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: isDone || isActive
+                                                ? CooliColors.textDark
+                                                : CooliColors.textMuted,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          step['subtitle'] as String,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: isDone
+                                                ? const Color(0xFF4F46E5)
+                                                : CooliColors.textMuted,
+                                            fontWeight: isDone
+                                                ? FontWeight.w600
+                                                : FontWeight.w400,
+                                          ),
+                                        ),
+                                        if (!isLast) const SizedBox(height: 28),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Goods Details Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: CooliShadows.card,
+                      border: Border.all(color: CooliColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.inventory_2_rounded,
+                                size: 18, color: CooliColors.primary),
+                            SizedBox(width: 8),
+                            Text(
+                              'Goods Information',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: CooliColors.textDark,
+                                letterSpacing: -0.2,
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildDetailRow('Category', goodsCategory),
+                        if (numberOfItems != null && numberOfItems.isNotEmpty)
+                          _buildDetailRow('Quantity', '$numberOfItems items'),
+                        if (approxWeight != null &&
+                            approxWeight.isNotEmpty &&
+                            approxWeight != '0' &&
+                            approxWeight != '0.00')
+                          _buildDetailRow('Approximate Weight',
+                              '${double.tryParse(approxWeight)?.toStringAsFixed(1) ?? approxWeight} kg'),
+                        _buildDetailRow(
+                          'Helpers Requested',
+                          [
+                            if (loadingReq) 'Loading',
+                            if (unloadingReq) 'Unloading',
+                            if (!loadingReq && !unloadingReq) 'None',
+                          ].join(', '),
+                        ),
+                        if (specialInstructions != null &&
+                            specialInstructions.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: const Color(0xFFF59E0B)
+                                        .withValues(alpha: 0.3)),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.info_outline_rounded,
+                                      size: 16, color: Color(0xFFD97706)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Note: $specialInstructions',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Booking & Fare Summary Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: CooliShadows.card,
+                      border: Border.all(color: CooliColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.receipt_long_rounded,
+                                size: 18, color: CooliColors.primary),
+                            SizedBox(width: 8),
+                            Text(
+                              'Fare & Details Summary',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: CooliColors.textDark,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildDetailRow('Vehicle Type', vehicleType),
+                        _buildDetailRow(
+                          'Distance',
+                          distanceKm != null && distanceKm != 'null'
+                              ? '$distanceKm km'
+                              : '--',
+                        ),
+                        _buildDetailRow('Estimated Fare', fareStr),
+                        if (bookingData['final_fare'] != null)
+                          _buildDetailRow(
+                              'Final Fare', '₹${bookingData['final_fare']}'),
+                        _buildDetailRow('Booked At', createdAt),
+                        if (updatedAt != '--' && updatedAt != createdAt)
+                          _buildDetailRow('Last Updated', updatedAt),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          MainNavigationView.routeName,
+                          (route) => false,
                         );
                       },
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Goods Details Card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: CooliShadows.card,
-                  border: Border.all(color: CooliColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.inventory_2_rounded,
-                            size: 18, color: CooliColors.primary),
-                        SizedBox(width: 8),
-                        Text(
-                          'Goods Information',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: CooliColors.textDark,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _buildDetailRow('Category', goodsCategory),
-                    if (numberOfItems != null && numberOfItems.isNotEmpty)
-                      _buildDetailRow('Quantity', '$numberOfItems items'),
-                    if (approxWeight != null &&
-                        approxWeight.isNotEmpty &&
-                        approxWeight != '0' &&
-                        approxWeight != '0.00')
-                      _buildDetailRow('Approximate Weight',
-                          '${double.tryParse(approxWeight)?.toStringAsFixed(1) ?? approxWeight} kg'),
-                    _buildDetailRow(
-                      'Helpers Requested',
-                      [
-                        if (loadingReq) 'Loading',
-                        if (unloadingReq) 'Unloading',
-                        if (!loadingReq && !unloadingReq) 'None',
-                      ].join(', '),
-                    ),
-                    if (specialInstructions != null &&
-                        specialInstructions.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.info_outline_rounded,
-                                  size: 16, color: Color(0xFFD97706)),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Note: $specialInstructions',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF92400E),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: CooliColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Booking & Fare Summary Card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: CooliShadows.card,
-                  border: Border.all(color: CooliColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.receipt_long_rounded,
-                            size: 18, color: CooliColors.primary),
-                        SizedBox(width: 8),
-                        Text(
-                          'Fare & Details Summary',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: CooliColors.textDark,
-                            letterSpacing: -0.2,
-                          ),
+                      icon: const Icon(Icons.home_rounded, size: 18),
+                      label: const Text(
+                        'Go to Home',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    _buildDetailRow('Vehicle Type', vehicleType),
-                    _buildDetailRow(
-                      'Distance',
-                      distanceKm != null && distanceKm != 'null'
-                          ? '$distanceKm km'
-                          : '--',
-                    ),
-                    _buildDetailRow('Estimated Fare', fareStr),
-                    if (bookingData['final_fare'] != null)
-                      _buildDetailRow('Final Fare', '₹${bookingData['final_fare']}'),
-                    _buildDetailRow('Booked At', createdAt),
-                    if (updatedAt != '--' && updatedAt != createdAt)
-                      _buildDetailRow('Last Updated', updatedAt),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
               ),
-
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
-  },
-);
   }
 
   Widget _buildAddressSection({
@@ -729,7 +1018,8 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(6),
