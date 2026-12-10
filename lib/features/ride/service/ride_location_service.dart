@@ -42,7 +42,7 @@ class RideMapSelectionResult {
 
 class RideLocationService {
   final Dio _dio;
-  static const String apiKey = googleMapsApiKey;
+  static final String apiKey = googleMapsApiKey;
   static const Duration _nominatimMinInterval = Duration(milliseconds: 1100);
   static const Duration _nominatimCooldownDuration = Duration(seconds: 45);
   static const int _maxCacheEntries = 60;

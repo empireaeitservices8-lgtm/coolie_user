@@ -154,7 +154,8 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
             .where((e) => e.isNotEmpty)
             .toList();
         final name = parts.isNotEmpty ? parts.first : 'Home';
-        final address = parts.length > 1 ? parts.sublist(1).join(', ') : homeTitle;
+        final address =
+            parts.length > 1 ? parts.sublist(1).join(', ') : homeTitle;
         setState(() {
           _prefSavedLocation = _SavedRideLocation(
             name: name,
@@ -342,10 +343,10 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
       } catch (_) {}
     }
 
-    final headerTitle = (rideService != null &&
-            rideService.displayName.trim().isNotEmpty)
-        ? rideService.displayName.trim()
-        : 'Ride';
+    final headerTitle =
+        (rideService != null && rideService.displayName.trim().isNotEmpty)
+            ? rideService.displayName.trim()
+            : 'Ride';
 
     final activeHomeVehicles = rideService?.vehicleTypes
             .where((v) => v.isActive)
@@ -573,47 +574,47 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
         ),
 
         // Notification Bell Icon (no Wallet)
-        Material(
-          color: _appColors.colorWhite,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: () {
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('No new ride notifications'),
-                  backgroundColor: CooliColors.textDark,
-                  behavior: SnackBarBehavior.floating,
-                  duration: const Duration(seconds: 2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              );
-            },
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: CooliColors.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Icon(
-                Icons.notifications_none_rounded,
-                color: primaryBlue,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
+        // Material(
+        //   color: _appColors.colorWhite,
+        //   shape: const CircleBorder(),
+        //   child: InkWell(
+        //     onTap: () {
+        //       ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        //       ScaffoldMessenger.of(context).showSnackBar(
+        //         SnackBar(
+        //           content: const Text('No new ride notifications'),
+        //           backgroundColor: CooliColors.textDark,
+        //           behavior: SnackBarBehavior.floating,
+        //           duration: const Duration(seconds: 2),
+        //           shape: RoundedRectangleBorder(
+        //             borderRadius: BorderRadius.circular(12),
+        //           ),
+        //         ),
+        //       );
+        //     },
+        //     customBorder: const CircleBorder(),
+        //     child: Container(
+        //       width: 42,
+        //       height: 42,
+        //       decoration: BoxDecoration(
+        //         shape: BoxShape.circle,
+        //         border: Border.all(color: CooliColors.border),
+        //         boxShadow: [
+        //           BoxShadow(
+        //             color: Colors.black.withValues(alpha: 0.04),
+        //             blurRadius: 8,
+        //             offset: const Offset(0, 2),
+        //           ),
+        //         ],
+        //       ),
+        //       child: Icon(
+        //         Icons.notifications_none_rounded,
+        //         color: primaryBlue,
+        //         size: 22,
+        //       ),
+        //     ),
+        //   ),
+        // ),
       ],
     );
   }
@@ -896,8 +897,9 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      final haloSize = (box.maxHeight * (isLargeCard ? 0.92 : 0.86))
-                          .clamp(54.0, isLargeCard ? 94.0 : 76.0);
+                      final haloSize =
+                          (box.maxHeight * (isLargeCard ? 0.92 : 0.86))
+                              .clamp(54.0, isLargeCard ? 94.0 : 76.0);
                       return Stack(
                         alignment: Alignment.center,
                         children: [

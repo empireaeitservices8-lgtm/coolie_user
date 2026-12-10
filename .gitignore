@@ -50,3 +50,7 @@ app.*.map.json
 
 # Java heap dumps
 *.hprof
+
+# Environment variables
+.env
+.env.*

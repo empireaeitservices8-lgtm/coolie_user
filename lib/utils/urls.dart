@@ -1,9 +1,9 @@
 import 'package:cooli/helpers/url_helpers.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 String urlBase = UrlHelpers.baseURL;
 
-// Google Maps API Key
-const String googleMapsApiKey = 'AIzaSyD29p1a11QGiUsbYCTM1sPBkWpkLAHITqo';
+String get googleMapsApiKey => dotenv.env['GOOGLE_MAPS_API_KEY'] ?? '';
 
 // Authentication Endpoints
 String urlRegister = "${urlBase}auth/register/";

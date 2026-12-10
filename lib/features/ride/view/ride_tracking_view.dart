@@ -7,7 +7,7 @@ import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
-import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
+
 import 'package:cooli/features/ride/service/ride_location_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -445,69 +445,69 @@ class _RideTrackingViewState extends State<RideTrackingView>
     }
   }
 
-  Future<void> _editLocation({required bool isPickup}) async {
-    final result = await Navigator.push<Object?>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RideMapPickerView(
-          isPickup: isPickup,
-          singleLocationOnly: false,
-          initialPickupAddress: _pickupTitle,
-          initialDropAddress: _dropTitle,
-          initialPickupLat: _pickupLat,
-          initialPickupLng: _pickupLng,
-          initialDropLat: _dropLat,
-          initialDropLng: _dropLng,
-        ),
-      ),
-    );
-    if (!mounted || result == null) return;
+  // Future<void> _editLocation({required bool isPickup}) async {
+  //   final result = await Navigator.push<Object?>(
+  //     context,
+  //     MaterialPageRoute(
+  //       builder: (_) => RideMapPickerView(
+  //         isPickup: isPickup,
+  //         singleLocationOnly: false,
+  //         initialPickupAddress: _pickupTitle,
+  //         initialDropAddress: _dropTitle,
+  //         initialPickupLat: _pickupLat,
+  //         initialPickupLng: _pickupLng,
+  //         initialDropLat: _dropLat,
+  //         initialDropLng: _dropLng,
+  //       ),
+  //     ),
+  //   );
+  //   if (!mounted || result == null) return;
 
-    bool updated = false;
-    if (result is RideMapSelectionResult) {
-      if (result.pickup.title.trim().isNotEmpty) {
-        _pickupTitle = result.pickup.fullAddress;
-        _pickupLat = result.pickup.latitude;
-        _pickupLng = result.pickup.longitude;
-        _viewModel.setPickup(_pickupTitle, lat: _pickupLat, lng: _pickupLng);
-        updated = true;
-      }
-      if (result.drop.title.trim().isNotEmpty) {
-        _dropTitle = result.drop.fullAddress;
-        _dropLat = result.drop.latitude;
-        _dropLng = result.drop.longitude;
-        _viewModel.setDrop(_dropTitle, lat: _dropLat, lng: _dropLng);
-        updated = true;
-      }
-    } else if (result is LocationResult && result.title.trim().isNotEmpty) {
-      if (isPickup) {
-        _pickupTitle = result.fullAddress;
-        _pickupLat = result.latitude;
-        _pickupLng = result.longitude;
-        _viewModel.setPickup(_pickupTitle, lat: _pickupLat, lng: _pickupLng);
-      } else {
-        _dropTitle = result.fullAddress;
-        _dropLat = result.latitude;
-        _dropLng = result.longitude;
-        _viewModel.setDrop(_dropTitle, lat: _dropLat, lng: _dropLng);
-      }
-      updated = true;
-    }
+  //   bool updated = false;
+  //   if (result is RideMapSelectionResult) {
+  //     if (result.pickup.title.trim().isNotEmpty) {
+  //       _pickupTitle = result.pickup.fullAddress;
+  //       _pickupLat = result.pickup.latitude;
+  //       _pickupLng = result.pickup.longitude;
+  //       _viewModel.setPickup(_pickupTitle, lat: _pickupLat, lng: _pickupLng);
+  //       updated = true;
+  //     }
+  //     if (result.drop.title.trim().isNotEmpty) {
+  //       _dropTitle = result.drop.fullAddress;
+  //       _dropLat = result.drop.latitude;
+  //       _dropLng = result.drop.longitude;
+  //       _viewModel.setDrop(_dropTitle, lat: _dropLat, lng: _dropLng);
+  //       updated = true;
+  //     }
+  //   } else if (result is LocationResult && result.title.trim().isNotEmpty) {
+  //     if (isPickup) {
+  //       _pickupTitle = result.fullAddress;
+  //       _pickupLat = result.latitude;
+  //       _pickupLng = result.longitude;
+  //       _viewModel.setPickup(_pickupTitle, lat: _pickupLat, lng: _pickupLng);
+  //     } else {
+  //       _dropTitle = result.fullAddress;
+  //       _dropLat = result.latitude;
+  //       _dropLng = result.longitude;
+  //       _viewModel.setDrop(_dropTitle, lat: _dropLat, lng: _dropLng);
+  //     }
+  //     updated = true;
+  //   }
 
-    if (!updated) return;
+  //   if (!updated) return;
 
-    setState(() {});
-    await _loadRouteAndInitTracking();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isPickup ? 'Pickup point updated' : 'Drop-off location updated',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
+  //   setState(() {});
+  //   await _loadRouteAndInitTracking();
+  //   if (!mounted) return;
+  //   ScaffoldMessenger.of(context).showSnackBar(
+  //     SnackBar(
+  //       content: Text(
+  //         isPickup ? 'Pickup point updated' : 'Drop-off location updated',
+  //       ),
+  //       duration: const Duration(seconds: 2),
+  //     ),
+  //   );
+  // }
 
   Future<void> _loadRouteAndInitTracking() async {
     final start = LatLng(_pickupLat!, _pickupLng!);
@@ -992,11 +992,12 @@ class _RideTrackingViewState extends State<RideTrackingView>
                                 final vehicleLabel = _resolvedVehicleLabel();
                                 final vehicleNumber =
                                     _bookingData?.vehicleNumber?.trim() ?? '';
-                                final driverMobile = _driverPhone.trim();
+
+                                //  final driverMobile = _driverPhone.trim();
                                 final parts = <String>[
                                   vehicleLabel,
                                   if (vehicleNumber.isNotEmpty) vehicleNumber,
-                                  if (driverMobile.isNotEmpty) driverMobile,
+                                  // if (driverMobile.isNotEmpty) driverMobile,
                                 ];
                                 return Text(
                                   parts.join('  •  '),
@@ -1055,21 +1056,21 @@ class _RideTrackingViewState extends State<RideTrackingView>
                                     ),
                                   ),
                                 ] else
-                                  TextSpan(
-                                    text: _resolvedStatusLabel(),
-                                    style: const TextStyle(
-                                      color: Color(0xFF4F46E5),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
+                                // TextSpan(
+                                //   text: _resolvedStatusLabel(),
+                                //   style: const TextStyle(
+                                //     color: Color(0xFF4F46E5),
+                                //     fontWeight: FontWeight.w800,
+                                //   ),
+                                // ),
                                 if (distKm != null && distKm > 0) ...[
-                                  const TextSpan(text: '  •  '),
+                                  const TextSpan(text: 'Distance : '),
                                   TextSpan(
                                     text: '${distKm.toStringAsFixed(2)} km',
                                   ),
                                 ],
                                 if (effectiveFare != null) ...[
-                                  const TextSpan(text: '  •  '),
+                                  const TextSpan(text: '  Amount : '),
                                   TextSpan(
                                     text: _formatFareText(effectiveFare),
                                     style: const TextStyle(
@@ -1078,18 +1079,18 @@ class _RideTrackingViewState extends State<RideTrackingView>
                                     ),
                                   ),
                                 ],
-                                const TextSpan(text: '  •  '),
-                                TextSpan(
-                                  text: _paymentMethod,
-                                  style: TextStyle(
-                                    color: _paymentMethod == 'Coolie Wallet'
-                                        ? Colors.purple
-                                        : (_paymentMethod == 'UPI'
-                                            ? const Color(0xFF2563EB)
-                                            : const Color(0xFF16A34A)),
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
+                                // const TextSpan(text: '  •  '),
+                                // TextSpan(
+                                //   text: _paymentMethod,
+                                //   style: TextStyle(
+                                //     color: _paymentMethod == 'Coolie Wallet'
+                                //         ? Colors.purple
+                                //         : (_paymentMethod == 'UPI'
+                                //             ? const Color(0xFF2563EB)
+                                //             : const Color(0xFF16A34A)),
+                                //     fontWeight: FontWeight.w800,
+                                //   ),
+                                // ),
                               ],
                             ),
                           );
@@ -1152,39 +1153,6 @@ class _RideTrackingViewState extends State<RideTrackingView>
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              GestureDetector(
-                                onTap: () => _editLocation(isPickup: true),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEFF6FF),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.edit_rounded,
-                                        size: 13,
-                                        color: Color(0xFF2563EB),
-                                      ),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Edit',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF2563EB),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                           const Padding(
@@ -1227,39 +1195,6 @@ class _RideTrackingViewState extends State<RideTrackingView>
                                     ),
                                   ),
                                 ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            GestureDetector(
-                              onTap: () => _editLocation(isPickup: false),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.edit_rounded,
-                                      size: 13,
-                                      color: Color(0xFF2563EB),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Edit',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF2563EB),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ),
                           ],
@@ -1310,7 +1245,11 @@ class _RideTrackingViewState extends State<RideTrackingView>
                         await _repo.cancelRideBooking(id);
                       }
                       if (context.mounted) {
-                        Navigator.maybePop(context);
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          MainNavigationView.routeName,
+                          (route) => false,
+                        );
                       }
                     },
                     child: const Text(
