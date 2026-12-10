@@ -2,7 +2,6 @@ import 'dart:developer';
 import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
-import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/services/web_api_services.dart';
 import 'package:cooli/utils/urls.dart';
 import 'package:flutter/material.dart';
@@ -204,35 +203,6 @@ class RideRepo {
     return null;
   }
 
-  /// Update / Cancel Ride Booking: PUT /api/ride/bookings/{booking_id}/
-  // Future<RideBookingData?> cancelRideBooking(int bookingId) async {
-  //   try {
-  //     final response = await _dio.put(
-  //       '$urlRideBookings$bookingId/',
-  //       data: {'status': 'cancelled'},
-  //       options: Options(
-  //         headers: {
-  //           'Content-Type': 'application/json',
-  //           'Accept': 'application/json',
-  //         },
-  //         sendTimeout: const Duration(seconds: 10),
-  //         receiveTimeout: const Duration(seconds: 10),
-  //       ),
-  //     );
-  //     if (response.data is Map) {
-  //       final map = Map<String, dynamic>.from(response.data as Map);
-  //       if (map['booking'] is Map) {
-  //         return RideBookingData.fromJson(
-  //             Map<String, dynamic>.from(map['booking'] as Map));
-  //       }
-  //       return RideBookingData.fromJson(map);
-  //     }
-  //   } catch (e) {
-  //     log('[RideRepo] cancelRideBooking error: $e');
-  //   }
-  //   return null;
-  // }
-
   /// Comprehensive Ride History (Paginated): GET /api/ride/history/?user_id={userId}&page={page}&page_size={pageSize}
   Future<List<RideBookingData>> fetchRideHistory({
     int? userId,
@@ -365,20 +335,14 @@ class RideRepo {
     return [];
   }
 
-  /// Cancel Ride Booking: POST /ride/bookings/{booking_id}/cancel/
+  /// Cancel Ride Booking: PUT /api/ride/bookings/{booking_id}/
   Future<({bool success, String message})> cancelRideBooking(
     int bookingId, {
     int? userId,
     String reason = 'Change of plan',
   }) async {
-    final effectiveUserId = (userId != null && userId > 0)
-        ? userId
-        : (await SessionManager().getLoggedInUserId() ?? 1);
-    final endpoint = urlRideBookingCancel(bookingId);
-    final payload = <String, dynamic>{
-      'user_id': effectiveUserId,
-      'reason': reason.trim().isNotEmpty ? reason.trim() : 'Change of plan',
-    };
+    final endpoint = '$urlRideBookings$bookingId/';
+    const payload = <String, dynamic>{'status': 'cancelled'};
     final options = Options(
       headers: {
         'Content-Type': 'application/json',
@@ -389,24 +353,11 @@ class RideRepo {
     );
 
     try {
-      Response response;
-      try {
-        response = await _dio.post(
-          endpoint,
-          data: payload,
-          options: options,
-        );
-      } on DioException catch (e) {
-        if (e.response?.statusCode == 405) {
-          response = await _dio.patch(
-            endpoint,
-            data: payload,
-            options: options,
-          );
-        } else {
-          rethrow;
-        }
-      }
+      final response = await _dio.put(
+        endpoint,
+        data: payload,
+        options: options,
+      );
 
       if (response.statusCode == 200 ||
           response.statusCode == 201 ||
