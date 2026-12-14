@@ -426,257 +426,262 @@ class _BlackbuckVehicleSelectionViewState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 1. Pending & Ongoing Consignments List (At Top)
-                      _buildActiveConsignmentsSection(),
+                      /// _buildActiveConsignmentsSection(),
 
                       // FTL Hero Banner
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF3730A3), Color(0xFF4F46E5)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                const Color(0xFF4F46E5).withValues(alpha: 0.28),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF3730A3), Color(0xFF4F46E5)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 6,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF4F46E5)
+                                  .withValues(alpha: 0.28),
+                              blurRadius: 14,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Text(
+                                      'STEP 1 OF 2',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.8,
+                                      ),
+                                    ),
                                   ),
-                                  child: const Text(
-                                    'STEP 1 OF 2',
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Choose Your Fleet',
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontSize: 10,
+                                      fontSize: 18,
                                       fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
+                                      height: 1.2,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Choose Your Fleet',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.2,
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Select vehicle capacity matching your cargo shipment',
+                                    style: TextStyle(
+                                      color: Color(0xFFE0E7FF),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Select vehicle capacity matching your cargo shipment',
-                                  style: TextStyle(
-                                    color: Color(0xFFE0E7FF),
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            flex: 4,
-                            child: Image.asset(
-                              'assets/images/dash_blackbuck_clean.png',
-                              fit: BoxFit.contain,
-                              height: 80,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    const Text(
-                      'Available Commercial Fleet',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Tap a vehicle to configure requirements and request bids',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Fleet Cards
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _vehicles.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final v = _vehicles[index];
-                        final isSelected = index == _selectedVehicleIndex;
-
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() => _selectedVehicleIndex = index);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFF4F46E5)
-                                    : const Color(0xFFE2E8F0),
-                                width: isSelected ? 2.0 : 1.0,
+                                ],
                               ),
-                              boxShadow: [
-                                BoxShadow(
+                            ),
+                            Expanded(
+                              flex: 4,
+                              child: Image.asset(
+                                'assets/images/dash_blackbuck_clean.png',
+                                fit: BoxFit.contain,
+                                height: 80,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      const Text(
+                        'Available Commercial Fleet',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Tap a vehicle to configure requirements and request bids',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // Fleet Cards
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _vehicles.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final v = _vehicles[index];
+                          final isSelected = index == _selectedVehicleIndex;
+
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() => _selectedVehicleIndex = index);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
                                   color: isSelected
                                       ? const Color(0xFF4F46E5)
-                                          .withValues(alpha: 0.12)
-                                      : Colors.black.withValues(alpha: 0.02),
-                                  blurRadius: isSelected ? 12 : 6,
-                                  offset: const Offset(0, 3),
+                                      : const Color(0xFFE2E8F0),
+                                  width: isSelected ? 2.0 : 1.0,
                                 ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                // Vehicle Thumbnail
-                                Container(
-                                  width: 64,
-                                  height: 60,
-                                  decoration: BoxDecoration(
+                                boxShadow: [
+                                  BoxShadow(
                                     color: isSelected
-                                        ? const Color(0xFFEEF2FF)
-                                        : const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(16),
+                                        ? const Color(0xFF4F46E5)
+                                            .withValues(alpha: 0.12)
+                                        : Colors.black.withValues(alpha: 0.02),
+                                    blurRadius: isSelected ? 12 : 6,
+                                    offset: const Offset(0, 3),
                                   ),
-                                  padding: const EdgeInsets.all(6),
-                                  child: Image.asset(
-                                    v['imagePath'] as String,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => Icon(
-                                      v['fallbackIcon'] as IconData,
-                                      color: const Color(0xFF4F46E5),
-                                      size: 30,
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  // Vehicle Thumbnail
+                                  Container(
+                                    width: 64,
+                                    height: 60,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? const Color(0xFFEEF2FF)
+                                          : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    padding: const EdgeInsets.all(6),
+                                    child: Image.asset(
+                                      v['imagePath'] as String,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => Icon(
+                                        v['fallbackIcon'] as IconData,
+                                        color: const Color(0xFF4F46E5),
+                                        size: 30,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 14),
-                                // Specs Column
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              v['title'] as String,
-                                              style: const TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF0F172A),
-                                                letterSpacing: -0.2,
+                                  const SizedBox(width: 14),
+                                  // Specs Column
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                v['title'] as String,
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFF0F172A),
+                                                  letterSpacing: -0.2,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          Icon(
-                                            isSelected
-                                                ? Icons.check_circle_rounded
-                                                : Icons
-                                                    .radio_button_unchecked_rounded,
-                                            color: isSelected
-                                                ? const Color(0xFF4F46E5)
-                                                : const Color(0xFFCBD5E1),
-                                            size: 22,
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '${v['capacity']}  •  ${v['dimension']}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF64748B),
-                                          fontWeight: FontWeight.w500,
+                                            Icon(
+                                              isSelected
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons
+                                                      .radio_button_unchecked_rounded,
+                                              color: isSelected
+                                                  ? const Color(0xFF4F46E5)
+                                                  : const Color(0xFFCBD5E1),
+                                              size: 22,
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: (v['badgeColor'] as Color)
-                                                  .withValues(alpha: 0.1),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              v['tag'] as String,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w700,
-                                                color: v['badgeColor'] as Color,
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${v['capacity']}  •  ${v['dimension']}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF64748B),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    (v['badgeColor'] as Color)
+                                                        .withValues(alpha: 0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                v['tag'] as String,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      v['badgeColor'] as Color,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          const Spacer(),
-                                          Text(
-                                            v['fare'] as String,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF4F46E5),
+                                            const Spacer(),
+                                            Text(
+                                              v['fare'] as String,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF4F46E5),
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                          ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                          );
+                        },
+                      ),
 
-                    const SizedBox(height: 20),
-                  ],
+                      const SizedBox(height: 20),
+                    ],
+                  ),
                 ),
               ),
-            ),
             ),
 
             // Bottom Continue CTA Button
@@ -780,9 +785,7 @@ class _BlackbuckVehicleSelectionViewState
 
     final displayed = _consignmentFilter == 'pending'
         ? pendingList
-        : (_consignmentFilter == 'ongoing'
-            ? ongoingList
-            : _activeConsignments);
+        : (_consignmentFilter == 'ongoing' ? ongoingList : _activeConsignments);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
