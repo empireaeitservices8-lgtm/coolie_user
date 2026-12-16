@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
+import 'package:cooli/services/session_manager.dart';
 
 class RideCompletedView extends StatefulWidget {
   static const String routeName = '/ride-completed';
@@ -14,7 +16,9 @@ class RideCompletedView extends StatefulWidget {
 
 class _RideCompletedViewState extends State<RideCompletedView> {
   late RideViewModel _viewModel;
+  final RideRepo _repo = RideRepo();
   int _selectedRating = 5;
+  bool _isSubmitting = false;
   double? _fare;
   String _paymentMethod = 'UPI';
 
@@ -242,20 +246,54 @@ class _RideCompletedViewState extends State<RideCompletedView> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () {
-                      _viewModel.setRating(_selectedRating);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Thank you for your feedback!'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        MainNavigationView.routeName,
-                        (route) => false,
-                      );
-                    },
+                    onPressed: _isSubmitting
+                        ? null
+                        : () async {
+                            final latest = _viewModel.latestBooking;
+                            if (latest == null || latest.id <= 0) {
+                              _viewModel.setRating(_selectedRating);
+                              Navigator.pushNamedAndRemoveUntil(
+                                context,
+                                MainNavigationView.routeName,
+                                (route) => false,
+                              );
+                              return;
+                            }
+                            setState(() => _isSubmitting = true);
+                            final uid = latest.user > 0
+                                ? latest.user
+                                : (await SessionManager().getLoggedInUserId() ??
+                                    1);
+                            final res = await _repo.submitRideRating(
+                              userId: uid,
+                              ratedEntityId: latest.driverId ?? 0,
+                              bookingId: latest.id,
+                              rating: _selectedRating,
+                            );
+                            if (!context.mounted) return;
+                            setState(() => _isSubmitting = false);
+                            if (res.success) {
+                              _viewModel.setRating(_selectedRating);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res.message),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                              Navigator.pushNamedAndRemoveUntil(
+                                context,
+                                MainNavigationView.routeName,
+                                (route) => false,
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res.message),
+                                  backgroundColor: const Color(0xFFEF4444),
+                                ),
+                              );
+                            }
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF4F46E5),
                       foregroundColor: Colors.white,
@@ -265,13 +303,22 @@ class _RideCompletedViewState extends State<RideCompletedView> {
                       ),
                       shadowColor: const Color(0xFF4F46E5).withValues(alpha: 0.35),
                     ),
-                    child: const Text(
-                      'Submit Rating',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Submit Rating',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
                 ),
 

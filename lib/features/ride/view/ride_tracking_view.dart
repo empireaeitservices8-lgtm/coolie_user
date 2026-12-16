@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
+import 'package:cooli/features/ride/view/ride_rating_view.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 
 import 'package:cooli/features/ride/service/ride_location_service.dart';
@@ -261,7 +262,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
               ),
             ),
             child: const Text(
-              'Go Home',
+              'Payment Done',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -270,9 +271,19 @@ class _RideTrackingViewState extends State<RideTrackingView>
     );
 
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(
+    final effectiveUserId = latest.user > 0 ? latest.user : _viewModel.userId;
+    Navigator.pushAndRemoveUntil(
       context,
-      MainNavigationView.routeName,
+      MaterialPageRoute(
+        builder: (_) => RideRatingView(
+          bookingId: latest.id,
+          userId: effectiveUserId,
+          driverId: latest.driverId,
+          driverName: latest.driverName,
+          vehicleNumber: latest.vehicleNumber,
+          rideRepo: _repo,
+        ),
+      ),
       (route) => false,
     );
   }

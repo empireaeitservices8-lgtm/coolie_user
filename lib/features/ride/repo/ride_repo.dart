@@ -388,6 +388,74 @@ class RideRepo {
     }
   }
 
+  /// Submit Ride Rating: POST /api/ratings/
+  Future<({bool success, String message})> submitRideRating({
+    required int userId,
+    required int ratedEntityId,
+    required int bookingId,
+    required int rating,
+    String review = '',
+    String ratingType = 'driver',
+    String serviceType = 'ride',
+  }) async {
+    final payload = <String, dynamic>{
+      'user': userId,
+      'rating_type': ratingType,
+      'rated_entity_id': ratedEntityId,
+      'booking_id': bookingId,
+      'service_type': serviceType,
+      'rating': rating,
+      'review': review.trim(),
+    };
+
+    try {
+      final response = await _dio.post(
+        urlRatings,
+        data: payload,
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        String msg = 'Thank you for your feedback!';
+        if (response.data is Map) {
+          final map = response.data as Map;
+          final serverMsg = map['message'] ?? map['detail'];
+          if (serverMsg != null && serverMsg.toString().trim().isNotEmpty) {
+            msg = serverMsg.toString().trim();
+          }
+        }
+        return (success: true, message: msg);
+      }
+
+      return (success: false, message: 'Failed to submit rating');
+    } catch (e) {
+      debugPrint('[RideRepo] submitRideRating error: $e');
+      String errorMsg = 'Unable to submit rating. Please try again.';
+      if (e is DioException && e.response?.data is Map) {
+        final map = e.response!.data as Map;
+        final detail = map['detail'] ?? map['message'] ?? map['error'];
+        if (detail != null && detail.toString().trim().isNotEmpty) {
+          errorMsg = detail.toString().trim();
+        } else if (map.isNotEmpty) {
+          final firstVal = map.values.first;
+          if (firstVal is List && firstVal.isNotEmpty) {
+            errorMsg = firstVal.first.toString();
+          } else if (firstVal != null) {
+            errorMsg = firstVal.toString();
+          }
+        }
+      }
+      return (success: false, message: errorMsg);
+    }
+  }
+
   List<RideOption> getRideOptions() {
     return const [
       RideOption(

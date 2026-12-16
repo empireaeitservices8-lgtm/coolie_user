@@ -67,6 +67,7 @@ dependencies:
   geocoding: ^5.0.0
   intl_phone_field: ^3.2.0
   flutter_dotenv: ^6.0.2
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:

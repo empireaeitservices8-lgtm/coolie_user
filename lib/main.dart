@@ -144,12 +144,10 @@ class MyApp extends StatelessWidget {
               builder: (context, child) {
                 LanguageProvider.initContext(context);
                 Localization.init(context);
-
                 // if (kDebugMode) {
                 //   StackTrace.current.toString().log('', true);
                 //   child = AppStackInterceptorBuilder(child: child!);
                 // }
-
                 return child!;
               },
             );

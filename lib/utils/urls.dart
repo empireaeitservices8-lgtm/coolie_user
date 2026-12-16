@@ -8,7 +8,6 @@ String get googleMapsApiKey => dotenv.env['GOOGLE_MAPS_API_KEY'] ?? '';
 // Authentication Endpoints
 String urlRegister = "${urlBase}auth/register/";
 //String urlSendOtp = "${urlBase}auth/send-otp/";
-
 String urlLogin = "${urlBase}auth/login/";
 String urlSendLoginOtp = "${urlBase}auth/send-login-otp/";
 //String urlVerifyOtp = "${urlBase}auth/verify-otp/";
@@ -27,6 +26,7 @@ String urlRideStatus(int bookingId) => "${urlBase}rides/$bookingId/status/";
 String urlRideHistory = "${urlBase}ride/history/";
 String urlRideBookingCancel(int bookId) =>
     "${urlBase}ride/bookings/$bookId/cancel/";
+String urlRatings = "${urlBase}ratings/";
 
 // Goods Booking (Porter Model)
 String urlGoodsVehicleTypes = "${urlBase}goods/vehicle-types/";

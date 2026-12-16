@@ -458,13 +458,21 @@ class RideBookingData {
       pickupInstructions: json['pickup_instructions']?.toString(),
       dropInstructions: json['drop_instructions']?.toString(),
       driverId: (json['driver_id'] ??
+              (json['driver'] is int ? json['driver'] : null) ??
               driverMap?['id'] ??
               driverMap?['driver_id']) is int
-          ? (json['driver_id'] ?? driverMap?['id'] ?? driverMap?['driver_id'])
-              as int
+          ? (json['driver_id'] ??
+              (json['driver'] is int ? json['driver'] : null) ??
+              driverMap?['id'] ??
+              driverMap?['driver_id']) as int
           : int.tryParse(
-              (json['driver_id'] ?? driverMap?['id'] ?? driverMap?['driver_id'])
-                      ?.toString() ??
+              (json['driver_id'] ??
+                      (json['driver'] is num || json['driver'] is String
+                          ? json['driver']
+                          : null) ??
+                      driverMap?['id'] ??
+                      driverMap?['driver_id'])
+                  ?.toString() ??
                   ''),
       driverName: (json['driver_name'] ??
               driverMap?['driver_name'] ??

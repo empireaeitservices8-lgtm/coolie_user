@@ -29,6 +29,7 @@ import 'package:cooli/features/ride/view/ride_selection_view.dart';
 import 'package:cooli/features/ride/view/ride_searching_driver_view.dart';
 import 'package:cooli/features/ride/view/ride_tracking_view.dart';
 import 'package:cooli/features/ride/view/ride_completed_view.dart';
+import 'package:cooli/features/ride/view/ride_rating_view.dart';
 import 'package:cooli/features/ride/view/my_rides_view.dart';
 import 'package:cooli/features/porter/view/porter_home_view.dart';
 import 'package:cooli/features/porter/view/book_porter_view.dart';
@@ -109,6 +110,7 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
             child: const RideTrackingView(),
           ),
       RideCompletedView.routeName: (context) => const RideCompletedView(),
+      RideRatingView.routeName: (context) => const RideRatingView(),
       MyRidesView.routeName: (context) => const MyRidesView(),
       PorterHomeView.routeName: (context) => const PorterHomeView(),
       BookPorterView.routeName: (context) => ChangeNotifierProvider(

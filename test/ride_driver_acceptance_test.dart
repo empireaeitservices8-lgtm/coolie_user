@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
+import 'package:cooli/features/ride/view/ride_rating_view.dart';
 import 'package:cooli/features/ride/view/ride_searching_driver_view.dart';
 import 'package:cooli/features/ride/view/ride_tracking_view.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
@@ -828,7 +829,7 @@ void main() {
   });
 
   testWidgets(
-      'RideTrackingView shows completed alert with payable amount and Go Home button',
+      'RideTrackingView shows completed alert with payable amount and navigates to RideRatingView after Payment Done',
       (tester) async {
     final dio = Dio();
     dio.httpClientAdapter = _StubAdapter((options) async {
@@ -841,6 +842,7 @@ void main() {
               driverId: 27,
               driverName: 'pavi',
               driverMobile: '1234567890',
+              vehicleNumber: 'KL 07 BT 4586',
             ),
             'id': 283,
             'estimated_fare': '756.00',
@@ -870,6 +872,7 @@ void main() {
         driverId: 27,
         driverName: 'pavi',
         driverMobile: '1234567890',
+        vehicleNumber: 'KL 07 BT 4586',
       ),
       'id': 283,
       'otp_verified': true,
@@ -909,14 +912,132 @@ void main() {
       find.text('Your drive has been completed. Please pay ₹780.'),
       findsOneWidget,
     );
-    expect(find.text('Go Home'), findsOneWidget);
+    expect(find.text('Payment Done'), findsOneWidget);
 
-    await tester.tap(find.text('Go Home'));
+    await tester.tap(find.text('Payment Done'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
 
-    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.byType(RideRatingView), findsOneWidget);
+    expect(find.text('How was your ride?'), findsOneWidget);
+    expect(find.text('pavi'), findsOneWidget);
+    expect(find.text('KL 07 BT 4586'), findsOneWidget);
     expect(find.byType(RideTrackingView), findsNothing);
+  });
+
+  testWidgets(
+      'RideRatingView submits rating payload to POST /api/ratings/ and navigates home',
+      (tester) async {
+    Map<String, dynamic>? capturedBody;
+    String? capturedMethod;
+    String? capturedPath;
+
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      capturedMethod = options.method;
+      capturedPath = options.uri.path;
+      if (options.data is Map) {
+        capturedBody = Map<String, dynamic>.from(options.data as Map);
+      }
+      return ResponseBody.fromString(
+        jsonEncode({'message': 'Rating submitted successfully'}),
+        201,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    });
+
+    final repo = RideRepo(dio: dio);
+    final rideVm = RideViewModel(repo: repo);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RideViewModel>.value(
+        value: rideVm,
+        child: MaterialApp(
+          routes: {
+            MainNavigationView.routeName: (_) =>
+                const Scaffold(body: Text('Home Screen')),
+          },
+          home: RideRatingView(
+            bookingId: 126,
+            userId: 1,
+            driverId: 12,
+            driverName: 'Ramesh Kumar',
+            vehicleNumber: 'KL 07 BT 4586',
+            rideRepo: repo,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    expect(find.text('How was your ride?'), findsOneWidget);
+    expect(find.text('Ramesh Kumar'), findsOneWidget);
+    expect(find.text('KL 07 BT 4586'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Smooth and punctual ride!',
+    );
+    await tester.tap(find.text('Submit Rating'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(capturedMethod, 'POST');
+    expect(capturedPath, '/api/ratings/');
+    expect(capturedBody, {
+      'user': 1,
+      'rating_type': 'driver',
+      'rated_entity_id': 12,
+      'booking_id': 126,
+      'service_type': 'ride',
+      'rating': 5,
+      'review': 'Smooth and punctual ride!',
+    });
+    expect(find.text('Home Screen'), findsOneWidget);
+  });
+
+  testWidgets('RideRatingView Skip navigates home without submitting API',
+      (tester) async {
+    var apiCalled = false;
+    final dio = Dio();
+    dio.httpClientAdapter = _StubAdapter((options) async {
+      apiCalled = true;
+      return ResponseBody.fromString('{}', 200);
+    });
+
+    final repo = RideRepo(dio: dio);
+    final rideVm = RideViewModel(repo: repo);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<RideViewModel>.value(
+        value: rideVm,
+        child: MaterialApp(
+          routes: {
+            MainNavigationView.routeName: (_) =>
+                const Scaffold(body: Text('Home Screen')),
+          },
+          home: RideRatingView(
+            bookingId: 126,
+            userId: 1,
+            driverId: 12,
+            driverName: 'Ramesh Kumar',
+            vehicleNumber: 'KL 07 BT 4586',
+            rideRepo: repo,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(apiCalled, isFalse);
+    expect(find.text('Home Screen'), findsOneWidget);
   });
 }
