@@ -552,7 +552,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                                       ),
                                       child: ClipOval(
                                         child: Image.asset(
-                                          'assets/images/home_user_avatar.png',
+                                          'assets/images/propic.jpg',
                                           fit: BoxFit.cover,
                                           filterQuality: FilterQuality.high,
                                           errorBuilder: (_, __, ___) =>

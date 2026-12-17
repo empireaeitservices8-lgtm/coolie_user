@@ -136,16 +136,7 @@ class DashboardViewModel extends ViewModel {
 
     await refreshUserData();
 
-    // 3. Fetch live recent activities from API responses
-    final loggedInUserId = await SessionManager().getLoggedInUserId() ?? 1;
-    final liveActivities =
-        await _repo.fetchRecentActivities(userId: loggedInUserId);
-    if (liveActivities.isNotEmpty) {
-      _recentActivities = liveActivities;
-      notifyListeners();
-    }
-
-    // 4. Fetch structured home screen services from API GET /home/
+    // Fetch structured home screen services from API GET /home/
     await fetchHomeScreen();
   }
 }

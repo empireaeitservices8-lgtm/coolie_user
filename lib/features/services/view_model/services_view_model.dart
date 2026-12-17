@@ -100,7 +100,8 @@ class ServicesViewModel extends ViewModel {
 
     try {
       final targetUserId = userId ?? await SessionManager().getLoggedInUserId() ?? 1;
-      final fetched = await _repo.fetchTransportBookings(userId: targetUserId);
+      final fetched =
+          await _repo.fetchTransportLoadsList(userId: targetUserId);
       _transportBookings = fetched;
       return fetched;
     } catch (e) {

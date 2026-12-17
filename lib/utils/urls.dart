@@ -35,7 +35,7 @@ String urlGoodsBookings = "${urlBase}goods/bookings/";
 String urlGoodsBookingsList = "${urlBase}goods/bookings/list/";
 
 // Transport (BlackBuck Model)
-String urlTransportLoads = "${urlBase}transport/loads/";
+String urlTransportLoads = "https://coolie.pythonanywhere.com/api/transport/loads/";
 String urlTransportLoadsList = "${urlBase}transport/loads/list/";
 String urlTransportLoadsListByLocation =
     "${urlBase}transport/loads/list-by-location/";
@@ -45,6 +45,8 @@ String urlTransportBids = "${urlBase}transport/bids/";
 String urlTransportBidsList = "${urlBase}transport/bids/list/";
 String urlTransportBookings = "${urlBase}transport/bookings/";
 String urlTransportBookingsList = "${urlBase}transport/bookings/list/";
+String urlTransportConsignmentWorkflow(String loadId) =>
+    "${urlBase}transport/consignments/$loadId/workflow/";
 String urlVehicleTypesByService = "${urlBase}vehicle-types/by-service/";
 
 // E-Commerce

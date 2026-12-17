@@ -186,6 +186,51 @@ class ServicesRepo {
     return null;
   }
 
+  /// Fetch User Transport Loads (My Bookings):
+  /// GET {{user_base_url}}/transport/loads/list/?user_id={{user_id}}
+  Future<List<BlackbuckLoadModel>> fetchTransportLoadsList({int? userId}) async {
+    try {
+      final uid = userId ?? 1;
+      final response = await _dio.get(
+        '$urlTransportLoadsList?user_id=$uid',
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 12),
+        ),
+      );
+
+      List rawList = [];
+      if (response.data is List) {
+        rawList = response.data as List;
+      } else if (response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        if (map['results'] is List) {
+          rawList = map['results'] as List;
+        } else if (map['loads'] is List) {
+          rawList = map['loads'] as List;
+        } else if (map['data'] is List) {
+          rawList = map['data'] as List;
+        } else if (map['bookings'] is List) {
+          rawList = map['bookings'] as List;
+        } else if (map['value'] is List) {
+          rawList = map['value'] as List;
+        }
+      }
+
+      final loads = rawList
+          .whereType<Map>()
+          .map((item) =>
+              BlackbuckLoadModel.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+      loads.sort((a, b) => (b.numericId ?? 0).compareTo(a.numericId ?? 0));
+      return loads;
+    } catch (e) {
+      log('[ServicesRepo] fetchTransportLoadsList error: $e');
+    }
+    return [];
+  }
+
   /// Fetch Transport Bookings (Shipments):
   /// GET http://coolie.pythonanywhere.com/api/transport/bookings/list/?user_id=1
   Future<List<BlackbuckLoadModel>> fetchTransportBookings({int? userId}) async {
@@ -307,6 +352,43 @@ class ServicesRepo {
       }
     } catch (e) {
       log('[ServicesRepo] fetchLoadDetail error: $e');
+    }
+    return null;
+  }
+
+  /// Fetch Consignment Workflow & Details:
+  /// GET /api/transport/consignments/{load_id}/workflow/
+  Future<Map<String, dynamic>?> fetchConsignmentWorkflow(
+    String loadId, {
+    String? fallbackLoadId,
+  }) async {
+    final candidates = <String>[
+      if (loadId.trim().isNotEmpty) loadId.trim(),
+      if (fallbackLoadId != null &&
+          fallbackLoadId.trim().isNotEmpty &&
+          fallbackLoadId.trim() != loadId.trim())
+        fallbackLoadId.trim(),
+    ];
+
+    for (final candidate in candidates) {
+      try {
+        final url = urlTransportConsignmentWorkflow(candidate);
+        final response = await _dio.get(
+          url,
+          options: Options(
+            headers: {'Accept': 'application/json'},
+            sendTimeout: const Duration(seconds: 12),
+            receiveTimeout: const Duration(seconds: 12),
+          ),
+        );
+        if (response.data is Map) {
+          return Map<String, dynamic>.from(response.data as Map);
+        } else if (response.data is List) {
+          return <String, dynamic>{'workflow': response.data};
+        }
+      } catch (e) {
+        log('[ServicesRepo] fetchConsignmentWorkflow ($candidate) error: $e');
+      }
     }
     return null;
   }
@@ -581,7 +663,8 @@ class ServicesRepo {
       input['pickup_state']?.toString() ?? '',
       knownPickup?.state ?? pickupParsed.state,
     );
-    final pickupLocation = pickupCity;
+    final pickupLocation =
+        rawPickupLoc.trim().isNotEmpty ? rawPickupLoc.trim() : pickupCity;
     final pickupLat = double.parse(
       (rawPickupLat ?? knownPickup?.lat ?? 10.0039).toStringAsFixed(4),
     );
@@ -612,7 +695,8 @@ class ServicesRepo {
       input['drop_state']?.toString() ?? '',
       knownDrop?.state ?? dropParsed.state,
     );
-    final dropLocation = dropCity;
+    final dropLocation =
+        rawDropLoc.trim().isNotEmpty ? rawDropLoc.trim() : dropCity;
     final rawDropLat =
         double.tryParse(input['drop_latitude']?.toString() ?? '');
     final rawDropLng =
@@ -723,7 +807,10 @@ class ServicesRepo {
         urlTransportLoads,
         data: sanitizedData,
         options: Options(
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
           sendTimeout: const Duration(seconds: 15),
           receiveTimeout: const Duration(seconds: 15),
         ),
@@ -914,28 +1001,103 @@ class ServicesRepo {
   }
 
   /// Accept Bid (Creates Transport Booking): POST /api/transport/bids/{bidId}/accept/
-  Future<BlackbuckLoadModel?> acceptBid(String bidId) async {
+  Future<({bool success, String message, BlackbuckLoadModel? booking})>
+      acceptBidWithResult(String bidId) async {
     try {
       final response = await _dio.post(
         '$urlTransportBids$bidId/accept/',
         options: Options(
-          headers: {'Accept': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
           sendTimeout: const Duration(seconds: 10),
           receiveTimeout: const Duration(seconds: 10),
         ),
       );
-      if (response.data is Map) {
-        final map = Map<String, dynamic>.from(response.data as Map);
-        if (map['booking'] is Map) {
-          return BlackbuckLoadModel.fromBookingJson(
-              Map<String, dynamic>.from(map['booking'] as Map));
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        BlackbuckLoadModel? booking;
+        String msg = 'Bid accepted successfully';
+        if (response.data is Map) {
+          final map = Map<String, dynamic>.from(response.data as Map);
+          final serverMsg = map['message'] ?? map['detail'];
+          if (serverMsg != null && serverMsg.toString().trim().isNotEmpty) {
+            msg = serverMsg.toString().trim();
+          }
+          if (map['booking'] is Map) {
+            booking = BlackbuckLoadModel.fromBookingJson(
+                Map<String, dynamic>.from(map['booking'] as Map));
+          } else if (map.containsKey('booking_id') || map.containsKey('id')) {
+            booking = BlackbuckLoadModel.fromBookingJson(map);
+          }
         }
-        return BlackbuckLoadModel.fromBookingJson(map);
+        return (success: true, message: msg, booking: booking);
       }
+      return (
+        success: false,
+        message: 'Failed to accept bid',
+        booking: null,
+      );
     } catch (e) {
       log('[ServicesRepo] acceptBid error: $e');
+      String errMsg = 'Unable to accept bid. Please try again.';
+      if (e is DioException && e.response?.data is Map) {
+        final map = e.response!.data as Map;
+        final detail = map['detail'] ?? map['message'] ?? map['error'];
+        if (detail != null && detail.toString().trim().isNotEmpty) {
+          errMsg = detail.toString().trim();
+        }
+      }
+      return (success: false, message: errMsg, booking: null);
     }
-    return null;
+  }
+
+  /// Accept Bid (Creates Transport Booking): POST /api/transport/bids/{bidId}/accept/
+  Future<BlackbuckLoadModel?> acceptBid(String bidId) async {
+    final res = await acceptBidWithResult(bidId);
+    return res.booking;
+  }
+
+  /// Reject Bid: POST /api/transport/bids/{bidId}/reject/
+  Future<({bool success, String message})> rejectBid(String bidId) async {
+    try {
+      final response = await _dio.post(
+        '$urlTransportBids$bidId/reject/',
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204) {
+        String msg = 'Bid rejected';
+        if (response.data is Map) {
+          final map = Map<String, dynamic>.from(response.data as Map);
+          final serverMsg = map['message'] ?? map['detail'];
+          if (serverMsg != null && serverMsg.toString().trim().isNotEmpty) {
+            msg = serverMsg.toString().trim();
+          }
+        }
+        return (success: true, message: msg);
+      }
+      return (success: false, message: 'Failed to reject bid');
+    } catch (e) {
+      log('[ServicesRepo] rejectBid error: $e');
+      String errMsg = 'Unable to reject bid. Please try again.';
+      if (e is DioException && e.response?.data is Map) {
+        final map = e.response!.data as Map;
+        final detail = map['detail'] ?? map['message'] ?? map['error'];
+        if (detail != null && detail.toString().trim().isNotEmpty) {
+          errMsg = detail.toString().trim();
+        }
+      }
+      return (success: false, message: errMsg);
+    }
   }
 
   /// Update Transport Booking (Tracking / Status / POD): PUT /api/transport/bookings/{bookingId}/

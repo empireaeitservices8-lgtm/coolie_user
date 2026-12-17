@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/activity/view_model/activity_view_model.dart';
+import 'package:cooli/features/ride/service/ride_location_service.dart';
+import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/services/model/transport_vehicle_type_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/service_confirmed_view.dart';
@@ -40,18 +43,30 @@ class PostTruckRequirementView extends StatefulWidget {
 }
 
 class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
-  late String _pickupLocation;
-  late String _dropLocation;
-  late String _materialType;
-  late String _loadWeight;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final RideLocationService _locationService = RideLocationService();
+
+  late final TextEditingController _pickupController;
+  late final TextEditingController _dropController;
+  late final TextEditingController _materialController;
+  late final TextEditingController _weightController;
+  late final TextEditingController _budgetController;
   late String _truckType;
   late String _pickupDateTime;
   late String _pickupDateApi;
   String _pickupTimeApi = '10:00:00';
-  late String _expectedFare;
   String _paymentMethod = 'Cash on Delivery';
   bool _isFavorite = false;
   bool _isSubmitting = false;
+  bool _submittedOnce = false;
+  bool _isLoadingCurrentLocation = false;
+  bool _userEditedPickup = false;
+  bool _isSearchingPickup = false;
+  bool _isSearchingDrop = false;
+  Timer? _pickupSearchDebounce;
+  Timer? _dropSearchDebounce;
+  List<LocationResult> _pickupSuggestions = [];
+  List<LocationResult> _dropSuggestions = [];
   double? _pickupLat;
   double? _pickupLng;
   double? _dropLat;
@@ -78,20 +93,22 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
   @override
   void initState() {
     super.initState();
-    _pickupLocation = _cleanDisplayAddress(
-      widget.initialPickupLocation,
-      fallback: 'Kakkanad, Keralam',
-    );
-    _dropLocation = _cleanDisplayAddress(
+    final hasInitialPickup = widget.initialPickupLocation != null &&
+        widget.initialPickupLocation!.trim().isNotEmpty;
+    final initialPickup = hasInitialPickup
+        ? _cleanDisplayAddress(
+            widget.initialPickupLocation,
+            fallback: widget.initialPickupLocation!.trim(),
+          )
+        : '';
+    final initialDrop = _cleanDisplayAddress(
       widget.initialDropLocation,
       fallback: 'Bengaluru, Karnataka',
     );
-    _pickupLat = widget.pickupLat ?? 10.0039;
-    _pickupLng = widget.pickupLng ?? 76.3757;
+    _pickupLat = hasInitialPickup ? widget.pickupLat : null;
+    _pickupLng = hasInitialPickup ? widget.pickupLng : null;
     _dropLat = widget.dropLat ?? 12.9716;
     _dropLng = widget.dropLng ?? 77.5946;
-    _materialType = 'Construction Material';
-    _loadWeight = widget.initialWeight ?? '20 Tons';
     _truckType = widget.initialTruckType ?? 'Open Body (20-30T)';
     final defaultDate = DateTime.now().add(const Duration(days: 1));
     const months = [
@@ -112,14 +129,227 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
         '${defaultDate.day} ${months[defaultDate.month - 1]} ${defaultDate.year}, 10:00 AM';
     _pickupDateApi =
         '${defaultDate.year}-${defaultDate.month.toString().padLeft(2, '0')}-${defaultDate.day.toString().padLeft(2, '0')}';
-    _expectedFare = widget.initialFare != null
+    final initialBudget = widget.initialFare != null
         ? '₹ ${widget.initialFare}'
         : '₹ 18,500 – 22,000';
+
+    _pickupController = TextEditingController(text: initialPickup);
+    _dropController = TextEditingController(text: initialDrop);
+    _materialController = TextEditingController();
+    _weightController = TextEditingController();
+    _budgetController = TextEditingController(text: initialBudget);
+
+    if (!hasInitialPickup) {
+      _loadCurrentPickupLocation();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final uid = await SessionManager().getUserId(fallback: 20);
       if (mounted) {
         context.read<WalletViewModel>().loadWalletData(userId: uid);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _pickupSearchDebounce?.cancel();
+    _dropSearchDebounce?.cancel();
+    _pickupController.dispose();
+    _dropController.dispose();
+    _materialController.dispose();
+    _weightController.dispose();
+    _budgetController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCurrentPickupLocation({bool forceUpdate = false}) async {
+    if (_isLoadingCurrentLocation) return;
+    setState(() => _isLoadingCurrentLocation = true);
+    try {
+      final location = await _locationService.getCurrentClientLocation();
+      if (!mounted) return;
+      if (location != null &&
+          location.latitude != 0 &&
+          location.longitude != 0 &&
+          (forceUpdate || (!_userEditedPickup && _pickupController.text.trim().isEmpty))) {
+        final formatted = _cleanDisplayAddress(
+          location.fullAddress,
+          fallback: location.title,
+        );
+        setState(() {
+          _pickupController.text = formatted;
+          _pickupLat = location.latitude;
+          _pickupLng = location.longitude;
+          _pickupSuggestions = [];
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingCurrentLocation = false);
+      }
+    }
+  }
+
+  void _onLocationQueryChanged(String value, {required bool isPickup}) {
+    final trimmed = value.trim();
+    if (isPickup) {
+      _userEditedPickup = true;
+      _pickupLat = null;
+      _pickupLng = null;
+      _pickupSearchDebounce?.cancel();
+    } else {
+      _dropLat = null;
+      _dropLng = null;
+      _dropSearchDebounce?.cancel();
+    }
+
+    if (trimmed.length < 2) {
+      setState(() {
+        if (isPickup) {
+          _pickupSuggestions = [];
+          _isSearchingPickup = false;
+        } else {
+          _dropSuggestions = [];
+          _isSearchingDrop = false;
+        }
+      });
+      return;
+    }
+
+    final timer = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted) return;
+      setState(() {
+        if (isPickup) {
+          _isSearchingPickup = true;
+        } else {
+          _isSearchingDrop = true;
+        }
+      });
+
+      final results = await _locationService.searchPlaces(
+        trimmed,
+        originLat: _pickupLat,
+        originLng: _pickupLng,
+      );
+
+      if (!mounted) return;
+      final latestText = (isPickup ? _pickupController : _dropController)
+          .text
+          .trim();
+      if (latestText != trimmed) return;
+
+      setState(() {
+        if (isPickup) {
+          _pickupSuggestions = results.take(5).toList();
+          _isSearchingPickup = false;
+        } else {
+          _dropSuggestions = results.take(5).toList();
+          _isSearchingDrop = false;
+        }
+      });
+    });
+
+    if (isPickup) {
+      _pickupSearchDebounce = timer;
+    } else {
+      _dropSearchDebounce = timer;
+    }
+  }
+
+  Future<void> _onSuggestionSelected(
+    LocationResult item, {
+    required bool isPickup,
+  }) async {
+    FocusScope.of(context).unfocus();
+    final formatted = _cleanDisplayAddress(
+      item.fullAddress,
+      fallback: item.title,
+    );
+
+    setState(() {
+      if (isPickup) {
+        _userEditedPickup = true;
+        _pickupController.text = formatted;
+        _pickupSuggestions = [];
+        _isSearchingPickup = false;
+      } else {
+        _dropController.text = formatted;
+        _dropSuggestions = [];
+        _isSearchingDrop = false;
+      }
+    });
+
+    double? lat = item.latitude != 0 ? item.latitude : null;
+    double? lng = item.longitude != 0 ? item.longitude : null;
+    if (lat == null || lng == null) {
+      final resolved = await _locationService.getPlaceCoordinates(
+        placeId: item.placeId,
+        query: item.fullAddress,
+      );
+      if (!mounted) return;
+      if (resolved != null) {
+        lat = resolved.latitude;
+        lng = resolved.longitude;
+      }
+    }
+
+    if (lat != null && lng != null && mounted) {
+      setState(() {
+        if (isPickup) {
+          _pickupLat = lat;
+          _pickupLng = lng;
+        } else {
+          _dropLat = lat;
+          _dropLng = lng;
+        }
+      });
+    }
+  }
+
+  Future<void> _pickLocationFromMap({required bool isPickup}) async {
+    final controller = isPickup ? _pickupController : _dropController;
+    final currentLat = isPickup ? _pickupLat : _dropLat;
+    final currentLng = isPickup ? _pickupLng : _dropLng;
+
+    final result = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RideMapPickerView(
+          isPickup: true,
+          singleLocationOnly: true,
+          initialAddress: controller.text.trim(),
+          initialLat: currentLat,
+          initialLng: currentLng,
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    LocationResult? picked;
+    if (result is LocationResult) {
+      picked = result;
+    } else if (result is RideMapSelectionResult) {
+      picked = isPickup ? result.pickup : result.drop;
+    }
+    if (picked == null) return;
+
+    final formatted = _cleanDisplayAddress(
+      picked.fullAddress,
+      fallback: picked.title,
+    );
+    setState(() {
+      controller.text = formatted;
+      if (isPickup) {
+        _userEditedPickup = true;
+        _pickupSuggestions = [];
+        _pickupLat = picked!.latitude;
+        _pickupLng = picked.longitude;
+      } else {
+        _dropSuggestions = [];
+        _dropLat = picked!.latitude;
+        _dropLng = picked.longitude;
       }
     });
   }
@@ -341,14 +571,14 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                     ),
 
                     // 3. Coolie Wallet Option
-                    _buildPaymentSelectorTile(
-                      title: 'Coolie Wallet',
-                      subtitle:
-                          'Available Balance: ₹${balance.toStringAsFixed(2)}',
-                      icon: Icons.account_balance_wallet_rounded,
-                      color: Colors.purple,
-                      badge: '₹${balance.toStringAsFixed(0)}',
-                    ),
+                    // _buildPaymentSelectorTile(
+                    //   title: 'Coolie Wallet',
+                    //   subtitle:
+                    //       'Available Balance: ₹${balance.toStringAsFixed(2)}',
+                    //   icon: Icons.account_balance_wallet_rounded,
+                    //   color: Colors.purple,
+                    //   badge: '₹${balance.toStringAsFixed(0)}',
+                    // ),
                     const SizedBox(height: 10),
                   ],
                 ),
@@ -452,6 +682,248 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
     );
   }
 
+  Widget _buildTextFieldCard({
+    required IconData icon,
+    required String label,
+    required String hintText,
+    required TextEditingController controller,
+    TextInputType keyboardType = TextInputType.text,
+    ValueChanged<String>? onChanged,
+    String? Function(String?)? validator,
+    VoidCallback? onMapTap,
+    String? mapTooltip,
+    VoidCallback? onLocateTap,
+    bool isLocating = false,
+    bool isSearching = false,
+    List<LocationResult> suggestions = const [],
+    ValueChanged<LocationResult>? onSuggestionSelected,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.02),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: const Color(0xFF4F46E5),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      TextFormField(
+                        controller: controller,
+                        keyboardType: keyboardType,
+                        onChanged: onChanged,
+                        validator: validator ??
+                            (val) => (val == null || val.trim().isEmpty)
+                                ? '${label.replaceAll(' *', '')} is required'
+                                : null,
+                        autovalidateMode: _submittedOnce
+                            ? AutovalidateMode.onUserInteraction
+                            : AutovalidateMode.disabled,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                          height: 1.3,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: isLocating
+                              ? 'Detecting current location...'
+                              : hintText,
+                          hintStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF94A3B8),
+                          ),
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.only(top: 4, bottom: 2),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                          errorStyle: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFFEF4444),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onLocateTap != null) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: 'Use current location',
+                    child: InkWell(
+                      onTap: isLocating ? null : onLocateTap,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: isLocating
+                            ? const Padding(
+                                padding: EdgeInsets.all(10),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFF4F46E5),
+                                ),
+                              )
+                            : const Icon(
+                                Icons.my_location_rounded,
+                                color: Color(0xFF4F46E5),
+                                size: 19,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (onMapTap != null) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: mapTooltip ?? 'Select from map',
+                    child: InkWell(
+                      onTap: onMapTap,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.location_pin,
+                          color: Color(0xFF4F46E5),
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (isSearching || suggestions.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: isSearching && suggestions.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF4F46E5),
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: suggestions.length,
+                      separatorBuilder: (_, __) => const Divider(
+                        height: 1,
+                        color: Color(0xFFF1F5F9),
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = suggestions[index];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.place_outlined,
+                            color: Color(0xFF4F46E5),
+                            size: 20,
+                          ),
+                          title: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          subtitle: item.subtitle.isNotEmpty
+                              ? Text(
+                                  item.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                )
+                              : null,
+                          onTap: () => onSuggestionSelected?.call(item),
+                        );
+                      },
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRequirementCard({
     required IconData icon,
     required String label,
@@ -544,36 +1016,36 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded,
-              color: Color(0xFF0F172A), size: 24),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              _isFavorite
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              color: _isFavorite
-                  ? const Color(0xFFEF4444)
-                  : const Color(0xFF475569),
-              size: 24,
-            ),
-            onPressed: () {
-              setState(() => _isFavorite = !_isFavorite);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(_isFavorite
-                      ? 'Saved to requirement templates'
-                      : 'Removed from templates'),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 6),
-        ],
+        // leading: IconButton(
+        //   icon: const Icon(Icons.arrow_back_rounded,
+        //       color: Color(0xFF0F172A), size: 24),
+        //   onPressed: () => Navigator.maybePop(context),
+        // ),
+        // actions: [
+        //   IconButton(
+        //     icon: Icon(
+        //       _isFavorite
+        //           ? Icons.favorite_rounded
+        //           : Icons.favorite_border_rounded,
+        //       color: _isFavorite
+        //           ? const Color(0xFFEF4444)
+        //           : const Color(0xFF475569),
+        //       size: 24,
+        //     ),
+        //     onPressed: () {
+        //       setState(() => _isFavorite = !_isFavorite);
+        //       ScaffoldMessenger.of(context).showSnackBar(
+        //         SnackBar(
+        //           content: Text(_isFavorite
+        //               ? 'Saved to requirement templates'
+        //               : 'Removed from templates'),
+        //           duration: const Duration(seconds: 1),
+        //         ),
+        //       );
+        //     },
+        //   ),
+        //   const SizedBox(width: 6),
+        //  ],
       ),
       body: Stack(
         children: [
@@ -607,131 +1079,114 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                     physics: const BouncingScrollPhysics(),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Screen Title & Subtitle
-                        const Text(
-                          'Post Truck Requirement',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                            letterSpacing: -0.5,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Screen Title & Subtitle
+                          const Text(
+                            'Post Truck Requirement',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Tell us what you need. Transporters will bid on your requirement.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w500,
-                            height: 1.35,
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Tell us what you need. Transporters will bid on your requirement.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w500,
+                              height: 1.35,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 20),
+                          const SizedBox(height: 20),
 
-                        // 1. Pickup Location
-                        _buildRequirementCard(
-                          icon: Icons.location_on_outlined,
-                          label: 'Pickup Location',
-                          value: _pickupLocation,
-                          onTap: () => _editField(
-                            title: 'Pickup Location',
-                            currentValue: _pickupLocation,
-                            onSave: (v) => setState(() {
-                              _pickupLocation = v;
-                              _pickupLat = null;
-                              _pickupLng = null;
-                            }),
-                            options: [
-                              'Kochi, Kerala',
-                              'Ernakulam South Hub, Kerala',
-                              'Kochi Port & SEZ, Kerala',
-                              'Aluva Industrial Zone, Kerala',
-                            ],
+                          // 1. Pickup Location (auto-populated with current location + live suggestions)
+                          _buildTextFieldCard(
+                            icon: Icons.location_on_outlined,
+                            label: 'Pickup Location *',
+                            hintText: 'Enter pickup location or select on map',
+                            controller: _pickupController,
+                            onChanged: (val) =>
+                                _onLocationQueryChanged(val, isPickup: true),
+                            onLocateTap: () =>
+                                _loadCurrentPickupLocation(forceUpdate: true),
+                            isLocating: _isLoadingCurrentLocation,
+                            onMapTap: () =>
+                                _pickLocationFromMap(isPickup: true),
+                            mapTooltip: 'Select pickup on map',
+                            isSearching: _isSearchingPickup,
+                            suggestions: _pickupSuggestions,
+                            onSuggestionSelected: (item) =>
+                                _onSuggestionSelected(item, isPickup: true),
                           ),
-                        ),
 
-                        // 2. Drop Location
-                        _buildRequirementCard(
-                          icon: Icons.pin_drop_outlined,
-                          label: 'Drop Location',
-                          value: _dropLocation,
-                          onTap: () => _editField(
-                            title: 'Drop Location',
-                            currentValue: _dropLocation,
-                            onSave: (v) => setState(() {
-                              _dropLocation = v;
-                              _dropLat = null;
-                              _dropLng = null;
-                            }),
-                            options: [
-                              'Calicut, Kerala',
-                              'Bengaluru Logistics Park, KA',
-                              'Chennai Port Terminal, TN',
-                              'Coimbatore SIDCO Hub, TN',
-                              'Thrissur Town, Kerala',
-                            ],
+                          // 2. Drop Location (with live suggestions)
+                          _buildTextFieldCard(
+                            icon: Icons.pin_drop_outlined,
+                            label: 'Drop Location *',
+                            hintText: 'Enter drop location or select on map',
+                            controller: _dropController,
+                            onChanged: (val) =>
+                                _onLocationQueryChanged(val, isPickup: false),
+                            onMapTap: () =>
+                                _pickLocationFromMap(isPickup: false),
+                            mapTooltip: 'Select drop on map',
+                            isSearching: _isSearchingDrop,
+                            suggestions: _dropSuggestions,
+                            onSuggestionSelected: (item) =>
+                                _onSuggestionSelected(item, isPickup: false),
                           ),
-                        ),
 
-                        // 3. Material Type
-                        _buildRequirementCard(
-                          icon: Icons.inventory_2_outlined,
-                          label: 'Material Type',
-                          value: _materialType,
-                          onTap: () => _editField(
-                            title: 'Material Type',
-                            currentValue: _materialType,
-                            onSave: (v) => setState(() => _materialType = v),
-                            options: [
-                              'Construction Material',
-                              'Cement & Aggregates',
-                              'Steel & Iron Coils',
-                              'FMCG & Consumer Goods',
-                              'Industrial Machinery',
-                              'Timber & Plywood',
-                            ],
+                          // 3. Material Type (starts empty)
+                          _buildTextFieldCard(
+                            icon: Icons.inventory_2_outlined,
+                            label: 'Material Type *',
+                            hintText: 'e.g. Construction Material, Cement, Steel',
+                            controller: _materialController,
                           ),
-                        ),
 
-                        // 4. Load Weight / Quantity
-                        _buildRequirementCard(
-                          icon: Icons.scale_outlined,
-                          label: 'Load Weight / Quantity',
-                          value: _loadWeight,
-                          onTap: () => _editField(
-                            title: 'Load Weight / Quantity',
-                            currentValue: _loadWeight,
-                            onSave: (v) => setState(() => _loadWeight = v),
-                            options: [
-                              '5 Tons',
-                              '10 Tons',
-                              '15 Tons',
-                              '20 Tons',
-                              '25 Tons',
-                              '32 Tons',
-                            ],
+                          // 4. Load Weight / Quantity (starts empty)
+                          _buildTextFieldCard(
+                            icon: Icons.scale_outlined,
+                            label: 'Load Weight / Quantity *',
+                            hintText: 'e.g. 20 Tons',
+                            controller: _weightController,
+                            validator: (val) {
+                              final trimmed = val?.trim() ?? '';
+                              if (trimmed.isEmpty) {
+                                return 'Load Weight / Quantity is required';
+                              }
+                              final digits =
+                                  trimmed.replaceAll(RegExp(r'[^0-9.]'), '');
+                              final numVal = double.tryParse(digits);
+                              if (numVal == null || numVal <= 0) {
+                                return 'Enter a valid weight (e.g. 20 Tons)';
+                              }
+                              return null;
+                            },
                           ),
-                        ),
 
-                        // 5. Truck Type
-                        _buildRequirementCard(
-                          icon: Icons.local_shipping_outlined,
-                          label: 'Truck Type',
-                          value: _truckType,
+                          // 5. Truck Type
+                          _buildRequirementCard(
+                            icon: Icons.local_shipping_outlined,
+                            label: 'Truck Type *',
+                            value: _truckType,
                           onTap: () => _editField(
                             title: 'Truck Type',
                             currentValue: _truckType,
                             onSave: (v) => setState(() => _truckType = v),
                             options: [
-                              'Multi-Axle (20-32T)',
-                              'Open Body (10-20T)',
-                              'Container Box (14-20T)',
-                              'Tipper (10-16T)',
-                              'Flatbed Heavy (32T+)',
+                              'Multi-Axle ',
+                              'Open Body ',
+                              'Container Box ',
+                              'Tipper',
+                              'Flatbed Heavy ',
                             ],
                           ),
                         ),
@@ -739,7 +1194,7 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                         // 6. Pickup Date & Time
                         _buildRequirementCard(
                           icon: Icons.calendar_today_outlined,
-                          label: 'Pickup Date & Time',
+                          label: 'Pickup Date & Time *',
                           value: _pickupDateTime,
                           onTap: () async {
                             final now = DateTime.now();
@@ -791,39 +1246,24 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                         ),
 
                         // 7. Expected Fare / Budget
-                        _buildRequirementCard(
+                        _buildTextFieldCard(
                           icon: Icons.currency_rupee_rounded,
-                          label: 'Expected Fare / Budget',
-                          value: _expectedFare,
-                          onTap: () => _editField(
-                            title: 'Expected Fare / Budget',
-                            currentValue: _expectedFare,
-                            onSave: (v) => setState(() => _expectedFare = v),
-                            options: [
-                              '₹ 12,000 – 15,000',
-                              '₹ 15,000 – 18,000',
-                              '₹ 18,000 – 22,000',
-                              '₹ 22,000 – 26,000',
-                              '₹ 26,000 – 32,000',
-                            ],
-                          ),
+                          label: 'Expected Fare / Budget *',
+                          hintText: 'e.g. 18500 or 18500 - 22000',
+                          controller: _budgetController,
                         ),
 
                         // 8. Payment Method (Cash, UPI, Wallet)
                         Consumer<WalletViewModel>(
                           builder: (context, walletVM, _) {
-                            final balance = walletVM.balance;
-                            final isWallet = _paymentMethod == 'Coolie Wallet';
+                            //final balance = walletVM.balance;
+                            //final isWallet = _paymentMethod == 'Coolie Wallet';
                             return _buildRequirementCard(
-                              icon: isWallet
-                                  ? Icons.account_balance_wallet_rounded
-                                  : (_paymentMethod == 'UPI'
-                                      ? Icons.account_balance_rounded
-                                      : Icons.payments_rounded),
-                              label: 'Payment Method',
-                              value: isWallet
-                                  ? 'Coolie Wallet (Balance: ₹${balance.toStringAsFixed(0)})'
-                                  : _paymentMethod,
+                              icon: _paymentMethod == 'UPI'
+                                  ? Icons.account_balance_rounded
+                                  : Icons.payments_rounded,
+                              label: 'Payment Method *',
+                              value: _paymentMethod,
                               onTap: _showPaymentSelector,
                             );
                           },
@@ -834,6 +1274,7 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                     ),
                   ),
                 ),
+              ),
 
                 // Bottom Action CTA Button
                 Container(
@@ -847,6 +1288,93 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                       onPressed: _isSubmitting
                           ? null
                           : () async {
+                              if (!_submittedOnce) {
+                                setState(() => _submittedOnce = true);
+                              }
+                              final formValid =
+                                  _formKey.currentState?.validate() ?? false;
+
+                              final pickupInput = _pickupController.text.trim();
+                              final dropInput = _dropController.text.trim();
+                              final materialInput =
+                                  _materialController.text.trim();
+                              final weightInput = _weightController.text.trim();
+                              final budgetInput = _budgetController.text.trim();
+
+                              if (!formValid ||
+                                  pickupInput.isEmpty ||
+                                  dropInput.isEmpty ||
+                                  materialInput.isEmpty ||
+                                  weightInput.isEmpty ||
+                                  budgetInput.isEmpty ||
+                                  _truckType.trim().isEmpty ||
+                                  _pickupDateTime.trim().isEmpty ||
+                                  _pickupDateApi.trim().isEmpty ||
+                                  _paymentMethod.trim().isEmpty) {
+                                showCooliToast(
+                                  context,
+                                  message: 'Please fill all required fields.',
+                                  icon: Icons.warning_amber_rounded,
+                                  iconColor: const Color(0xFFEF4444),
+                                );
+                                return;
+                              }
+
+                              final weightDigits = weightInput.replaceAll(
+                                  RegExp(r'[^0-9.]'), '');
+                              final weightNum = double.tryParse(weightDigits);
+                              if (weightNum == null || weightNum <= 0) {
+                                showCooliToast(
+                                  context,
+                                  message:
+                                      'Please enter a valid load weight (e.g. 20 Tons).',
+                                  icon: Icons.warning_amber_rounded,
+                                  iconColor: const Color(0xFFEF4444),
+                                );
+                                return;
+                              }
+
+                              int? parsedFareMin;
+                              int? parsedFareMax;
+                              final cleanFare =
+                                  budgetInput.replaceAll('₹', '').trim();
+                              if (cleanFare.contains('–') ||
+                                  cleanFare.contains('-')) {
+                                final parts = cleanFare.split(RegExp(r'[–\-]'));
+                                if (parts.length >= 2) {
+                                  parsedFareMin = int.tryParse(parts[0]
+                                      .replaceAll(RegExp(r'[^0-9]'), ''));
+                                  parsedFareMax = int.tryParse(parts[1]
+                                      .replaceAll(RegExp(r'[^0-9]'), ''));
+                                }
+                              } else {
+                                final parsed = int.tryParse(cleanFare
+                                    .replaceAll(RegExp(r'[^0-9]'), ''));
+                                if (parsed != null) {
+                                  parsedFareMin = parsed;
+                                  parsedFareMax = parsed;
+                                }
+                              }
+                              if (parsedFareMin == null ||
+                                  parsedFareMax == null ||
+                                  parsedFareMin <= 0 ||
+                                  parsedFareMax <= 0) {
+                                showCooliToast(
+                                  context,
+                                  message:
+                                      'Please enter a valid budget (e.g. 18500 or 18500 - 22000).',
+                                  icon: Icons.warning_amber_rounded,
+                                  iconColor: const Color(0xFFEF4444),
+                                );
+                                return;
+                              }
+                              final fareMin = parsedFareMin <= parsedFareMax
+                                  ? parsedFareMin
+                                  : parsedFareMax;
+                              final fareMax = parsedFareMin <= parsedFareMax
+                                  ? parsedFareMax
+                                  : parsedFareMin;
+
                               if (_paymentMethod == 'Coolie Wallet') {
                                 final walletVM =
                                     context.read<WalletViewModel>();
@@ -982,83 +1510,64 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                 }
 
                                 final pickupParsed = parseAddress(
-                                  _pickupLocation,
+                                  pickupInput,
                                   defaultCity: 'Kakkanad',
                                   defaultState: 'Keralam',
                                 );
                                 final pickupCity = pickupParsed.city;
                                 final pickupState = pickupParsed.state;
-                                final pickupLat = _pickupLat != null
-                                    ? double.parse(
-                                        _pickupLat!.toStringAsFixed(4))
-                                    : 10.0039;
-                                final pickupLng = _pickupLng != null
-                                    ? double.parse(
-                                        _pickupLng!.toStringAsFixed(4))
-                                    : 76.3757;
 
                                 final dropParsed = parseAddress(
-                                  _dropLocation,
+                                  dropInput,
                                   defaultCity: 'Bengaluru',
                                   defaultState: 'Karnataka',
                                 );
                                 final dropCity = dropParsed.city;
                                 final dropState = dropParsed.state;
-                                final dropLat = _dropLat != null
-                                    ? double.parse(_dropLat!.toStringAsFixed(4))
-                                    : 12.9716;
-                                final dropLng = _dropLng != null
-                                    ? double.parse(_dropLng!.toStringAsFixed(4))
-                                    : 77.5946;
 
-                                // 3. Numeric Weight & Slugs
-                                final weightDigits = _loadWeight.replaceAll(
-                                    RegExp(r'[^0-9.]'), '');
-                                final weightNum =
-                                    double.tryParse(weightDigits) ?? 20.0;
-                                final truckSlug = TransportVehicleTypeModel
-                                    .resolveTruckTypeSlug(_truckType);
-                                final materialSlug = TransportVehicleTypeModel
-                                    .resolveMaterialTypeSlug(_materialType);
-
-                                // 4. Fares (numeric integers)
-                                int fareMin = 18500;
-                                int fareMax = 22000;
-                                final cleanFare =
-                                    _expectedFare.replaceAll('₹', '').trim();
-                                if (cleanFare.contains('–') ||
-                                    cleanFare.contains('-')) {
-                                  final parts =
-                                      cleanFare.split(RegExp(r'[–\-]'));
-                                  if (parts.length >= 2) {
-                                    fareMin = int.tryParse(parts[0].replaceAll(
-                                            RegExp(r'[^0-9]'), '')) ??
-                                        18500;
-                                    fareMax = int.tryParse(parts[1].replaceAll(
-                                            RegExp(r'[^0-9]'), '')) ??
-                                        22000;
+                                if (_pickupLat == null || _pickupLng == null) {
+                                  final resolved = await _locationService
+                                      .getPlaceCoordinates(query: pickupInput);
+                                  if (resolved != null) {
+                                    _pickupLat = resolved.latitude;
+                                    _pickupLng = resolved.longitude;
                                   }
-                                } else {
-                                  final parsed = int.tryParse(cleanFare
-                                      .replaceAll(RegExp(r'[^0-9]'), ''));
-                                  if (parsed != null) {
-                                    fareMin = parsed;
-                                    fareMax = parsed;
+                                }
+                                if (_dropLat == null || _dropLng == null) {
+                                  final resolved = await _locationService
+                                      .getPlaceCoordinates(query: dropInput);
+                                  if (resolved != null) {
+                                    _dropLat = resolved.latitude;
+                                    _dropLng = resolved.longitude;
                                   }
                                 }
 
+                                // 3. Truck & Material Slugs
+                                final truckSlug = TransportVehicleTypeModel
+                                    .resolveTruckTypeSlug(_truckType);
+                                final materialSlug = TransportVehicleTypeModel
+                                    .resolveMaterialTypeSlug(materialInput);
+
                                 final loadData = <String, dynamic>{
                                   'user': userId,
-                                  'pickup_location': pickupCity,
+                                  'pickup_location': pickupInput,
                                   'pickup_city': pickupCity,
                                   'pickup_state': pickupState,
-                                  'pickup_latitude': pickupLat,
-                                  'pickup_longitude': pickupLng,
-                                  'drop_location': dropCity,
+                                  if (_pickupLat != null)
+                                    'pickup_latitude': double.parse(
+                                        _pickupLat!.toStringAsFixed(4)),
+                                  if (_pickupLng != null)
+                                    'pickup_longitude': double.parse(
+                                        _pickupLng!.toStringAsFixed(4)),
+                                  'drop_location': dropInput,
                                   'drop_city': dropCity,
                                   'drop_state': dropState,
-                                  'drop_latitude': dropLat,
-                                  'drop_longitude': dropLng,
+                                  if (_dropLat != null)
+                                    'drop_latitude': double.parse(
+                                        _dropLat!.toStringAsFixed(4)),
+                                  if (_dropLng != null)
+                                    'drop_longitude': double.parse(
+                                        _dropLng!.toStringAsFixed(4)),
                                   'material_type': materialSlug,
                                   'load_weight': weightNum,
                                   'truck_type': truckSlug,
@@ -1089,8 +1598,7 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                 try {
                                   context
                                       .read<ServicesViewModel>()
-                                      .fetchTransportBookings(
-                                          userId: userId);
+                                      .fetchTransportBookings(userId: userId);
                                 } catch (_) {}
                                 try {
                                   context
@@ -1100,9 +1608,9 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
 
                                 final assignedBookingId =
                                     result.load?.bookingId ??
-                                    result.loadId ??
-                                    result.bookingId ??
-                                    '';
+                                        result.loadId ??
+                                        result.bookingId ??
+                                        '';
 
                                 showCooliToast(
                                   context,
@@ -1117,9 +1625,12 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                   MaterialPageRoute(
                                     builder: (context) => ServiceConfirmedView(
                                       bookingId: assignedBookingId,
-                                      truckNumber: result.load?.truckNumber ?? '',
-                                      driverName: result.load?.contactPerson ?? '',
-                                      driverPhone: result.load?.phoneNumber ?? '',
+                                      truckNumber:
+                                          result.load?.truckNumber ?? '',
+                                      driverName:
+                                          result.load?.contactPerson ?? '',
+                                      driverPhone:
+                                          result.load?.phoneNumber ?? '',
                                       pickupTime: _pickupDateTime,
                                       truckType: _truckType,
                                       paymentMethod: _paymentMethod,

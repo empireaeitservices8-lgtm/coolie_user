@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
@@ -23,7 +25,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
   final RideLocationService _locationService = RideLocationService();
 
   int _step = 0;
-  int _hours = 1;
+  int _days = 1;
   bool _leaveLater = false;
   bool _loadingOptions = true;
   bool _booking = false;
@@ -39,8 +41,13 @@ class _RentalBookingViewState extends State<RentalBookingView> {
   double? _pickupLat;
   double? _pickupLng;
   GoogleMapController? _optionsMapController;
+  Timer? _ownerAcceptTimer;
+  int _waitingSecondsLeft = 5;
 
-  static const int _maximumHours = 12;
+  static const int _maximumDays = 12;
+  static const double _dailyRate = 500.0;
+  static const int _includedKmPerDay = 100;
+  static const String _fallbackOwnerPhone = '+91 98765 43210';
 
   @override
   void initState() {
@@ -50,6 +57,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
 
   @override
   void dispose() {
+    _ownerAcceptTimer?.cancel();
     _optionsMapController?.dispose();
     super.dispose();
   }
@@ -298,8 +306,10 @@ class _RentalBookingViewState extends State<RentalBookingView> {
       setState(() {
         _bookingResponse = booking;
         _booking = false;
+        _waitingSecondsLeft = 5;
         _step = 4;
       });
+      _startOwnerAcceptTimer();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -310,7 +320,28 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     }
   }
 
-  double get _totalPrice => (_selectedOption?.fare ?? 0) * _hours;
+  void _startOwnerAcceptTimer() {
+    _ownerAcceptTimer?.cancel();
+    _ownerAcceptTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_waitingSecondsLeft <= 1) {
+        timer.cancel();
+        setState(() {
+          _waitingSecondsLeft = 0;
+          _step = 5;
+        });
+      } else {
+        setState(() {
+          _waitingSecondsLeft--;
+        });
+      }
+    });
+  }
+
+  double get _totalPrice => _dailyRate * _days;
 
   String _money(double amount) => '₹${amount.toStringAsFixed(2)}';
 
@@ -387,11 +418,12 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                   1 => _buildDuration(),
                   2 => _buildOptions(),
                   3 => _buildReview(),
+                  4 => _buildWaitingForOwner(),
                   _ => _buildConfirmation(),
                 },
               ),
             ),
-            if (_step != 2 && _step != 4) _buildBottomAction(),
+            if (_step != 2 && _step != 4 && _step != 5) _buildBottomAction(),
           ],
         ),
       ),
@@ -458,7 +490,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                 const SizedBox(height: 22),
                 _BenefitRow(
                   icon: Icons.hourglass_bottom_rounded,
-                  text: 'Keep a car and driver for up to 12 hours',
+                  text: 'Keep a car and driver for up to 12 days',
                 ),
                 const Divider(height: 1, indent: 50),
                 _BenefitRow(
@@ -479,11 +511,6 @@ class _RentalBookingViewState extends State<RentalBookingView> {
   }
 
   Widget _buildDuration() {
-    final rate = _rentalOptions.isEmpty
-        ? null
-        : _rentalOptions.map((option) => option.fare).reduce(
-              (a, b) => a < b ? a : b,
-            );
     return Column(
       key: const ValueKey('rental-duration'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,7 +518,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
         Padding(
           padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
           child: Text(
-            'How much time do you need?',
+            'How many days do you need?',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: _colors.colorBlack,
@@ -506,13 +533,13 @@ class _RentalBookingViewState extends State<RentalBookingView> {
             children: [
               _RoundControl(
                 icon: Icons.remove,
-                enabled: _hours > 1,
-                onPressed: () => setState(() => _hours--),
+                enabled: _days > 1,
+                onPressed: () => setState(() => _days--),
               ),
               Column(
                 children: [
                   Text(
-                    '$_hours ${_hours == 1 ? 'hour' : 'hours'}',
+                    '$_days ${_days == 1 ? 'day' : 'days'}',
                     style: const TextStyle(
                       fontSize: 44,
                       fontWeight: FontWeight.w800,
@@ -520,7 +547,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                     ),
                   ),
                   Text(
-                    '${15 * _hours} km included',
+                    '${_includedKmPerDay * _days} km included',
                     style: TextStyle(
                       fontSize: 18,
                       color: _colors.color666666,
@@ -530,8 +557,8 @@ class _RentalBookingViewState extends State<RentalBookingView> {
               ),
               _RoundControl(
                 icon: Icons.add,
-                enabled: _hours < _maximumHours,
-                onPressed: () => setState(() => _hours++),
+                enabled: _days < _maximumDays,
+                onPressed: () => setState(() => _days++),
               ),
             ],
           ),
@@ -540,13 +567,13 @@ class _RentalBookingViewState extends State<RentalBookingView> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40),
           child: Row(
-            children: List.generate(_maximumHours, (index) {
+            children: List.generate(_maximumDays, (index) {
               return Expanded(
                 child: Container(
                   height: 5,
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                   decoration: BoxDecoration(
-                    color: index < _hours
+                    color: index < _days
                         ? _colors.colorBlack
                         : _colors.colorD4D4D4,
                     borderRadius: BorderRadius.circular(4),
@@ -596,14 +623,14 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    rate == null ? '—' : _money(rate * _hours),
+                    _money(_dailyRate * _days),
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    rate == null ? 'Hourly price' : '${_money(rate)}/hour',
+                    '${_money(_dailyRate)}/day',
                     style: TextStyle(
                       color: _colors.color666666,
                       fontSize: 15,
@@ -893,10 +920,10 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                                 return _RentalOptionTile(
                                   option: option,
                                   selected: _selectedOption?.id == option.id,
-                                  hourlyRate: _money(option.fare),
-                                  estimatedPrice: _money(option.fare * _hours),
+                                  dailyRate: _money(_dailyRate),
+                                  estimatedPrice: _money(_dailyRate * _days),
                                   arrival: option.eta,
-                                  includedKm: 15 * _hours,
+                                  includedKm: _includedKmPerDay * _days,
                                   onTap: () => setState(() {
                                     _selectedOption = option;
                                     _bookingError = null;
@@ -992,8 +1019,8 @@ class _RentalBookingViewState extends State<RentalBookingView> {
           title: _selectedOption?.name ?? 'Rental vehicle',
           icon: Icons.directions_car_filled_rounded,
           rows: [
-            _ReviewRow('Duration', '$_hours ${_hours == 1 ? 'hour' : 'hours'}'),
-            _ReviewRow('Included distance', '${15 * _hours} km'),
+            _ReviewRow('Duration', '$_days ${_days == 1 ? 'day' : 'days'}'),
+            _ReviewRow('Included distance', '${_includedKmPerDay * _days} km'),
             _ReviewRow(
               'Pickup time',
               _leaveLater && _scheduledAt != null
@@ -1035,7 +1062,8 @@ class _RentalBookingViewState extends State<RentalBookingView> {
           child: Column(
             children: [
               _PriceRow(
-                label: '${_money(_selectedOption?.fare ?? 0)} × $_hours hours',
+                label:
+                    '${_money(_dailyRate)} × $_days ${_days == 1 ? 'day' : 'days'}',
                 value: _money(_totalPrice),
               ),
               const Divider(height: 24),
@@ -1063,11 +1091,139 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     );
   }
 
-  Widget _buildConfirmation() {
+  Widget _buildWaitingForOwner() {
     final booking = _bookingResponse?.booking;
     return Center(
+      key: const ValueKey('rental-waiting-owner'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 96,
+              height: 96,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 4,
+                      backgroundColor: _colors.colorEDF2FF,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        _colors.colorBlack,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: _colors.colorEDF2FF,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.car_rental_rounded,
+                      color: _colors.colorBlack,
+                      size: 36,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 26),
+            const Text(
+              'Waiting for rental owner',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Your request has been sent. Waiting for the rental owner to accept your booking…',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _colors.color666666,
+                fontSize: 15,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: _colors.colorF5F5F5,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Confirming in $_waitingSecondsLeft ${_waitingSecondsLeft == 1 ? 'second' : 'seconds'}…',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: _colors.colorF5F5F5,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  if (booking != null && booking.id > 0) ...[
+                    Text(
+                      'Booking #${booking.id}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  Text(
+                    '${_selectedOption?.name ?? 'Rental'} • $_days ${_days == 1 ? 'day' : 'days'} • ${_money(_totalPrice)}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _pickupAddress,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _colors.color666666,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConfirmation() {
+    final booking = _bookingResponse?.booking;
+    final ownerName =
+        (booking?.driverName != null && booking!.driverName!.trim().isNotEmpty)
+            ? booking.driverName!.trim()
+            : 'Rental Owner';
+    final ownerPhone = (booking?.driverMobile != null &&
+            booking!.driverMobile!.trim().isNotEmpty)
+        ? booking.driverMobile!.trim()
+        : _fallbackOwnerPhone;
+
+    return Center(
       key: const ValueKey('rental-confirmation'),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1095,7 +1251,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
             Text(
               _bookingResponse?.message.isNotEmpty == true
                   ? _bookingResponse!.message
-                  : 'Your rental booking has been placed.',
+                  : 'Your rental booking has been accepted by the owner.',
               textAlign: TextAlign.center,
               style: TextStyle(color: _colors.color666666, fontSize: 16),
             ),
@@ -1108,7 +1264,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
             ],
             const SizedBox(height: 18),
             Text(
-              '${_selectedOption?.name ?? 'Rental'} • $_hours ${_hours == 1 ? 'hour' : 'hours'} • ${_money(_totalPrice)}',
+              '${_selectedOption?.name ?? 'Rental'} • $_days ${_days == 1 ? 'day' : 'days'} • ${_money(_totalPrice)}',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),
@@ -1118,7 +1274,71 @@ class _RentalBookingViewState extends State<RentalBookingView> {
               textAlign: TextAlign.center,
               style: TextStyle(color: _colors.color666666),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 22),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: _colors.colorF5F5F5,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE7F4D6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.phone_in_talk_rounded,
+                      color: Color(0xFF53802C),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ownerName,
+                          style: TextStyle(
+                            color: _colors.color666666,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          ownerPhone,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy phone number',
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: ownerPhone));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Owner phone number copied'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 19),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
             _ActionButton(
               label: 'Done',
               onPressed: () => Navigator.popUntil(
@@ -1300,7 +1520,7 @@ class _ChoicePill extends StatelessWidget {
 class _RentalOptionTile extends StatelessWidget {
   final RideOption option;
   final bool selected;
-  final String hourlyRate;
+  final String dailyRate;
   final String estimatedPrice;
   final String? arrival;
   final int includedKm;
@@ -1309,7 +1529,7 @@ class _RentalOptionTile extends StatelessWidget {
   const _RentalOptionTile({
     required this.option,
     required this.selected,
-    required this.hourlyRate,
+    required this.dailyRate,
     required this.estimatedPrice,
     required this.arrival,
     required this.includedKm,
@@ -1384,7 +1604,7 @@ class _RentalOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '$hourlyRate/hour',
+                  '$dailyRate/day',
                   style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
                 ),
               ],

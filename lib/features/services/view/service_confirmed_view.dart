@@ -1,3 +1,4 @@
+import 'package:cooli/features/services/view/my_bookings_view.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
@@ -35,20 +36,7 @@ class ServiceConfirmedView extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: Color(0xFF0F172A),
-            size: 24,
-          ),
-          onPressed: () {
-            Navigator.pushNamedAndRemoveUntil(
-              context,
-              MainNavigationView.routeName,
-              (route) => false,
-            );
-          },
-        ),
+        automaticallyImplyLeading: false,
         title: const Text(
           'Booking Confirmed',
           style: TextStyle(
@@ -65,7 +53,8 @@ class ServiceConfirmedView extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -85,11 +74,13 @@ class ServiceConfirmedView extends StatelessWidget {
                               width: 170,
                               height: 130,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEEF2FF).withValues(alpha: 0.8),
+                                color: const Color(0xFFEEF2FF)
+                                    .withValues(alpha: 0.8),
                                 borderRadius: BorderRadius.circular(40),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                                    color: const Color(0xFF4F46E5)
+                                        .withValues(alpha: 0.08),
                                     blurRadius: 24,
                                     offset: const Offset(0, 8),
                                   ),
@@ -147,10 +138,12 @@ class ServiceConfirmedView extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF10B981),
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 2.5),
+                                  border: Border.all(
+                                      color: Colors.white, width: 2.5),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                                      color: const Color(0xFF10B981)
+                                          .withValues(alpha: 0.35),
                                       blurRadius: 10,
                                       offset: const Offset(0, 4),
                                     ),
@@ -197,14 +190,16 @@ class ServiceConfirmedView extends StatelessWidget {
                     // Confirmation Details Card
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 20),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                            color:
+                                const Color(0xFF0F172A).withValues(alpha: 0.03),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
@@ -226,75 +221,75 @@ class ServiceConfirmedView extends StatelessWidget {
                           ),
 
                           // 2. Truck Number
-                          _buildDetailItem(
-                            icon: Icons.local_shipping_outlined,
-                            label: 'Truck Number',
-                            value: truckNumber,
-                          ),
+                          // _buildDetailItem(
+                          //   icon: Icons.local_shipping_outlined,
+                          //   label: 'Truck Number',
+                          //   value: truckNumber,
+                          // ),
 
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 14),
-                            child: Divider(color: Color(0xFFF1F5F9), height: 1),
-                          ),
+                          // const Padding(
+                          //   padding: EdgeInsets.symmetric(vertical: 14),
+                          //   child: Divider(color: Color(0xFFF1F5F9), height: 1),
+                          // ),
 
                           // 3. Driver
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEEF2FF),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(
-                                  Icons.person_outline_rounded,
-                                  color: Color(0xFF4F46E5),
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Driver',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF64748B),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      driverName,
-                                      style: const TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      driverPhone,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        color: Color(0xFF64748B),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                          // Row(
+                          //   crossAxisAlignment: CrossAxisAlignment.start,
+                          //   children: [
+                          //     Container(
+                          //       width: 36,
+                          //       height: 36,
+                          //       decoration: BoxDecoration(
+                          //         color: const Color(0xFFEEF2FF),
+                          //         borderRadius: BorderRadius.circular(10),
+                          //       ),
+                          //       child: const Icon(
+                          //         Icons.person_outline_rounded,
+                          //         color: Color(0xFF4F46E5),
+                          //         size: 20,
+                          //       ),
+                          //     ),
+                          //     const SizedBox(width: 14),
+                          //     // Expanded(
+                          //     //   child: Column(
+                          //     //     crossAxisAlignment: CrossAxisAlignment.start,
+                          //     //     children: [
+                          //     //       const Text(
+                          //     //         'Driver',
+                          //     //         style: TextStyle(
+                          //     //           fontSize: 12,
+                          //     //           color: Color(0xFF64748B),
+                          //     //           fontWeight: FontWeight.w500,
+                          //     //         ),
+                          //     //       ),
+                          //     //       const SizedBox(height: 3),
+                          //     //       Text(
+                          //     //         driverName,
+                          //     //         style: const TextStyle(
+                          //     //           fontSize: 14.5,
+                          //     //           fontWeight: FontWeight.w800,
+                          //     //           color: Color(0xFF0F172A),
+                          //     //         ),
+                          //     //       ),
+                          //     //       const SizedBox(height: 2),
+                          //     //       Text(
+                          //     //         driverPhone,
+                          //     //         style: const TextStyle(
+                          //     //           fontSize: 12.5,
+                          //     //           color: Color(0xFF64748B),
+                          //     //           fontWeight: FontWeight.w500,
+                          //     //         ),
+                          //     //       ),
+                          //     //     ],
+                          //     //   ),
+                          //     // ),
+                          //   ],
+                          // ),
 
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 14),
-                            child: Divider(color: Color(0xFFF1F5F9), height: 1),
-                          ),
+                          // const Padding(
+                          //   padding: EdgeInsets.symmetric(vertical: 14),
+                          //   child: Divider(color: Color(0xFFF1F5F9), height: 1),
+                          // ),
 
                           // 4. Pickup Time
                           _buildDetailItem(
@@ -316,22 +311,34 @@ class ServiceConfirmedView extends StatelessWidget {
                                 width: 36,
                                 height: 36,
                                 decoration: BoxDecoration(
-                                  color: paymentMethod.toLowerCase().contains('wallet')
+                                  color: paymentMethod
+                                          .toLowerCase()
+                                          .contains('wallet')
                                       ? Colors.purple.withValues(alpha: 0.1)
-                                      : (paymentMethod.toLowerCase().contains('upi')
-                                          ? const Color(0xFF2563EB).withValues(alpha: 0.1)
-                                          : const Color(0xFF16A34A).withValues(alpha: 0.1)),
+                                      : (paymentMethod
+                                              .toLowerCase()
+                                              .contains('upi')
+                                          ? const Color(0xFF2563EB)
+                                              .withValues(alpha: 0.1)
+                                          : const Color(0xFF16A34A)
+                                              .withValues(alpha: 0.1)),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
                                   paymentMethod.toLowerCase().contains('wallet')
                                       ? Icons.account_balance_wallet_rounded
-                                      : (paymentMethod.toLowerCase().contains('upi')
+                                      : (paymentMethod
+                                              .toLowerCase()
+                                              .contains('upi')
                                           ? Icons.account_balance_rounded
                                           : Icons.payments_rounded),
-                                  color: paymentMethod.toLowerCase().contains('wallet')
+                                  color: paymentMethod
+                                          .toLowerCase()
+                                          .contains('wallet')
                                       ? Colors.purple
-                                      : (paymentMethod.toLowerCase().contains('upi')
+                                      : (paymentMethod
+                                              .toLowerCase()
+                                              .contains('upi')
                                           ? const Color(0xFF2563EB)
                                           : const Color(0xFF16A34A)),
                                   size: 20,
@@ -363,18 +370,27 @@ class ServiceConfirmedView extends StatelessWidget {
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: paymentMethod.toLowerCase().contains('wallet')
+                                  color: paymentMethod
+                                          .toLowerCase()
+                                          .contains('wallet')
                                       ? const Color(0xFFFAF5FF)
-                                      : (paymentMethod.toLowerCase().contains('upi')
+                                      : (paymentMethod
+                                              .toLowerCase()
+                                              .contains('upi')
                                           ? const Color(0xFFEFF6FF)
                                           : const Color(0xFFF0FDF4)),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: paymentMethod.toLowerCase().contains('wallet')
+                                    color: paymentMethod
+                                            .toLowerCase()
+                                            .contains('wallet')
                                         ? const Color(0xFFE9D5FF)
-                                        : (paymentMethod.toLowerCase().contains('upi')
+                                        : (paymentMethod
+                                                .toLowerCase()
+                                                .contains('upi')
                                             ? const Color(0xFFBFDBFE)
                                             : const Color(0xFFBBF7D0)),
                                   ),
@@ -382,15 +398,21 @@ class ServiceConfirmedView extends StatelessWidget {
                                 child: Text(
                                   paymentMethod.toLowerCase().contains('wallet')
                                       ? 'Wallet Paid'
-                                      : (paymentMethod.toLowerCase().contains('upi')
+                                      : (paymentMethod
+                                              .toLowerCase()
+                                              .contains('upi')
                                           ? 'UPI Online'
                                           : 'Pay on Unload'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: paymentMethod.toLowerCase().contains('wallet')
+                                    color: paymentMethod
+                                            .toLowerCase()
+                                            .contains('wallet')
                                         ? const Color(0xFF7E22CE)
-                                        : (paymentMethod.toLowerCase().contains('upi')
+                                        : (paymentMethod
+                                                .toLowerCase()
+                                                .contains('upi')
                                             ? const Color(0xFF1D4ED8)
                                             : const Color(0xFF15803D)),
                                   ),
@@ -424,14 +446,7 @@ class ServiceConfirmedView extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => BlackbuckTrackTruckView(
-                              bookingId: bookingId,
-                              truckNumber: truckNumber,
-                              driverName: driverName,
-                              driverPhone: driverPhone,
-                              truckType: truckType ?? 'Open Body • 15T',
-                            ),
-                          ),
+                              builder: (context) => MyBookingsView()),
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -462,20 +477,16 @@ class ServiceConfirmedView extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
-                  // Button 2: View Booking Details
+                  // Button 2: Go to Home
                   SizedBox(
                     width: double.infinity,
                     height: 52,
-                    child: OutlinedButton(
+                    child: OutlinedButton.icon(
                       onPressed: () {
-                        Navigator.push(
+                        Navigator.pushNamedAndRemoveUntil(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) => BlackbuckLoadDetailsView(
-                              load: load,
-                              bookingId: bookingId,
-                            ),
-                          ),
+                          MainNavigationView.routeName,
+                          (route) => false,
                         );
                       },
                       style: OutlinedButton.styleFrom(
@@ -486,8 +497,9 @@ class ServiceConfirmedView extends StatelessWidget {
                           borderRadius: BorderRadius.circular(26),
                         ),
                       ),
-                      child: const Text(
-                        'View Booking Details',
+                      icon: const Icon(Icons.home_rounded, size: 19),
+                      label: const Text(
+                        'Go to Home',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -495,6 +507,40 @@ class ServiceConfirmedView extends StatelessWidget {
                       ),
                     ),
                   ),
+
+                  // Button 2: View Booking Details
+                  // SizedBox(
+                  //   width: double.infinity,
+                  //   height: 52,
+                  //   child: OutlinedButton(
+                  //     onPressed: () {
+                  //       Navigator.push(
+                  //         context,
+                  //         MaterialPageRoute(
+                  //           builder: (context) => BlackbuckLoadDetailsView(
+                  //             load: load,
+                  //             bookingId: bookingId,
+                  //           ),
+                  //         ),
+                  //       );
+                  //     },
+                  //     style: OutlinedButton.styleFrom(
+                  //       backgroundColor: Colors.white,
+                  //       foregroundColor: const Color(0xFF4F46E5),
+                  //       side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  //       shape: RoundedRectangleBorder(
+                  //         borderRadius: BorderRadius.circular(26),
+                  //       ),
+                  //     ),
+                  //     child: const Text(
+                  //       'View Booking Details',
+                  //       style: TextStyle(
+                  //         fontSize: 15,
+                  //         fontWeight: FontWeight.w700,
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
 
                   const SizedBox(height: 6),
                 ],

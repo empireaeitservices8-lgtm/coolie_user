@@ -6,7 +6,9 @@ import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/blackbuck_load_details_view.dart';
 import 'package:cooli/features/services/view/blackbuck_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_track_truck_view.dart';
+import 'package:cooli/features/services/view/my_bookings_view.dart';
 import 'package:cooli/features/services/view/my_shipments_view.dart';
+import 'package:cooli/features/services/view/post_truck_requirement_view.dart';
 import 'package:cooli/services/session_manager.dart';
 
 class BlackbuckVehicleSelectionView extends StatefulWidget {
@@ -210,6 +212,107 @@ class _BlackbuckVehicleSelectionViewState
     });
   }
 
+  void _openMyBookings() {
+    Navigator.pushNamed(context, MyBookingsView.routeName)
+        .then((_) => _loadActiveConsignments());
+  }
+
+  void _createNewBooking() {
+    final selectedVehicle =
+        _vehicles.isNotEmpty ? _vehicles[_selectedVehicleIndex] : null;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PostTruckRequirementView(
+          initialTruckType: selectedVehicle?['shortName'] as String?,
+          initialWeight: selectedVehicle?['capacity'] as String?,
+          initialPickupLocation: widget.pickupLocation,
+          initialDropLocation: widget.dropLocation,
+          pickupLat: widget.pickupLat,
+          pickupLng: widget.pickupLng,
+          dropLat: widget.dropLat,
+          dropLng: widget.dropLng,
+        ),
+      ),
+    ).then((_) => _loadActiveConsignments());
+  }
+
+  Widget _buildQuickBookingActions() {
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 48,
+            child: OutlinedButton(
+              onPressed: _openMyBookings,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF4F46E5), width: 1.4),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.receipt_long_rounded, size: 18),
+                    SizedBox(width: 6),
+                    Text(
+                      'View My Bookings',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: SizedBox(
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _createNewBooking,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_circle_outline_rounded, size: 18),
+                    SizedBox(width: 6),
+                    Text(
+                      'Create New Booking',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _proceedToRequirements() async {
     if (_vehicles.isEmpty) return;
     final vehicle = _vehicles[_selectedVehicleIndex];
@@ -360,6 +463,11 @@ class _BlackbuckVehicleSelectionViewState
                 onPressed: _loadLiveVehicles,
                 child: const Text('Retry'),
               ),
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _buildQuickBookingActions(),
+              ),
             ],
           ),
         ),
@@ -507,7 +615,11 @@ class _BlackbuckVehicleSelectionViewState
                         ),
                       ),
 
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 16),
+
+                      _buildQuickBookingActions(),
+
+                      const SizedBox(height: 20),
 
                       const Text(
                         'Available Commercial Fleet',
