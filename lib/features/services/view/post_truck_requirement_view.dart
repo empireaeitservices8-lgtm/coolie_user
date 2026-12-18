@@ -101,10 +101,14 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
             fallback: widget.initialPickupLocation!.trim(),
           )
         : '';
-    final initialDrop = _cleanDisplayAddress(
-      widget.initialDropLocation,
-      fallback: 'Bengaluru, Karnataka',
-    );
+    final hasInitialDrop = widget.initialDropLocation != null &&
+        widget.initialDropLocation!.trim().isNotEmpty;
+    final initialDrop = hasInitialDrop
+        ? _cleanDisplayAddress(
+            widget.initialDropLocation,
+            fallback: widget.initialDropLocation!.trim(),
+          )
+        : 'Bengaluru, Karnataka';
     _pickupLat = hasInitialPickup ? widget.pickupLat : null;
     _pickupLng = hasInitialPickup ? widget.pickupLng : null;
     _dropLat = widget.dropLat ?? 12.9716;
@@ -129,9 +133,10 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
         '${defaultDate.day} ${months[defaultDate.month - 1]} ${defaultDate.year}, 10:00 AM';
     _pickupDateApi =
         '${defaultDate.year}-${defaultDate.month.toString().padLeft(2, '0')}-${defaultDate.day.toString().padLeft(2, '0')}';
-    final initialBudget = widget.initialFare != null
-        ? '₹ ${widget.initialFare}'
-        : '₹ 18,500 – 22,000';
+    final initialBudget =
+        (widget.initialFare != null && widget.initialFare!.trim().isNotEmpty)
+            ? widget.initialFare!.trim()
+            : '20,000';
 
     _pickupController = TextEditingController(text: initialPickup);
     _dropController = TextEditingController(text: initialDrop);
@@ -354,136 +359,6 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
     });
   }
 
-  void _editField({
-    required String title,
-    required String currentValue,
-    required Function(String) onSave,
-    List<String>? options,
-  }) {
-    if (options != null) {
-      showModalBottomSheet(
-        context: context,
-        backgroundColor: Colors.transparent,
-        builder: (context) => Container(
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Select $title',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ...options.map(
-                (opt) => Material(
-                  color: Colors.transparent,
-                  child: ListTile(
-                    title: Text(
-                      opt,
-                      style: TextStyle(
-                        fontWeight: opt == currentValue
-                            ? FontWeight.w800
-                            : FontWeight.w500,
-                        color: opt == currentValue
-                            ? const Color(0xFF4F46E5)
-                            : const Color(0xFF0F172A),
-                      ),
-                    ),
-                    trailing: opt == currentValue
-                        ? const Icon(Icons.check_circle_rounded,
-                            color: Color(0xFF4F46E5))
-                        : null,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    onTap: () {
-                      onSave(opt);
-                      Navigator.pop(context);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        ),
-      );
-    } else {
-      final textController = TextEditingController(text: currentValue);
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            'Update $title',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-            ),
-          ),
-          content: TextField(
-            controller: textController,
-            maxLines: title.contains('Requirements') ? 3 : 1,
-            decoration: InputDecoration(
-              hintText: 'Enter $title',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Color(0xFF64748B))),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (textController.text.trim().isNotEmpty) {
-                  onSave(textController.text.trim());
-                }
-                Navigator.pop(context);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Save',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
   void _showPaymentSelector() {
     showModalBottomSheet(
       context: context,
@@ -688,6 +563,7 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
     required String hintText,
     required TextEditingController controller,
     TextInputType keyboardType = TextInputType.text,
+    String? suffixText,
     ValueChanged<String>? onChanged,
     String? Function(String?)? validator,
     VoidCallback? onMapTap,
@@ -770,6 +646,12 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
                             color: Color(0xFF94A3B8),
+                          ),
+                          suffixText: suffixText,
+                          suffixStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF4F46E5),
                           ),
                           isDense: true,
                           contentPadding:
@@ -1151,47 +1033,31 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                             controller: _materialController,
                           ),
 
-                          // 4. Load Weight / Quantity (starts empty)
+                          // 4. Load Weight in Tons
                           _buildTextFieldCard(
                             icon: Icons.scale_outlined,
-                            label: 'Load Weight / Quantity *',
-                            hintText: 'e.g. 20 Tons',
+                            label: 'Load Weight (Tons) *',
+                            hintText: 'e.g. 20',
+                            suffixText: 'Tons',
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                             controller: _weightController,
                             validator: (val) {
                               final trimmed = val?.trim() ?? '';
                               if (trimmed.isEmpty) {
-                                return 'Load Weight / Quantity is required';
+                                return 'Load weight in tons is required';
                               }
                               final digits =
                                   trimmed.replaceAll(RegExp(r'[^0-9.]'), '');
                               final numVal = double.tryParse(digits);
                               if (numVal == null || numVal <= 0) {
-                                return 'Enter a valid weight (e.g. 20 Tons)';
+                                return 'Enter a valid load weight in tons (e.g. 20)';
                               }
                               return null;
                             },
                           ),
 
-                          // 5. Truck Type
-                          _buildRequirementCard(
-                            icon: Icons.local_shipping_outlined,
-                            label: 'Truck Type *',
-                            value: _truckType,
-                          onTap: () => _editField(
-                            title: 'Truck Type',
-                            currentValue: _truckType,
-                            onSave: (v) => setState(() => _truckType = v),
-                            options: [
-                              'Multi-Axle ',
-                              'Open Body ',
-                              'Container Box ',
-                              'Tipper',
-                              'Flatbed Heavy ',
-                            ],
-                          ),
-                        ),
-
-                        // 6. Pickup Date & Time
+                          // 5. Pickup Date & Time
                         _buildRequirementCard(
                           icon: Icons.calendar_today_outlined,
                           label: 'Pickup Date & Time *',
@@ -1245,12 +1111,29 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                           },
                         ),
 
-                        // 7. Expected Fare / Budget
+                        // 6. Expected Fare / Budget
                         _buildTextFieldCard(
                           icon: Icons.currency_rupee_rounded,
                           label: 'Expected Fare / Budget *',
-                          hintText: 'e.g. 18500 or 18500 - 22000',
+                          hintText: 'e.g. 20,000',
+                          keyboardType: TextInputType.number,
                           controller: _budgetController,
+                          validator: (val) {
+                            final trimmed = (val ?? '').trim();
+                            if (trimmed.isEmpty) {
+                              return 'Expected Fare / Budget is required';
+                            }
+                            if (trimmed.contains('-') || trimmed.contains('–')) {
+                              return 'Enter a single budget amount (e.g. 20,000)';
+                            }
+                            final cleaned =
+                                trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+                            final parsed = int.tryParse(cleaned);
+                            if (parsed == null || parsed <= 0) {
+                              return 'Enter a valid budget amount (e.g. 20,000)';
+                            }
+                            return null;
+                          },
                         ),
 
                         // 8. Payment Method (Cash, UPI, Wallet)
@@ -1327,53 +1210,33 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                 showCooliToast(
                                   context,
                                   message:
-                                      'Please enter a valid load weight (e.g. 20 Tons).',
+                                      'Please enter a valid load weight in tons (e.g. 20).',
                                   icon: Icons.warning_amber_rounded,
                                   iconColor: const Color(0xFFEF4444),
                                 );
                                 return;
                               }
 
-                              int? parsedFareMin;
-                              int? parsedFareMax;
                               final cleanFare =
                                   budgetInput.replaceAll('₹', '').trim();
-                              if (cleanFare.contains('–') ||
-                                  cleanFare.contains('-')) {
-                                final parts = cleanFare.split(RegExp(r'[–\-]'));
-                                if (parts.length >= 2) {
-                                  parsedFareMin = int.tryParse(parts[0]
-                                      .replaceAll(RegExp(r'[^0-9]'), ''));
-                                  parsedFareMax = int.tryParse(parts[1]
-                                      .replaceAll(RegExp(r'[^0-9]'), ''));
-                                }
-                              } else {
-                                final parsed = int.tryParse(cleanFare
-                                    .replaceAll(RegExp(r'[^0-9]'), ''));
-                                if (parsed != null) {
-                                  parsedFareMin = parsed;
-                                  parsedFareMax = parsed;
-                                }
-                              }
-                              if (parsedFareMin == null ||
-                                  parsedFareMax == null ||
-                                  parsedFareMin <= 0 ||
-                                  parsedFareMax <= 0) {
+                              final hasRange = cleanFare.contains('–') ||
+                                  cleanFare.contains('-');
+                              final parsedFare = hasRange
+                                  ? null
+                                  : int.tryParse(cleanFare.replaceAll(
+                                      RegExp(r'[^0-9]'), ''));
+                              if (parsedFare == null || parsedFare <= 0) {
                                 showCooliToast(
                                   context,
                                   message:
-                                      'Please enter a valid budget (e.g. 18500 or 18500 - 22000).',
+                                      'Please enter a single budget amount (e.g. 20,000).',
                                   icon: Icons.warning_amber_rounded,
                                   iconColor: const Color(0xFFEF4444),
                                 );
                                 return;
                               }
-                              final fareMin = parsedFareMin <= parsedFareMax
-                                  ? parsedFareMin
-                                  : parsedFareMax;
-                              final fareMax = parsedFareMin <= parsedFareMax
-                                  ? parsedFareMax
-                                  : parsedFareMin;
+                              final fareMin = parsedFare;
+                              final fareMax = parsedFare;
 
                               if (_paymentMethod == 'Coolie Wallet') {
                                 final walletVM =

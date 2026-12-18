@@ -1,14 +1,15 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:intl/intl.dart';
-import 'package:cooli/features/ride/model/ride_model.dart';
-import 'package:cooli/features/ride/repo/ride_repo.dart';
+import 'package:cooli/features/ride/model/rental_model.dart';
+import 'package:cooli/features/ride/repo/rental_repo.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
+import 'package:cooli/features/ride/view/my_rental_bookings_view.dart';
+import 'package:cooli/features/ride/view/rental_booking_detail_view.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/utils/colors.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 class RentalBookingView extends StatefulWidget {
   static const String routeName = '/ride-booking/rental';
@@ -21,44 +22,78 @@ class RentalBookingView extends StatefulWidget {
 
 class _RentalBookingViewState extends State<RentalBookingView> {
   final AppColors _colors = AppColors();
-  final RideRepo _rideRepo = RideRepo();
+  final RentalRepo _rentalRepo = RentalRepo();
   final RideLocationService _locationService = RideLocationService();
+
+  final TextEditingController _pickupController = TextEditingController();
+  final TextEditingController _dropController = TextEditingController();
+  final FocusNode _pickupFocusNode = FocusNode();
+  final FocusNode _dropFocusNode = FocusNode();
 
   int _step = 0;
   int _days = 1;
   bool _leaveLater = false;
-  bool _loadingOptions = true;
-  bool _booking = false;
-  bool _locatingPickup = false;
-  bool _routeArgumentsRead = false;
+  String _paymentMethod = 'cash';
   DateTime? _scheduledAt;
-  List<RideOption> _rentalOptions = [];
-  RideOption? _selectedOption;
-  String? _optionsError;
-  String? _bookingError;
-  RideBookingResponse? _bookingResponse;
+
+  // Step 1: Pickup & Drop location state
   String _pickupAddress = '';
   double? _pickupLat;
   double? _pickupLng;
-  GoogleMapController? _optionsMapController;
+  String _dropAddress = '';
+  double? _dropLat;
+  double? _dropLng;
+  bool _editingPickup = false;
+  bool _locatingPickup = false;
+  bool _searchingLocations = false;
+  bool _resolvingLocation = false;
+  List<LocationResult> _searchResults = [];
+  Timer? _searchDebounce;
+  int _searchRequestSeq = 0;
+
+  // Step 2: Rental options state
+  bool _loadingOptions = false;
+  RentalOptionsResponse? _rentalOptions;
+  String? _optionsError;
+  int _optionsRequestSeq = 0;
+
+  // Step 3: Calculate fare & booking state
+  bool _calculatingFare = false;
+  RentalCalculateFareResponse? _fareResponse;
+  bool _booking = false;
+  String? _bookingError;
+  RentalBookingModel? _createdBooking;
+  String? _bookingMessage;
+
+  bool _routeArgumentsRead = false;
   Timer? _ownerAcceptTimer;
-  int _waitingSecondsLeft = 5;
+  int _waitingSecondsLeft = 4;
 
   static const int _maximumDays = 12;
-  static const double _dailyRate = 500.0;
-  static const int _includedKmPerDay = 100;
-  static const String _fallbackOwnerPhone = '+91 98765 43210';
 
   @override
   void initState() {
     super.initState();
-    _loadRentalOptions();
+    _pickupFocusNode.addListener(() {
+      if (_pickupFocusNode.hasFocus && mounted) {
+        setState(() => _editingPickup = true);
+      }
+    });
+    _dropFocusNode.addListener(() {
+      if (_dropFocusNode.hasFocus && mounted) {
+        setState(() => _editingPickup = false);
+      }
+    });
   }
 
   @override
   void dispose() {
     _ownerAcceptTimer?.cancel();
-    _optionsMapController?.dispose();
+    _searchDebounce?.cancel();
+    _pickupController.dispose();
+    _dropController.dispose();
+    _pickupFocusNode.dispose();
+    _dropFocusNode.dispose();
     super.dispose();
   }
 
@@ -75,88 +110,10 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     }
   }
 
-  Future<void> _loadRentalOptions() async {
-    setState(() {
-      _loadingOptions = true;
-      _optionsError = null;
-    });
+  // ── Location Helpers ──────────────────────────────────────────────────────
 
-    final result = await _rideRepo.fetchLiveVehicleTypes();
-    if (!mounted) return;
-
-    final sourceOptions = result.options;
-
-    final explicitRentals = sourceOptions
-        .where(
-          (option) => option.name.toLowerCase().contains('rental'),
-        )
-        .toList();
-
-    final List<RideOption> rentals;
-    if (explicitRentals.isNotEmpty) {
-      rentals = explicitRentals;
-    } else {
-      // Use active backend car-tier vehicles for hourly rental packages
-      // while preserving their real backend vehicle_type IDs and API fares.
-      final carClass = sourceOptions.where((option) {
-        final lower = option.name.toLowerCase();
-        return !lower.contains('bike') && !lower.contains('auto');
-      }).toList();
-
-      rentals = carClass.isNotEmpty ? carClass : sourceOptions;
-    }
-
-    setState(() {
-      _rentalOptions = rentals;
-      _selectedOption = rentals.isEmpty ? null : rentals.first;
-      _optionsError = rentals.isEmpty
-          ? (result.error ??
-              'No rental options are available in your area right now.')
-          : null;
-      _loadingOptions = false;
-    });
-  }
-
-  Future<void> _choosePickup() async {
-    final result = await Navigator.push<Object?>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RideMapPickerView(
-          isPickup: true,
-          singleLocationOnly: true,
-          initialAddress:
-              _pickupAddress.isEmpty ? null : _pickupAddress,
-          initialLat: _pickupLat,
-          initialLng: _pickupLng,
-        ),
-      ),
-    );
-    if (!mounted || result == null) return;
-
-    final LocationResult? pickup = result is RideMapSelectionResult
-        ? result.pickup
-        : (result is LocationResult ? result : null);
-    if (pickup == null ||
-        pickup.title.trim().isEmpty ||
-        pickup.latitude == 0 ||
-        pickup.longitude == 0) {
-      setState(() => _bookingError =
-          'Choose a valid pickup point before confirming your rental.');
-      return;
-    }
-    setState(() {
-      _pickupAddress = pickup.fullAddress;
-      _pickupLat = pickup.latitude;
-      _pickupLng = pickup.longitude;
-      _bookingError = null;
-    });
-    _optionsMapController?.animateCamera(
-      CameraUpdate.newLatLngZoom(LatLng(pickup.latitude, pickup.longitude), 15),
-    );
-  }
-
-  Future<void> _loadCurrentPickup() async {
-    if (_pickupLat != null && _pickupLng != null) return;
+  Future<void> _loadCurrentPickup({bool force = false}) async {
+    if (!force && _pickupLat != null && _pickupLng != null) return;
     setState(() => _locatingPickup = true);
     final location = await _locationService.getCurrentClientLocation();
     if (!mounted) return;
@@ -168,12 +125,216 @@ class _RentalBookingViewState extends State<RentalBookingView> {
         _pickupAddress = location.fullAddress;
         _pickupLat = location.latitude;
         _pickupLng = location.longitude;
+        _pickupController.text = location.fullAddress;
         _bookingError = null;
-      } else {
+      } else if (force) {
         _bookingError =
-            'Current location unavailable. Choose a pickup point on the map.';
+            'Current location unavailable. Search or choose on map.';
       }
     });
+  }
+
+  void _onLocationQueryChanged(String value, {required bool isPickup}) {
+    setState(() {
+      _editingPickup = isPickup;
+      _bookingError = null;
+      if (isPickup) {
+        _pickupAddress = '';
+        _pickupLat = null;
+        _pickupLng = null;
+      } else {
+        _dropAddress = '';
+        _dropLat = null;
+        _dropLng = null;
+      }
+    });
+
+    _searchDebounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      _searchRequestSeq++;
+      setState(() {
+        _searchResults = [];
+        _searchingLocations = false;
+      });
+      return;
+    }
+
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () async {
+      final seq = ++_searchRequestSeq;
+      if (mounted) setState(() => _searchingLocations = true);
+      final results = await _locationService.searchPlaces(
+        trimmed,
+        originLat: _pickupLat,
+        originLng: _pickupLng,
+      );
+      if (!mounted || seq != _searchRequestSeq) return;
+      setState(() {
+        _searchResults = results;
+        _searchingLocations = false;
+      });
+    });
+  }
+
+  Future<void> _selectSearchResult(LocationResult result) async {
+    if (_resolvingLocation) return;
+    setState(() => _resolvingLocation = true);
+
+    double lat = result.latitude;
+    double lng = result.longitude;
+    if (lat == 0.0 || lng == 0.0) {
+      final coords = await _locationService.getPlaceCoordinates(
+        placeId: result.placeId,
+        query: result.fullAddress,
+      );
+      if (coords != null) {
+        lat = coords.latitude;
+        lng = coords.longitude;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _resolvingLocation = false;
+      _searchResults = [];
+      _bookingError = null;
+      if (_editingPickup) {
+        _pickupAddress = result.fullAddress;
+        _pickupLat = lat != 0.0 ? lat : null;
+        _pickupLng = lng != 0.0 ? lng : null;
+        _pickupController.text = result.fullAddress;
+      } else {
+        _dropAddress = result.fullAddress;
+        _dropLat = lat != 0.0 ? lat : null;
+        _dropLng = lng != 0.0 ? lng : null;
+        _dropController.text = result.fullAddress;
+      }
+    });
+
+    if (_editingPickup && _dropAddress.isEmpty) {
+      _dropFocusNode.requestFocus();
+    } else {
+      FocusScope.of(context).unfocus();
+    }
+  }
+
+  Future<void> _openMapPicker({bool isPickup = true}) async {
+    final result = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RideMapPickerView(
+          isPickup: isPickup,
+          singleLocationOnly: false,
+          initialPickupAddress:
+              _pickupAddress.isEmpty ? null : _pickupAddress,
+          initialPickupLat: _pickupLat,
+          initialPickupLng: _pickupLng,
+          initialDropAddress: _dropAddress.isEmpty ? null : _dropAddress,
+          initialDropLat: _dropLat,
+          initialDropLng: _dropLng,
+          confirmLabel: 'Confirm Locations',
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+
+    if (result is RideMapSelectionResult) {
+      setState(() {
+        if (result.pickup.title.trim().isNotEmpty &&
+            result.pickup.latitude != 0 &&
+            result.pickup.longitude != 0) {
+          _pickupAddress = result.pickup.fullAddress;
+          _pickupLat = result.pickup.latitude;
+          _pickupLng = result.pickup.longitude;
+          _pickupController.text = result.pickup.fullAddress;
+        }
+        if (result.drop.title.trim().isNotEmpty &&
+            result.drop.latitude != 0 &&
+            result.drop.longitude != 0) {
+          _dropAddress = result.drop.fullAddress;
+          _dropLat = result.drop.latitude;
+          _dropLng = result.drop.longitude;
+          _dropController.text = result.drop.fullAddress;
+        }
+        _searchResults = [];
+        _bookingError = null;
+      });
+    } else if (result is LocationResult &&
+        result.title.trim().isNotEmpty &&
+        result.latitude != 0 &&
+        result.longitude != 0) {
+      setState(() {
+        if (isPickup) {
+          _pickupAddress = result.fullAddress;
+          _pickupLat = result.latitude;
+          _pickupLng = result.longitude;
+          _pickupController.text = result.fullAddress;
+        } else {
+          _dropAddress = result.fullAddress;
+          _dropLat = result.latitude;
+          _dropLng = result.longitude;
+          _dropController.text = result.fullAddress;
+        }
+        _searchResults = [];
+        _bookingError = null;
+      });
+    }
+  }
+
+  void _copyPickupToDrop() {
+    if (_pickupAddress.trim().isEmpty ||
+        _pickupLat == null ||
+        _pickupLng == null) {
+      setState(() {
+        _bookingError = 'Select a pickup location first.';
+      });
+      return;
+    }
+    setState(() {
+      _dropAddress = _pickupAddress;
+      _dropLat = _pickupLat;
+      _dropLng = _pickupLng;
+      _dropController.text = _pickupAddress;
+      _searchResults = [];
+      _bookingError = null;
+    });
+    FocusScope.of(context).unfocus();
+  }
+
+  // ── Rental Options & Fare APIs ────────────────────────────────────────────
+
+  Future<void> _loadRentalOptions({int? days}) async {
+    final targetDays = days ?? _days;
+    final seq = ++_optionsRequestSeq;
+    setState(() {
+      _loadingOptions = true;
+      _optionsError = null;
+    });
+
+    final res = await _rentalRepo.fetchRentalOptions(days: targetDays);
+    if (!mounted || seq != _optionsRequestSeq) return;
+
+    setState(() {
+      _loadingOptions = false;
+      if (res.data != null) {
+        _rentalOptions = res.data;
+        final methods = res.data!.paymentMethods;
+        if (methods.isNotEmpty && !methods.contains(_paymentMethod)) {
+          _paymentMethod = methods.first;
+        }
+      } else {
+        _optionsError = res.error ?? 'Unable to load rental options.';
+      }
+    });
+  }
+
+  Future<void> _changeDays(int newDays) async {
+    if (newDays < 1 || newDays > _maximumDays || newDays == _days) return;
+    setState(() {
+      _days = newDays;
+      _bookingError = null;
+    });
+    await _loadRentalOptions(days: newDays);
   }
 
   Future<void> _selectSchedule() async {
@@ -227,45 +388,71 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     setState(() {
       _scheduledAt = scheduled;
       _leaveLater = true;
-    });
-  }
-
-  Future<void> _selectPickupOnMap(LatLng position) async {
-    final location = await _locationService.reverseGeocode(
-      position.latitude,
-      position.longitude,
-    );
-    if (!mounted) return;
-    if (location == null || location.fullAddress.trim().isEmpty) {
-      setState(() => _bookingError =
-          'Unable to identify this pickup point. Please choose another spot.');
-      return;
-    }
-    setState(() {
-      _pickupAddress = location.fullAddress;
-      _pickupLat = position.latitude;
-      _pickupLng = position.longitude;
       _bookingError = null;
     });
   }
 
-  Future<void> _confirmBooking() async {
-    final option = _selectedOption;
-    if (option == null) {
-      setState(() => _bookingError = 'Select an available rental option.');
-      return;
-    }
+  Future<void> _calculateFareAndProceed({bool stayOnReview = false}) async {
     if (_pickupAddress.trim().isEmpty ||
         _pickupLat == null ||
         _pickupLng == null) {
-      setState(() =>
-          _bookingError = 'Choose a pickup location to continue.');
+      setState(() {
+        _bookingError = 'Choose a valid pickup location to continue.';
+      });
       return;
     }
-    final vehicleTypeId = int.tryParse(option.id);
-    if (vehicleTypeId == null) {
-      setState(() => _bookingError =
-          'This rental option has an invalid vehicle type. Please choose another option.');
+    if (_leaveLater &&
+        (_scheduledAt == null || !_scheduledAt!.isAfter(DateTime.now()))) {
+      setState(() {
+        _bookingError = 'Please select a future pickup date and time.';
+      });
+      return;
+    }
+
+    setState(() {
+      _calculatingFare = true;
+      _bookingError = null;
+    });
+
+    final res = await _rentalRepo.calculateRentalFare(
+      days: _days,
+      pickupAddress: _pickupAddress.trim(),
+      pickupLatitude: _pickupLat!,
+      pickupLongitude: _pickupLng!,
+      dropAddress: _dropAddress.trim().isNotEmpty ? _dropAddress.trim() : null,
+      dropLatitude: _dropLat,
+      dropLongitude: _dropLng,
+      pickupMode: _leaveLater ? 'leave_later' : 'leave_now',
+      scheduledPickupTime: _leaveLater ? _scheduledAt : null,
+      paymentMethod: _paymentMethod,
+    );
+
+    if (!mounted) return;
+
+    if (res.data == null) {
+      setState(() {
+        _calculatingFare = false;
+        _bookingError =
+            res.error ?? 'Unable to calculate fare. Please try again.';
+      });
+      return;
+    }
+
+    setState(() {
+      _calculatingFare = false;
+      _fareResponse = res.data;
+      _bookingError = null;
+      if (!stayOnReview) {
+        _step = 3;
+      }
+    });
+  }
+
+  Future<void> _confirmBooking() async {
+    if (_pickupAddress.trim().isEmpty ||
+        _pickupLat == null ||
+        _pickupLng == null) {
+      setState(() => _bookingError = 'Choose a pickup location to continue.');
       return;
     }
 
@@ -273,40 +460,43 @@ class _RentalBookingViewState extends State<RentalBookingView> {
       _booking = true;
       _bookingError = null;
     });
+
     try {
       final userId = await SessionManager().getLoggedInUserId();
       if (userId == null || userId <= 0) {
         throw Exception('Please sign in again before confirming your rental.');
       }
 
-      final booking = await _rideRepo.createRideBooking({
-        'user': userId,
-        'vehicle_type': vehicleTypeId,
-        'pickup_address': _pickupAddress,
-        'pickup_latitude': _pickupLat,
-        'pickup_longitude': _pickupLng,
-        'drop_address': _pickupAddress,
-        'drop_latitude': _pickupLat,
-        'drop_longitude': _pickupLng,
-        'number_of_passengers': int.tryParse(option.capacity) ?? 1,
-        if (_leaveLater && _scheduledAt != null)
-          'scheduled_pickup_time': _scheduledAt!.toIso8601String(),
-      });
+      final res = await _rentalRepo.createRentalBooking(
+        userId: userId,
+        days: _days,
+        pickupAddress: _pickupAddress.trim(),
+        pickupLatitude: _pickupLat!,
+        pickupLongitude: _pickupLng!,
+        dropAddress:
+            _dropAddress.trim().isNotEmpty ? _dropAddress.trim() : null,
+        dropLatitude: _dropLat,
+        dropLongitude: _dropLng,
+        pickupMode: _leaveLater ? 'leave_later' : 'leave_now',
+        scheduledPickupTime: _leaveLater ? _scheduledAt : null,
+        paymentMethod: _paymentMethod,
+      );
 
       if (!mounted) return;
-      if (booking == null || !booking.success) {
+      if (res.booking == null) {
         setState(() {
-          _bookingError = booking?.error ??
-              booking?.message ??
-              'Unable to confirm your rental. Please try again.';
           _booking = false;
+          _bookingError =
+              res.error ?? 'Unable to confirm your rental. Please try again.';
         });
         return;
       }
+
       setState(() {
-        _bookingResponse = booking;
+        _createdBooking = res.booking;
+        _bookingMessage = res.message;
         _booking = false;
-        _waitingSecondsLeft = 5;
+        _waitingSecondsLeft = 4;
         _step = 4;
       });
       _startOwnerAcceptTimer();
@@ -334,47 +524,62 @@ class _RentalBookingViewState extends State<RentalBookingView> {
           _step = 5;
         });
       } else {
-        setState(() {
-          _waitingSecondsLeft--;
-        });
+        setState(() => _waitingSecondsLeft--);
       }
     });
   }
 
-  double get _totalPrice => _dailyRate * _days;
+  // ── Navigation Actions ────────────────────────────────────────────────────
 
-  String _money(double amount) => '₹${amount.toStringAsFixed(2)}';
+  void _openMyBookings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const MyRentalBookingsView()),
+    );
+  }
 
   void _continue() {
     if (_step == 0) {
-      setState(() => _step = 1);
-      return;
-    }
-    if (_step == 1) {
-      if (_loadingOptions) return;
-      if (_rentalOptions.isEmpty) {
-        setState(() => _bookingError =
-            _optionsError ?? 'No rental options are currently available.');
-        return;
-      }
       setState(() {
         _bookingError = null;
-        _step = 2;
+        _step = 1;
       });
       _loadCurrentPickup();
       return;
     }
-    if (_step == 2) {
-      if (_selectedOption == null) {
-        setState(() => _bookingError = 'Select a rental option to continue.');
+
+    if (_step == 1) {
+      if (_pickupAddress.trim().isEmpty ||
+          _pickupLat == null ||
+          _pickupLng == null) {
+        setState(() {
+          _bookingError = 'Please select a valid pickup location.';
+        });
         return;
       }
+      if (_dropAddress.trim().isEmpty ||
+          _dropLat == null ||
+          _dropLng == null) {
+        setState(() {
+          _bookingError = 'Please select a valid drop-off location.';
+        });
+        return;
+      }
+      FocusScope.of(context).unfocus();
       setState(() {
         _bookingError = null;
-        _step = 3;
+        _searchResults = [];
+        _step = 2;
       });
+      _loadRentalOptions(days: _days);
       return;
     }
+
+    if (_step == 2) {
+      _calculateFareAndProceed();
+      return;
+    }
+
     if (_step == 3) {
       _confirmBooking();
     }
@@ -391,44 +596,110 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     Navigator.maybePop(context);
   }
 
+  // ── Formatting Helpers ────────────────────────────────────────────────────
+
+  String _money(double amount) => '₹${amount.toStringAsFixed(2)}';
+
+  String _paymentLabel(String method) {
+    switch (method.toLowerCase()) {
+      case 'upi':
+        return 'UPI';
+      case 'wallet':
+        return 'Wallet';
+      case 'cash':
+      default:
+        return 'Cash';
+    }
+  }
+
+  IconData _paymentIcon(String method) {
+    switch (method.toLowerCase()) {
+      case 'upi':
+        return Icons.qr_code_2_rounded;
+      case 'wallet':
+        return Icons.account_balance_wallet_outlined;
+      case 'cash':
+      default:
+        return Icons.payments_outlined;
+    }
+  }
+
+  double get _currentDailyRate => _rentalOptions?.perDayRate ?? 500.0;
+
+  double get _currentEstimate =>
+      _rentalOptions?.estimatedFare ??
+      _rentalOptions?.startingEstimate ??
+      (_currentDailyRate * _days);
+
+  int get _currentIncludedKm =>
+      _rentalOptions?.includedKm ?? (100 * _days);
+
+  String get _currentDurationLabel =>
+      _rentalOptions?.durationLabel ??
+      '$_days ${_days == 1 ? 'day' : 'days'}';
+
+  String get _currentRateLabel =>
+      _rentalOptions?.rateLabel ?? '${_money(_currentDailyRate)}/day';
+
+  String get _currentTerms =>
+      _rentalOptions?.terms ??
+      'Final charges may vary based on the rental terms.';
+
   @override
   Widget build(BuildContext context) {
+    final appBarTitle = switch (_step) {
+      1 => 'Select Locations',
+      2 => 'Select Dates',
+      3 => 'Review your rental',
+      _ => null,
+    };
+
     return Scaffold(
       backgroundColor: _colors.colorWhite,
-      appBar: _step == 1
+      appBar: appBarTitle != null
           ? AppBar(
               backgroundColor: _colors.colorWhite,
               elevation: 0,
+              surfaceTintColor: Colors.transparent,
               leading: IconButton(
                 onPressed: _goBack,
                 icon: const Icon(Icons.arrow_back, color: Colors.black),
               ),
+              title: Text(
+                appBarTitle,
+                style: const TextStyle(
+                  color: Colors.black,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             )
           : null,
       body: SafeArea(
-        top: _step != 1 && _step != 2,
+        top: _step == 0 || _step >= 4,
         child: Column(
           children: [
-            if (_step == 3) _Header(onBack: _goBack),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: switch (_step) {
                   0 => _buildIntro(),
-                  1 => _buildDuration(),
-                  2 => _buildOptions(),
+                  1 => _buildLocations(),
+                  2 => _buildDuration(),
                   3 => _buildReview(),
                   4 => _buildWaitingForOwner(),
                   _ => _buildConfirmation(),
                 },
               ),
             ),
-            if (_step != 2 && _step != 4 && _step != 5) _buildBottomAction(),
+            if (_step < 4) _buildBottomAction(),
           ],
         ),
       ),
     );
   }
+
+  // ── Step 0: Coolie Rentals Intro ──────────────────────────────────────────
 
   Widget _buildIntro() {
     return Column(
@@ -471,7 +742,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
         ),
         Expanded(
           flex: 6,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(28, 12, 28, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,18 +758,18 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
-                _BenefitRow(
+                const SizedBox(height: 18),
+                const _BenefitRow(
                   icon: Icons.hourglass_bottom_rounded,
                   text: 'Keep a car and driver for up to 12 days',
                 ),
                 const Divider(height: 1, indent: 50),
-                _BenefitRow(
+                const _BenefitRow(
                   icon: Icons.business_center_rounded,
                   text: 'Ideal for meetings, travel and multiple stops',
                 ),
                 const Divider(height: 1, indent: 50),
-                _BenefitRow(
+                const _BenefitRow(
                   icon: Icons.back_hand_rounded,
                   text: 'Make as many stops as you need',
                 ),
@@ -510,517 +781,501 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     );
   }
 
+  // ── Step 1: Pickup & Drop Location Page ───────────────────────────────────
+
+  Widget _buildLocations() {
+    return Column(
+      key: const ValueKey('rental-locations'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF10B981),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _pickupController,
+                        focusNode: _pickupFocusNode,
+                        onChanged: (v) =>
+                            _onLocationQueryChanged(v, isPickup: true),
+                        decoration: InputDecoration(
+                          labelText: 'Pickup location',
+                          hintText: _locatingPickup
+                              ? 'Detecting current location…'
+                              : 'Search pickup address',
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    if (_locatingPickup)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 8),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: 'Use current location',
+                        onPressed: () => _loadCurrentPickup(force: true),
+                        icon: const Icon(Icons.my_location_rounded, size: 20),
+                      ),
+                    if (_pickupController.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear pickup',
+                        onPressed: () {
+                          _pickupController.clear();
+                          _onLocationQueryChanged('', isPickup: true);
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                  ],
+                ),
+                const Divider(height: 12, indent: 22),
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _dropController,
+                        focusNode: _dropFocusNode,
+                        onChanged: (v) =>
+                            _onLocationQueryChanged(v, isPickup: false),
+                        decoration: const InputDecoration(
+                          labelText: 'Drop-off location',
+                          hintText: 'Search drop-off address',
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    if (_dropController.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear drop-off',
+                        onPressed: () {
+                          _dropController.clear();
+                          _onLocationQueryChanged('', isPickup: false);
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.map_outlined, size: 18),
+                label: const Text('Choose on map'),
+                onPressed: () => _openMapPicker(isPickup: _editingPickup),
+                backgroundColor: _colors.colorEDF2FF,
+                side: BorderSide.none,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black,
+                ),
+              ),
+              if (_pickupAddress.isNotEmpty)
+                ActionChip(
+                  avatar: const Icon(Icons.repeat_rounded, size: 18),
+                  label: const Text('Drop same as pickup'),
+                  onPressed: _copyPickupToDrop,
+                  backgroundColor: const Color(0xFFF5F5F5),
+                  side: BorderSide.none,
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (_bookingError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+            child: _InlineError(message: _bookingError!),
+          ),
+        if (_searchingLocations || _resolvingLocation)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+        Expanded(
+          child: _searchResults.isEmpty
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  children: [
+                    if (_pickupAddress.isNotEmpty && _dropAddress.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_rounded,
+                              color: Color(0xFF16A34A),
+                              size: 20,
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Pickup and drop-off locations selected. Tap Continue to pick your rental dates.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF166534),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Text(
+                        'Search for your pickup and drop-off locations above, or tap "Choose on map" to pin them directly.',
+                        style: TextStyle(
+                          color: _colors.color666666,
+                          fontSize: 13.5,
+                          height: 1.45,
+                        ),
+                      ),
+                  ],
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                  itemCount: _searchResults.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final item = _searchResults[index];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: _colors.colorEDF2FF,
+                        child: const Icon(
+                          Icons.place_rounded,
+                          color: Colors.black,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        item.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: item.subtitle.isNotEmpty
+                          ? Text(
+                              item.subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _colors.color666666,
+                                fontSize: 12.5,
+                              ),
+                            )
+                          : null,
+                      onTap: () => _selectSearchResult(item),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  // ── Step 2: Dates Page (calls GET /rentals/options/?days=...) ──────────────
+
   Widget _buildDuration() {
+    final pickupOptions =
+        _rentalOptions?.pickupOptions ?? const ['leave_now', 'leave_later'];
+    final paymentMethods =
+        _rentalOptions?.paymentMethods ?? const ['cash', 'upi', 'wallet'];
+
     return Column(
       key: const ValueKey('rental-duration'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-          child: Text(
-            'How many days do you need?',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: _colors.colorBlack,
-                ),
-          ),
-        ),
-        const SizedBox(height: 64),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _RoundControl(
-                icon: Icons.remove,
-                enabled: _days > 1,
-                onPressed: () => setState(() => _days--),
-              ),
-              Column(
-                children: [
-                  Text(
-                    '$_days ${_days == 1 ? 'day' : 'days'}',
-                    style: const TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.4,
-                    ),
-                  ),
-                  Text(
-                    '${_includedKmPerDay * _days} km included',
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: _colors.color666666,
-                    ),
-                  ),
-                ],
-              ),
-              _RoundControl(
-                icon: Icons.add,
-                enabled: _days < _maximumDays,
-                onPressed: () => setState(() => _days++),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 58),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Row(
-            children: List.generate(_maximumDays, (index) {
-              return Expanded(
-                child: Container(
-                  height: 5,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: index < _days
-                        ? _colors.colorBlack
-                        : _colors.colorD4D4D4,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-        const SizedBox(height: 54),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Wrap(
-            spacing: 12,
-            children: [
-              _ChoicePill(
-                label: 'Leave now',
-                selected: !_leaveLater,
-                onTap: () => setState(() {
-                  _leaveLater = false;
-                  _scheduledAt = null;
-                }),
-              ),
-              _ChoicePill(
-                label: _leaveLater && _scheduledAt != null
-                    ? DateFormat('MMM d, h:mm a').format(_scheduledAt!)
-                    : 'Leave later',
-                selected: _leaveLater,
-                onTap: _selectSchedule,
-              ),
-            ],
-          ),
-        ),
-        const Spacer(),
-        Container(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: _colors.colorD4D4D4, width: 2),
-            ),
-          ),
-          padding: const EdgeInsets.fromLTRB(28, 14, 28, 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Starting at', style: TextStyle(fontSize: 20)),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    _money(_dailyRate * _days),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    '${_money(_dailyRate)}/day',
-                    style: TextStyle(
-                      color: _colors.color666666,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  String _shortPickupTitle() {
-    if (_pickupAddress.trim().isEmpty) return 'Select pickup';
-    final parts = _pickupAddress
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty);
-    return parts.isNotEmpty ? parts.first : _pickupAddress.trim();
-  }
-
-  String _extractEtaMinutes(String? eta) {
-    if (eta == null || eta.trim().isEmpty) return '6';
-    final match = RegExp(r'\d+').firstMatch(eta);
-    return match?.group(0) ?? '6';
-  }
-
-  Widget _buildOptions() {
-    final pickupLat = _pickupLat;
-    final pickupLng = _pickupLng;
-    final hasPickup = pickupLat != null && pickupLng != null;
-    final mapHeight = MediaQuery.of(context).size.height * 0.30;
-    final etaMinutes = _extractEtaMinutes(_selectedOption?.eta);
-
-    return Column(
-      key: const ValueKey('rental-options'),
-      children: [
-        // 1. Top 30% Map Section
-        SizedBox(
-          height: mapHeight,
-          width: double.infinity,
-          child: Stack(
-            children: [
-              if (hasPickup)
-                Positioned.fill(
-                  child: GoogleMap(
-                    initialCameraPosition: CameraPosition(
-                      target: LatLng(pickupLat, pickupLng),
-                      zoom: 15,
-                    ),
-                    onMapCreated: (controller) {
-                      _optionsMapController = controller;
-                    },
-                    myLocationEnabled: true,
-                    myLocationButtonEnabled: false,
-                    zoomControlsEnabled: false,
-                    mapToolbarEnabled: false,
-                    markers: {
-                      Marker(
-                        markerId: const MarkerId('rental-pickup'),
-                        position: LatLng(pickupLat, pickupLng),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(28, 12, 28, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'How many days do you need?',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: _colors.colorBlack,
                       ),
-                    },
-                    onTap: _selectPickupOnMap,
-                  ),
-                )
-              else
-                Container(
-                  color: _colors.colorEDF2FF,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                ),
+                if (_loadingOptions) ...[
+                  const SizedBox(height: 12),
+                  const LinearProgressIndicator(minHeight: 2),
+                ],
+                const SizedBox(height: 36),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _RoundControl(
+                      icon: Icons.remove,
+                      enabled: _days > 1,
+                      onPressed: () => _changeDays(_days - 1),
+                    ),
+                    Column(
                       children: [
-                        _locatingPickup
-                            ? const CircularProgressIndicator()
-                            : Icon(
-                                Icons.location_on,
-                                color: _colors.color3C3F4E,
-                                size: 36,
-                              ),
-                        const SizedBox(height: 6),
                         Text(
-                          _locatingPickup
-                              ? 'Finding your pickup location…'
-                              : 'Choose a pickup location',
-                          style: TextStyle(color: _colors.color666666),
+                          _currentDurationLabel,
+                          style: const TextStyle(
+                            fontSize: 42,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.4,
+                          ),
+                        ),
+                        Text(
+                          _rentalOptions?.includedDistanceLabel ??
+                              '$_currentIncludedKm km included',
+                          style: TextStyle(
+                            fontSize: 17,
+                            color: _colors.color666666,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-
-              // Floating Back Button at top-left
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 14, top: 10),
-                  child: _BackButton(onPressed: _goBack),
-                ),
-              ),
-
-              // Pickup Callout Pill matching reference image (ETA box + Pickup address + arrow)
-              Positioned(
-                right: 16,
-                bottom: 18,
-                child: Material(
-                  color: _colors.colorWhite,
-                  borderRadius: BorderRadius.circular(8),
-                  elevation: 4,
-                  shadowColor: Colors.black.withValues(alpha: 0.18),
-                  child: InkWell(
-                    onTap: _choosePickup,
-                    borderRadius: BorderRadius.circular(8),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _colors.colorBlack,
-                              borderRadius: const BorderRadius.horizontal(
-                                left: Radius.circular(8),
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  etaMinutes,
-                                  style: TextStyle(
-                                    color: _colors.colorWhite,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'MIN',
-                                  style: TextStyle(
-                                    color: _colors.colorWhite,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Pickup',
-                                    style: TextStyle(
-                                      color: _colors.colorBlack,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    _shortPickupTitle(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _colors.color666666,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: Icon(
-                              Icons.chevron_right,
-                              size: 18,
-                              color: _colors.colorBlack,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _RoundControl(
+                      icon: Icons.add,
+                      enabled: _days < _maximumDays,
+                      onPressed: () => _changeDays(_days + 1),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 36),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: List.generate(_maximumDays, (index) {
+                      return Expanded(
+                        child: Container(
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            color: index < _days
+                                ? _colors.colorBlack
+                                : _colors.colorD4D4D4,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      );
+                    }),
                   ),
+                ),
+                const SizedBox(height: 36),
+                const Text(
+                  'Pickup time',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    if (pickupOptions.contains('leave_now'))
+                      _ChoicePill(
+                        label: 'Leave now',
+                        selected: !_leaveLater,
+                        onTap: () => setState(() {
+                          _leaveLater = false;
+                          _scheduledAt = null;
+                          _bookingError = null;
+                        }),
+                      ),
+                    if (pickupOptions.contains('leave_later'))
+                      _ChoicePill(
+                        label: _leaveLater && _scheduledAt != null
+                            ? DateFormat('MMM d, h:mm a').format(_scheduledAt!)
+                            : 'Leave later',
+                        selected: _leaveLater,
+                        onTap: _selectSchedule,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Payment method',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: paymentMethods.map((method) {
+                    final selected =
+                        _paymentMethod.toLowerCase() == method.toLowerCase();
+                    return ChoiceChip(
+                      avatar: Icon(
+                        _paymentIcon(method),
+                        size: 18,
+                        color: selected ? Colors.white : Colors.black,
+                      ),
+                      label: Text(_paymentLabel(method)),
+                      selected: selected,
+                      onSelected: (_) => setState(() {
+                        _paymentMethod = method;
+                        _bookingError = null;
+                      }),
+                      selectedColor: Colors.black,
+                      backgroundColor: const Color(0xFFF5F5F5),
+                      labelStyle: TextStyle(
+                        color: selected ? Colors.white : Colors.black,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      showCheckmark: false,
+                      side: BorderSide.none,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                if (_optionsError != null) ...[
+                  const SizedBox(height: 16),
+                  _InlineError(message: _optionsError!),
+                ],
+                if (_bookingError != null) ...[
+                  const SizedBox(height: 16),
+                  _InlineError(message: _bookingError!),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: _colors.colorD4D4D4, width: 1.5),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(28, 14, 28, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Starting at', style: TextStyle(fontSize: 19)),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        _money(_currentEstimate),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        _currentRateLabel,
+                        style: TextStyle(
+                          color: _colors.color666666,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _currentTerms,
+                style: TextStyle(
+                  color: _colors.color666666,
+                  fontSize: 12,
                 ),
               ),
             ],
-          ),
-        ),
-
-        // 2. Remaining 70% Area: Rental Vehicles & Rates Sheet
-        Expanded(
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: _colors.colorWhite,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 14,
-                  offset: const Offset(0, -3),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                // Drag Handle + Info Header Row
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: _colors.colorD4D4D4,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.trending_up,
-                            size: 18,
-                            color: _colors.color666666,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Available rental rides',
-                            style: TextStyle(
-                              color: _colors.color666666,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.info_outline,
-                            size: 16,
-                            color: _colors.color666666,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: _colors.colorEBEBEB),
-
-                // Scrollable Rental Vehicles List
-                Expanded(
-                  child: _loadingOptions
-                      ? const Center(child: CircularProgressIndicator())
-                      : _rentalOptions.isEmpty
-                          ? _EmptyRentals(
-                              message: _optionsError ??
-                                  'No rental options are available right now.',
-                              onRetry: _loadRentalOptions,
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                              itemCount: _rentalOptions.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (context, index) {
-                                final option = _rentalOptions[index];
-                                return _RentalOptionTile(
-                                  option: option,
-                                  selected: _selectedOption?.id == option.id,
-                                  dailyRate: _money(_dailyRate),
-                                  estimatedPrice: _money(_dailyRate * _days),
-                                  arrival: option.eta,
-                                  includedKm: _includedKmPerDay * _days,
-                                  onTap: () => setState(() {
-                                    _selectedOption = option;
-                                    _bookingError = null;
-                                  }),
-                                );
-                              },
-                            ),
-                ),
-
-                if (_bookingError != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                    child: _InlineError(message: _bookingError!),
-                  ),
-
-                // Pinned Payment Row + Choose Vehicle Button
-                Container(
-                  decoration: BoxDecoration(
-                    color: _colors.colorWhite,
-                    border: Border(
-                      top: BorderSide(color: _colors.colorEBEBEB),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Material(
-                        color: Colors.transparent,
-                        child: ListTile(
-                          leading: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE7F4D6),
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            child: const Icon(
-                              Icons.payments_outlined,
-                              color: Color(0xFF53802C),
-                            ),
-                          ),
-                          title: const Text(
-                            'Cash',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right,
-                            color: _colors.color666666,
-                          ),
-                          onTap: () => _showPaymentInfo(),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                        child: _ActionButton(
-                          label: _selectedOption == null
-                              ? 'Choose a rental'
-                              : 'Choose ${_selectedOption!.name}',
-                          onPressed: _selectedOption == null
-                              ? null
-                              : () => setState(() {
-                                    _step = 3;
-                                    _bookingError = null;
-                                  }),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ],
     );
   }
 
+  // ── Step 3: Review & Confirm (after POST /rentals/calculate-fare/) ────────
+
   Widget _buildReview() {
+    final fare = _fareResponse;
+    final breakdown = fare?.fareBreakdown;
+    final vehicleName = fare?.vehicleType?.name ??
+        _rentalOptions?.vehicleType?.name ??
+        'Rental';
+    final durationText = fare?.durationLabel ?? _currentDurationLabel;
+    final distanceText =
+        fare?.includedDistanceLabel ?? '$_currentIncludedKm km';
+    final rateText = fare?.rateLabel ?? _currentRateLabel;
+    final estFare = fare?.estimatedFare ?? _currentEstimate;
+    final paymentMethods =
+        _rentalOptions?.paymentMethods ?? const ['cash', 'upi', 'wallet'];
+
     return ListView(
       key: const ValueKey('rental-review'),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       children: [
-        const Text(
-          'Review your rental',
-          style: TextStyle(
-            fontSize: 27,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
+        if (_calculatingFare)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: LinearProgressIndicator(minHeight: 2),
           ),
-        ),
-        const SizedBox(height: 22),
         _ReviewCard(
-          title: _selectedOption?.name ?? 'Rental vehicle',
+          title: vehicleName,
           icon: Icons.directions_car_filled_rounded,
           rows: [
-            _ReviewRow('Duration', '$_days ${_days == 1 ? 'day' : 'days'}'),
-            _ReviewRow('Included distance', '${_includedKmPerDay * _days} km'),
+            _ReviewRow('Duration', durationText),
+            _ReviewRow('Included distance', distanceText),
+            _ReviewRow('Rate', rateText),
             _ReviewRow(
               'Pickup time',
               _leaveLater && _scheduledAt != null
@@ -1028,29 +1283,38 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                   : 'Leave now',
             ),
           ],
+          trailing: TextButton(
+            onPressed: () => setState(() => _step = 2),
+            child: const Text('Edit'),
+          ),
         ),
         const SizedBox(height: 14),
         _ReviewCard(
-          title: 'Pickup',
+          title: 'Locations',
           icon: Icons.place_outlined,
           rows: [
+            _ReviewRow('Pickup', _pickupAddress),
             _ReviewRow(
-              'Location',
-              _pickupAddress.isEmpty
-                  ? 'Pickup location is required'
-                  : _pickupAddress,
+              'Drop-off',
+              _dropAddress.isNotEmpty ? _dropAddress : _pickupAddress,
             ),
           ],
           trailing: TextButton(
-            onPressed: _choosePickup,
+            onPressed: () => setState(() => _step = 1),
             child: const Text('Change'),
           ),
         ),
         const SizedBox(height: 14),
         _ReviewCard(
           title: 'Payment',
-          icon: Icons.payments_outlined,
-          rows: const [_ReviewRow('Method', 'Cash')],
+          icon: _paymentIcon(_paymentMethod),
+          rows: [
+            _ReviewRow('Method', _paymentLabel(_paymentMethod)),
+          ],
+          trailing: TextButton(
+            onPressed: () => _showPaymentSelector(paymentMethods),
+            child: const Text('Change'),
+          ),
         ),
         const SizedBox(height: 20),
         Container(
@@ -1060,21 +1324,23 @@ class _RentalBookingViewState extends State<RentalBookingView> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _PriceRow(
-                label:
-                    '${_money(_dailyRate)} × $_days ${_days == 1 ? 'day' : 'days'}',
-                value: _money(_totalPrice),
+                label: (breakdown != null && breakdown.calculation.isNotEmpty)
+                    ? breakdown.calculation
+                    : '$rateText × $durationText',
+                value: _money(fare?.startingEstimate ?? estFare),
               ),
               const Divider(height: 24),
               _PriceRow(
-                label: 'Starting estimate',
-                value: _money(_totalPrice),
+                label: 'Estimated fare',
+                value: _money(estFare),
                 bold: true,
               ),
               const SizedBox(height: 8),
               Text(
-                'Final charges may vary based on the rental terms.',
+                breakdown?.terms ?? _currentTerms,
                 style: TextStyle(
                   color: _colors.color666666,
                   fontSize: 12,
@@ -1091,8 +1357,10 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     );
   }
 
+  // ── Step 4: Waiting for Owner ─────────────────────────────────────────────
+
   Widget _buildWaitingForOwner() {
-    final booking = _bookingResponse?.booking;
+    final booking = _createdBooking;
     return Center(
       key: const ValueKey('rental-waiting-owner'),
       child: SingleChildScrollView(
@@ -1135,13 +1403,13 @@ class _RentalBookingViewState extends State<RentalBookingView> {
             ),
             const SizedBox(height: 26),
             const Text(
-              'Waiting for rental owner',
+              'Confirming your rental',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             Text(
-              'Your request has been sent. Waiting for the rental owner to accept your booking…',
+              'Your rental request has been placed and drivers are being notified…',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _colors.color666666,
@@ -1157,7 +1425,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                'Confirming in $_waitingSecondsLeft ${_waitingSecondsLeft == 1 ? 'second' : 'seconds'}…',
+                'Updating in $_waitingSecondsLeft ${_waitingSecondsLeft == 1 ? 'second' : 'seconds'}…',
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -1185,7 +1453,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                     const SizedBox(height: 6),
                   ],
                   Text(
-                    '${_selectedOption?.name ?? 'Rental'} • $_days ${_days == 1 ? 'day' : 'days'} • ${_money(_totalPrice)}',
+                    '${booking?.vehicleTypeName ?? 'Rental'} • ${booking?.durationLabel ?? _currentDurationLabel} • ${_money(booking?.effectiveFare ?? (_fareResponse?.estimatedFare ?? _currentEstimate))}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 15,
@@ -1210,16 +1478,17 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     );
   }
 
+  // ── Step 5: Confirmation ──────────────────────────────────────────────────
+
   Widget _buildConfirmation() {
-    final booking = _bookingResponse?.booking;
-    final ownerName =
-        (booking?.driverName != null && booking!.driverName!.trim().isNotEmpty)
-            ? booking.driverName!.trim()
-            : 'Rental Owner';
-    final ownerPhone = (booking?.driverMobile != null &&
-            booking!.driverMobile!.trim().isNotEmpty)
-        ? booking.driverMobile!.trim()
-        : _fallbackOwnerPhone;
+    final booking = _createdBooking;
+    final hasDriver = booking?.driverMobile != null &&
+        booking!.driverMobile!.trim().isNotEmpty;
+    final ownerName = (booking?.driverName != null &&
+            booking!.driverName!.trim().isNotEmpty)
+        ? booking.driverName!.trim()
+        : 'Rental Owner';
+    final ownerPhone = hasDriver ? booking.driverMobile!.trim() : null;
 
     return Center(
       key: const ValueKey('rental-confirmation'),
@@ -1243,15 +1512,15 @@ class _RentalBookingViewState extends State<RentalBookingView> {
             ),
             const SizedBox(height: 24),
             const Text(
-              'Rental confirmed!',
+              'Rental booked!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             Text(
-              _bookingResponse?.message.isNotEmpty == true
-                  ? _bookingResponse!.message
-                  : 'Your rental booking has been accepted by the owner.',
+              (_bookingMessage != null && _bookingMessage!.trim().isNotEmpty)
+                  ? _bookingMessage!
+                  : 'Your rental booking has been submitted (${booking?.displayStatus ?? 'Confirmed'}).',
               textAlign: TextAlign.center,
               style: TextStyle(color: _colors.color666666, fontSize: 16),
             ),
@@ -1262,9 +1531,9 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Text(
-              '${_selectedOption?.name ?? 'Rental'} • $_days ${_days == 1 ? 'day' : 'days'} • ${_money(_totalPrice)}',
+              '${booking?.vehicleTypeName ?? 'Rental'} • ${booking?.durationLabel ?? _currentDurationLabel} • ${_money(booking?.effectiveFare ?? (_fareResponse?.estimatedFare ?? _currentEstimate))}',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),
@@ -1274,76 +1543,97 @@ class _RentalBookingViewState extends State<RentalBookingView> {
               textAlign: TextAlign.center,
               style: TextStyle(color: _colors.color666666),
             ),
-            const SizedBox(height: 22),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: _colors.colorF5F5F5,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE7F4D6),
-                      shape: BoxShape.circle,
+            if (ownerPhone != null) ...[
+              const SizedBox(height: 22),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  color: _colors.colorF5F5F5,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE7F4D6),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.phone_in_talk_rounded,
+                        color: Color(0xFF53802C),
+                        size: 20,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.phone_in_talk_rounded,
-                      color: Color(0xFF53802C),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ownerName,
-                          style: TextStyle(
-                            color: _colors.color666666,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ownerName,
+                            style: TextStyle(
+                              color: _colors.color666666,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          ownerPhone,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                          const SizedBox(height: 2),
+                          Text(
+                            ownerPhone,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Copy phone number',
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: ownerPhone));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Owner phone number copied'),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 19),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Copy phone number',
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: ownerPhone));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Driver phone number copied'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 19),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 28),
+            if (booking != null && booking.id > 0) ...[
+              _SecondaryButton(
+                label: 'View Booking Details',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => RentalBookingDetailView(
+                        bookingId: booking.id,
+                        initialBooking: booking,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             _ActionButton(
               label: 'Done',
               onPressed: () => Navigator.popUntil(
                 context,
-                (route) => route.settings.name == '/ride-vehicle-selection' ||
+                (route) =>
+                    route.settings.name == '/ride-vehicle-selection' ||
                     route.isFirst,
               ),
             ),
@@ -1353,30 +1643,55 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     );
   }
 
+  // ── Bottom Actions & Payment Sheet ────────────────────────────────────────
+
   Widget _buildBottomAction() {
+    if (_step == 0) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ActionButton(
+              label: 'Book Now',
+              onPressed: _continue,
+            ),
+            const SizedBox(height: 10),
+            _SecondaryButton(
+              label: 'View My Booking',
+              onPressed: _openMyBookings,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final isBusy = _booking ||
+        _calculatingFare ||
+        (_step == 2 && _loadingOptions) ||
+        _resolvingLocation;
+
     final label = switch (_step) {
-      0 => 'Get started',
-      1 => 'Choose a ride',
-      2 => 'Continue',
+      1 => 'Continue',
+      2 => _calculatingFare ? 'Calculating fare…' : 'Continue',
       _ => _booking ? 'Confirming…' : 'Confirm rental',
     };
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
       child: _ActionButton(
         label: label,
-        loading: _booking || (_step == 1 && _loadingOptions),
-        onPressed: _booking || (_step == 1 && _loadingOptions)
-            ? null
-            : _continue,
+        loading: isBusy,
+        onPressed: isBusy ? null : _continue,
       ),
     );
   }
 
-  void _showPaymentInfo() {
+  void _showPaymentSelector(List<String> paymentMethods) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _colors.colorWhite,
-      builder: (context) => SafeArea(
+      builder: (sheetCtx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -1388,40 +1703,33 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
-              Material(
-                color: Colors.transparent,
-                child: ListTile(
+              for (final method in paymentMethods)
+                ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.payments_outlined),
-                  title: const Text('Cash'),
-                  subtitle: const Text('Pay the driver after your ride.'),
-                  trailing: const Icon(Icons.check_circle, color: Colors.black),
+                  leading: Icon(_paymentIcon(method)),
+                  title: Text(
+                    _paymentLabel(method),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  trailing: _paymentMethod.toLowerCase() ==
+                          method.toLowerCase()
+                      ? const Icon(Icons.check_circle, color: Colors.black)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    if (_paymentMethod.toLowerCase() !=
+                        method.toLowerCase()) {
+                      setState(() => _paymentMethod = method);
+                      _calculateFareAndProceed(stayOnReview: true);
+                    }
+                  },
                 ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-class _Header extends StatelessWidget {
-  final VoidCallback onBack;
-
-  const _Header({required this.onBack});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 58,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: IconButton(
-            onPressed: onBack,
-            icon: const Icon(Icons.arrow_back, color: Colors.black),
-          ),
-        ),
-      );
 }
 
 class _BackButton extends StatelessWidget {
@@ -1514,129 +1822,6 @@ class _ChoicePill extends StatelessWidget {
         showCheckmark: false,
         side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      );
-}
-
-class _RentalOptionTile extends StatelessWidget {
-  final RideOption option;
-  final bool selected;
-  final String dailyRate;
-  final String estimatedPrice;
-  final String? arrival;
-  final int includedKm;
-  final VoidCallback onTap;
-
-  const _RentalOptionTile({
-    required this.option,
-    required this.selected,
-    required this.dailyRate,
-    required this.estimatedPrice,
-    required this.arrival,
-    required this.includedKm,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final borderColor = selected ? Colors.black : Colors.transparent;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: borderColor, width: selected ? 2 : 1),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 82,
-              height: 66,
-              child: Image.asset(
-                option.imageAsset,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.directions_car_filled_rounded,
-                  size: 48,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    option.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (arrival != null && arrival!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Text(arrival!, style: const TextStyle(fontSize: 14)),
-                  ],
-                  const SizedBox(height: 5),
-                  Text(
-                    '$includedKm kilometers included',
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  estimatedPrice,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '$dailyRate/day',
-                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyRentals extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _EmptyRentals({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.car_rental_outlined, size: 44),
-              const SizedBox(height: 12),
-              Text(message, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              TextButton(onPressed: onRetry, child: const Text('Try again')),
-            ],
-          ),
-        ),
       );
 }
 
@@ -1775,7 +1960,7 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         width: double.infinity,
-        height: 58,
+        height: 54,
         child: ElevatedButton(
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(
@@ -1800,10 +1985,44 @@ class _ActionButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 19,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+        ),
+      );
+}
+
+class _SecondaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _SecondaryButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.black,
+            side: const BorderSide(color: Colors.black, width: 1.5),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       );
 }

@@ -28,6 +28,15 @@ String urlRideBookingCancel(int bookId) =>
     "${urlBase}ride/bookings/$bookId/cancel/";
 String urlRatings = "${urlBase}ratings/";
 
+// Rentals
+String urlRentalOptions = "${urlBase}rentals/options/";
+String urlRentalCalculateFare = "${urlBase}rentals/calculate-fare/";
+String urlRentalBookings = "${urlBase}rentals/bookings/";
+String urlRentalBookingsList = "${urlBase}rentals/bookings/list/";
+String urlRentalBookingDetail(int bookingId) =>
+    "${urlBase}rentals/bookings/$bookingId/";
+String urlRentalCancel(int bookingId) => "${urlBase}rides/$bookingId/cancel/";
+
 // Goods Booking (Porter Model)
 String urlGoodsVehicleTypes = "${urlBase}goods/vehicle-types/";
 String urlGoodsCalculateFare = "${urlBase}goods/calculate-fare/";

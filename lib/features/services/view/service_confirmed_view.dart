@@ -37,6 +37,7 @@ class ServiceConfirmedView extends StatelessWidget {
         backgroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
         automaticallyImplyLeading: false,
+        centerTitle: true,
         title: const Text(
           'Booking Confirmed',
           style: TextStyle(
@@ -292,11 +293,11 @@ class ServiceConfirmedView extends StatelessWidget {
                           // ),
 
                           // 4. Pickup Time
-                          _buildDetailItem(
-                            icon: Icons.person_pin_circle_outlined,
-                            label: 'Pickup Time',
-                            value: pickupTime,
-                          ),
+                          // _buildDetailItem(
+                          //   icon: Icons.person_pin_circle_outlined,
+                          //   label: 'Pickup Time',
+                          //   value: pickupTime,
+                          // ),
 
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 14),
@@ -369,55 +370,55 @@ class ServiceConfirmedView extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: paymentMethod
-                                          .toLowerCase()
-                                          .contains('wallet')
-                                      ? const Color(0xFFFAF5FF)
-                                      : (paymentMethod
-                                              .toLowerCase()
-                                              .contains('upi')
-                                          ? const Color(0xFFEFF6FF)
-                                          : const Color(0xFFF0FDF4)),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: paymentMethod
-                                            .toLowerCase()
-                                            .contains('wallet')
-                                        ? const Color(0xFFE9D5FF)
-                                        : (paymentMethod
-                                                .toLowerCase()
-                                                .contains('upi')
-                                            ? const Color(0xFFBFDBFE)
-                                            : const Color(0xFFBBF7D0)),
-                                  ),
-                                ),
-                                child: Text(
-                                  paymentMethod.toLowerCase().contains('wallet')
-                                      ? 'Wallet Paid'
-                                      : (paymentMethod
-                                              .toLowerCase()
-                                              .contains('upi')
-                                          ? 'UPI Online'
-                                          : 'Pay on Unload'),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: paymentMethod
-                                            .toLowerCase()
-                                            .contains('wallet')
-                                        ? const Color(0xFF7E22CE)
-                                        : (paymentMethod
-                                                .toLowerCase()
-                                                .contains('upi')
-                                            ? const Color(0xFF1D4ED8)
-                                            : const Color(0xFF15803D)),
-                                  ),
-                                ),
-                              ),
+                              // Container(
+                              //   padding: const EdgeInsets.symmetric(
+                              //       horizontal: 10, vertical: 4),
+                              //   decoration: BoxDecoration(
+                              //     color: paymentMethod
+                              //             .toLowerCase()
+                              //             .contains('wallet')
+                              //         ? const Color(0xFFFAF5FF)
+                              //         : (paymentMethod
+                              //                 .toLowerCase()
+                              //                 .contains('upi')
+                              //             ? const Color(0xFFEFF6FF)
+                              //             : const Color(0xFFF0FDF4)),
+                              //     borderRadius: BorderRadius.circular(12),
+                              //     border: Border.all(
+                              //       color: paymentMethod
+                              //               .toLowerCase()
+                              //               .contains('wallet')
+                              //           ? const Color(0xFFE9D5FF)
+                              //           : (paymentMethod
+                              //                   .toLowerCase()
+                              //                   .contains('upi')
+                              //               ? const Color(0xFFBFDBFE)
+                              //               : const Color(0xFFBBF7D0)),
+                              //     ),
+                              //   ),
+                              //   child: Text(
+                              //     paymentMethod.toLowerCase().contains('wallet')
+                              //         ? 'Wallet Paid'
+                              //         : (paymentMethod
+                              //                 .toLowerCase()
+                              //                 .contains('upi')
+                              //             ? 'UPI Online'
+                              //             : 'Pay on Unload'),
+                              //     style: TextStyle(
+                              //       fontSize: 11,
+                              //       fontWeight: FontWeight.w700,
+                              //       color: paymentMethod
+                              //               .toLowerCase()
+                              //               .contains('wallet')
+                              //           ? const Color(0xFF7E22CE)
+                              //           : (paymentMethod
+                              //                   .toLowerCase()
+                              //                   .contains('upi')
+                              //               ? const Color(0xFF1D4ED8)
+                              //               : const Color(0xFF15803D)),
+                              //     ),
+                              //   ),
+                              // ),
                             ],
                           ),
                         ],

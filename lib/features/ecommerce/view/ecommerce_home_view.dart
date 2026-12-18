@@ -60,7 +60,7 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
           onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text(
-          'E-Commerce',
+          'Store',
           style: TextStyle(
             color: Color(0xFF111827),
             fontSize: 18,
@@ -78,7 +78,8 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
                     icon: const Icon(Icons.shopping_cart_outlined,
                         color: Color(0xFF111827), size: 22),
                     onPressed: () {
-                      Navigator.pushNamed(context, CartView.routeName).then((_) {
+                      Navigator.pushNamed(context, CartView.routeName)
+                          .then((_) {
                         if (mounted) _viewModel.loadCart();
                       });
                     },
@@ -131,268 +132,270 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
               padding:
                   const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
               child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Categories Section Header (At Top)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Categories',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    if (vm.liveCategories.isNotEmpty)
-                      Text(
-                        '${vm.liveCategories.length} categories',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                // Category Filter Pills from Live API (Avoiding "All" category)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: vm.liveCategories.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final category = entry.value;
-                      final isSelected = vm.selectedCategoryId != null
-                          ? vm.selectedCategoryId == category.id
-                          : vm.selectedCategory.toLowerCase() ==
-                              category.name.toLowerCase();
-                      final style = _getCategoryStyle(category.name);
-                      return Padding(
-                        padding: EdgeInsets.only(left: index == 0 ? 0 : 8.0),
-                        child: _buildCategoryItem(
-                          name: category.name,
-                          assetPath: style.assetPath,
-                          fallbackIcon: style.icon,
-                          bgColor: style.bgColor,
-                          borderColor: style.borderColor,
-                          textColor: style.textColor,
-                          isSelected: isSelected,
-                          onTap: () {
-                            _categorySearchController.clear();
-                            vm.filterCategory(category.name,
-                                categoryId: category.id);
-                          },
-                          imageUrl: category.fullImageUrl,
-                          iconUrl: category.fullIconUrl,
-                          iconName: category.icon,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-                // Category-Scoped Search Bar (always shown directly under Categories)
-                Container(
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Categories Section Header (At Top)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.search_rounded,
-                          color: Color(0xFF2563EB), size: 21),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _categorySearchController,
-                          onChanged: (val) {
-                            setState(() {});
-                            vm.searchProducts(val,
-                                withinSelectedCategory: true);
-                          },
-                          decoration: InputDecoration(
-                            hintText: vm.selectedCategory.isNotEmpty
-                                ? 'Search in ${vm.selectedCategory}...'
-                                : 'Search products in category...',
-                            hintStyle: const TextStyle(
-                              color: Color(0xFF9CA3AF),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            filled: false,
-                            fillColor: Colors.transparent,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
+                      const Text(
+                        'Categories',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                          letterSpacing: -0.3,
                         ),
                       ),
-                      if (_categorySearchController.text.isNotEmpty)
-                        GestureDetector(
-                          onTap: () {
-                            _categorySearchController.clear();
-                            setState(() {});
-                            vm.searchProducts('',
-                                withinSelectedCategory: true);
-                          },
-                          child: const Icon(Icons.close_rounded,
-                              color: Color(0xFF64748B), size: 18),
+                      if (vm.liveCategories.isNotEmpty)
+                        Text(
+                          '${vm.liveCategories.length} categories',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF6B7280),
+                          ),
                         ),
                     ],
                   ),
-                ),
 
-                const SizedBox(height: 20),
+                  const SizedBox(height: 12),
 
-                // Popular Products Section Header
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      vm.selectedCategory.isNotEmpty
-                          ? '${vm.selectedCategory} Products'
-                          : 'Popular Products',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${vm.products.length} items',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF475569),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 14),
-
-                // 2-Column Product Grid, Skeleton Loading or Empty State
-                if (vm.isLoadingProducts)
-                  _buildProductGridSkeleton()
-                else if (vm.products.isEmpty)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40.0),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 60,
-                            height: 60,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Icon(
-                              Icons.inventory_2_outlined,
-                              size: 30,
-                              color: Color(0xFF94A3B8),
-                            ),
+                  // Category Filter Pills from Live API (Avoiding "All" category)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: vm.liveCategories.asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final category = entry.value;
+                        final isSelected = vm.selectedCategoryId != null
+                            ? vm.selectedCategoryId == category.id
+                            : vm.selectedCategory.toLowerCase() ==
+                                category.name.toLowerCase();
+                        final style = _getCategoryStyle(category.name);
+                        return Padding(
+                          padding: EdgeInsets.only(left: index == 0 ? 0 : 8.0),
+                          child: _buildCategoryItem(
+                            name: category.name,
+                            assetPath: style.assetPath,
+                            fallbackIcon: style.icon,
+                            bgColor: style.bgColor,
+                            borderColor: style.borderColor,
+                            textColor: style.textColor,
+                            isSelected: isSelected,
+                            onTap: () {
+                              _categorySearchController.clear();
+                              vm.filterCategory(category.name,
+                                  categoryId: category.id);
+                            },
+                            imageUrl: category.fullImageUrl,
+                            iconUrl: category.fullIconUrl,
+                            iconName: category.icon,
                           ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'No products found in "${vm.selectedCategory}"',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Products will be added soon for this category',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          if (vm.liveCategories.length > 1)
-                            ElevatedButton(
-                              onPressed: () {
-                                final next = vm.liveCategories.firstWhere(
-                                  (c) => c.id != vm.selectedCategoryId,
-                                  orElse: () => vm.liveCategories.first,
-                                );
-                                vm.filterCategory(next.name,
-                                    categoryId: next.id);
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 10),
-                              ),
-                              child: const Text(
-                                'Browse Other Categories',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                        ],
-                      ),
+                        );
+                      }).toList(),
                     ),
-                  )
-                else
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 14,
-                      crossAxisSpacing: 14,
-                      childAspectRatio: 0.74,
-                    ),
-                    itemCount: vm.products.length,
-                    itemBuilder: (context, index) {
-                      final product = vm.products[index];
-                      return _buildProductCard(context, vm, product);
-                    },
                   ),
 
-                const SizedBox(height: 20),
-              ],
+                  const SizedBox(height: 16),
+                  // Category-Scoped Search Bar (always shown directly under Categories)
+                  Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                          color:
+                              const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              const Color(0xFF2563EB).withValues(alpha: 0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search_rounded,
+                            color: Color(0xFF2563EB), size: 21),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _categorySearchController,
+                            onChanged: (val) {
+                              setState(() {});
+                              vm.searchProducts(val,
+                                  withinSelectedCategory: true);
+                            },
+                            decoration: InputDecoration(
+                              hintText: vm.selectedCategory.isNotEmpty
+                                  ? 'Search in ${vm.selectedCategory}...'
+                                  : 'Search products in category...',
+                              hintStyle: const TextStyle(
+                                color: Color(0xFF9CA3AF),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              filled: false,
+                              fillColor: Colors.transparent,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
+                        if (_categorySearchController.text.isNotEmpty)
+                          GestureDetector(
+                            onTap: () {
+                              _categorySearchController.clear();
+                              setState(() {});
+                              vm.searchProducts('',
+                                  withinSelectedCategory: true);
+                            },
+                            child: const Icon(Icons.close_rounded,
+                                color: Color(0xFF64748B), size: 18),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Popular Products Section Header
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        vm.selectedCategory.isNotEmpty
+                            ? '${vm.selectedCategory} Products'
+                            : 'Popular Products',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${vm.products.length} items',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // 2-Column Product Grid, Skeleton Loading or Empty State
+                  if (vm.isLoadingProducts)
+                    _buildProductGridSkeleton()
+                  else if (vm.products.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40.0),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Icon(
+                                Icons.inventory_2_outlined,
+                                size: 30,
+                                color: Color(0xFF94A3B8),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              'No products found in "${vm.selectedCategory}"',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1E293B),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Products will be added soon for this category',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            if (vm.liveCategories.length > 1)
+                              ElevatedButton(
+                                onPressed: () {
+                                  final next = vm.liveCategories.firstWhere(
+                                    (c) => c.id != vm.selectedCategoryId,
+                                    orElse: () => vm.liveCategories.first,
+                                  );
+                                  vm.filterCategory(next.name,
+                                      categoryId: next.id);
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2563EB),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20, vertical: 10),
+                                ),
+                                child: const Text(
+                                  'Browse Other Categories',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        childAspectRatio: 0.74,
+                      ),
+                      itemCount: vm.products.length,
+                      itemBuilder: (context, index) {
+                        final product = vm.products[index];
+                        return _buildProductCard(context, vm, product);
+                      },
+                    ),
+
+                  const SizedBox(height: 20),
+                ],
+              ),
             ),
-          ),
           );
         },
       ),

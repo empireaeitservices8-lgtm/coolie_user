@@ -4,7 +4,6 @@ import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/blackbuck_load_details_view.dart';
-import 'package:cooli/features/services/view/blackbuck_loads_view.dart';
 import 'package:cooli/features/services/view/blackbuck_track_truck_view.dart';
 import 'package:cooli/features/services/view/my_bookings_view.dart';
 import 'package:cooli/features/services/view/my_shipments_view.dart';
@@ -337,6 +336,7 @@ class _BlackbuckVehicleSelectionViewState
           initialPickupLng: pickupLng,
           initialDropLat: dropLat,
           initialDropLng: dropLng,
+          confirmLabel: 'Confirm Route & Continue',
         ),
       ),
     );
@@ -364,31 +364,22 @@ class _BlackbuckVehicleSelectionViewState
       pickupLng = mapResult.longitude;
     }
 
-    // Step 3: Navigate to BlackbuckLoadsView with selected vehicle + map locations
-    final String routeTitle = (pickupLocation != null &&
-            pickupLocation.isNotEmpty &&
-            dropLocation != null &&
-            dropLocation.isNotEmpty)
-        ? '$pickupLocation - $dropLocation'
-        : (pickupLocation ?? 'Available Loads');
-
+    // Step 3: Navigate to PostTruckRequirementView with selected vehicle + map locations
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => BlackbuckLoadsView(
-          initialRoute: routeTitle,
-          searchLat: pickupLat,
-          searchLng: pickupLng,
+        builder: (context) => PostTruckRequirementView(
+          initialTruckType: vehicle['shortName'] as String?,
+          initialWeight: vehicle['capacity'] as String?,
+          initialPickupLocation: pickupLocation,
+          initialDropLocation: dropLocation,
+          pickupLat: pickupLat,
+          pickupLng: pickupLng,
           dropLat: dropLat,
           dropLng: dropLng,
-          searchAddress: pickupLocation,
-          dropAddress: dropLocation,
-          radiusKm: 50.0,
-          locationType: 'pickup',
-          initialTruckType: vehicle['shortName'] as String,
         ),
       ),
-    );
+    ).then((_) => _loadActiveConsignments());
   }
 
   @override
@@ -405,7 +396,7 @@ class _BlackbuckVehicleSelectionViewState
             onPressed: () => Navigator.maybePop(context),
           ),
           title: const Text(
-            'Select Heavy Vehicle',
+            'Select Vehicle',
             style: TextStyle(
               color: Color(0xFF0F172A),
               fontSize: 18,
@@ -433,7 +424,7 @@ class _BlackbuckVehicleSelectionViewState
             onPressed: () => Navigator.maybePop(context),
           ),
           title: const Text(
-            'Select Heavy Vehicle',
+            'Select Vehicle',
             style: TextStyle(
               color: Color(0xFF0F172A),
               fontSize: 18,
@@ -487,7 +478,7 @@ class _BlackbuckVehicleSelectionViewState
           onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text(
-          'Select Heavy Vehicle',
+          'Select  Vehicle',
           style: TextStyle(
             color: Color(0xFF0F172A),
             fontSize: 18,
@@ -496,20 +487,20 @@ class _BlackbuckVehicleSelectionViewState
           ),
         ),
         centerTitle: true,
-        actions: [
-          IconButton(
-            tooltip: 'My Consignments',
-            icon: const Icon(
-              Icons.local_shipping_outlined,
-              color: Color(0xFF2563EB),
-              size: 22,
-            ),
-            onPressed: () {
-              Navigator.pushNamed(context, MyShipmentsView.routeName)
-                  .then((_) => _loadActiveConsignments());
-            },
-          ),
-        ],
+        // actions: [
+        //   IconButton(
+        //     tooltip: 'My Consignments',
+        //     icon: const Icon(
+        //       Icons.local_shipping_outlined,
+        //       color: Color(0xFF2563EB),
+        //       size: 22,
+        //     ),
+        //     onPressed: () {
+        //       Navigator.pushNamed(context, MyShipmentsView.routeName)
+        //           .then((_) => _loadActiveConsignments());
+        //     },
+        //   ),
+        // ],
       ),
       body: SafeArea(
         child: Column(
@@ -537,92 +528,92 @@ class _BlackbuckVehicleSelectionViewState
                       /// _buildActiveConsignmentsSection(),
 
                       // FTL Hero Banner
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF3730A3), Color(0xFF4F46E5)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF4F46E5)
-                                  .withValues(alpha: 0.28),
-                              blurRadius: 14,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 6,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Text(
-                                      'STEP 1 OF 2',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.8,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Choose Your Fleet',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    'Select vehicle capacity matching your cargo shipment',
-                                    style: TextStyle(
-                                      color: Color(0xFFE0E7FF),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 4,
-                              child: Image.asset(
-                                'assets/images/dash_blackbuck_clean.png',
-                                fit: BoxFit.contain,
-                                height: 80,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      // Container(
+                      //   width: double.infinity,
+                      //   padding: const EdgeInsets.all(18),
+                      //   decoration: BoxDecoration(
+                      //     gradient: const LinearGradient(
+                      //       colors: [Color(0xFF3730A3), Color(0xFF4F46E5)],
+                      //       begin: Alignment.topLeft,
+                      //       end: Alignment.bottomRight,
+                      //     ),
+                      //     borderRadius: BorderRadius.circular(22),
+                      //     boxShadow: [
+                      //       BoxShadow(
+                      //         color: const Color(0xFF4F46E5)
+                      //             .withValues(alpha: 0.28),
+                      //         blurRadius: 14,
+                      //         offset: const Offset(0, 5),
+                      //       ),
+                      //     ],
+                      //   ),
+                      //   child: Row(
+                      //     children: [
+                      //       Expanded(
+                      //         flex: 6,
+                      //         child: Column(
+                      //           crossAxisAlignment: CrossAxisAlignment.start,
+                      //           children: [
+                      //             Container(
+                      //               padding: const EdgeInsets.symmetric(
+                      //                   horizontal: 10, vertical: 4),
+                      //               decoration: BoxDecoration(
+                      //                 color:
+                      //                     Colors.white.withValues(alpha: 0.2),
+                      //                 borderRadius: BorderRadius.circular(10),
+                      //               ),
+                      //               child: const Text(
+                      //                 'STEP 1 OF 2',
+                      //                 style: TextStyle(
+                      //                   color: Colors.white,
+                      //                   fontSize: 10,
+                      //                   fontWeight: FontWeight.w800,
+                      //                   letterSpacing: 0.8,
+                      //                 ),
+                      //               ),
+                      //             ),
+                      //             const SizedBox(height: 8),
+                      //             const Text(
+                      //               'Choose Your Fleet',
+                      //               style: TextStyle(
+                      //                 color: Colors.white,
+                      //                 fontSize: 18,
+                      //                 fontWeight: FontWeight.w800,
+                      //                 height: 1.2,
+                      //               ),
+                      //             ),
+                      //             const SizedBox(height: 4),
+                      //             const Text(
+                      //               'Select vehicle capacity matching your cargo shipment',
+                      //               style: TextStyle(
+                      //                 color: Color(0xFFE0E7FF),
+                      //                 fontSize: 11.5,
+                      //                 fontWeight: FontWeight.w500,
+                      //               ),
+                      //             ),
+                      //           ],
+                      //         ),
+                      //       ),
+                      //       Expanded(
+                      //         flex: 4,
+                      //         child: Image.asset(
+                      //           'assets/images/dash_blackbuck_clean.png',
+                      //           fit: BoxFit.contain,
+                      //           height: 80,
+                      //         ),
+                      //       ),
+                      //     ],
+                      //   ),
+                      // ),
 
-                      const SizedBox(height: 16),
+                      // const SizedBox(height: 16),
 
-                      _buildQuickBookingActions(),
+                      // _buildQuickBookingActions(),
 
-                      const SizedBox(height: 20),
+                      // const SizedBox(height: 20),
 
                       const Text(
-                        'Available Commercial Fleet',
+                        'Available Vehicles ',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,

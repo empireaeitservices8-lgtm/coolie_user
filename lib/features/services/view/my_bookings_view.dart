@@ -434,15 +434,15 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                 child: Row(
                   children: [
                     GestureDetector(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: bookingId));
-                        showCooliToast(
-                          context,
-                          message: 'Booking ID copied',
-                          icon: Icons.copy_rounded,
-                          iconColor: tealAccent,
-                        );
-                      },
+                      // onTap: () {
+                      //   Clipboard.setData(ClipboardData(text: bookingId));
+                      //   showCooliToast(
+                      //     context,
+                      //     message: 'Booking ID copied',
+                      //     icon: Icons.copy_rounded,
+                      //     iconColor: tealAccent,
+                      //   );
+                      // },
                       child: Row(
                         children: [
                           Container(
@@ -467,9 +467,9 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                               letterSpacing: 0.2,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.copy_rounded,
-                              size: 12, color: CooliColors.textLight),
+                          // const SizedBox(width: 4),
+                          // const Icon(Icons.copy_rounded,
+                          //     size: 12, color: CooliColors.textLight),
                         ],
                       ),
                     ),
@@ -522,45 +522,45 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                     const SizedBox(height: 14),
 
                     // Specifications
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildSpecItem(
-                            icon: Icons.category_outlined,
-                            label: 'Material',
-                            value: item.materialTypeDisplay ?? item.product,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildSpecItem(
-                            icon: Icons.scale_outlined,
-                            label: 'Weight',
-                            value: item.capacity.isNotEmpty
-                                ? item.capacity
-                                : '${item.totalLoad} Ton',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildSpecItem(
-                            icon: Icons.local_shipping_outlined,
-                            label: 'Truck Type',
-                            value: item.truckTypeDisplay ?? item.truckType,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildSpecItem(
-                            icon: Icons.business_outlined,
-                            label: 'Transporter',
-                            value: item.transporterName,
-                          ),
-                        ),
-                      ],
-                    ),
+                    // Row(
+                    //   children: [
+                    //     Expanded(
+                    //       child: _buildSpecItem(
+                    //         icon: Icons.category_outlined,
+                    //         label: 'Material',
+                    //         value: item.materialTypeDisplay ?? item.product,
+                    //       ),
+                    //     ),
+                    //     Expanded(
+                    //       child: _buildSpecItem(
+                    //         icon: Icons.scale_outlined,
+                    //         label: 'Weight',
+                    //         value: item.capacity.isNotEmpty
+                    //             ? item.capacity
+                    //             : '${item.totalLoad} Ton',
+                    //       ),
+                    //     ),
+                    //   ],
+                    // ),
+                    // const SizedBox(height: 10),
+                    // Row(
+                    //   children: [
+                    //     Expanded(
+                    //       child: _buildSpecItem(
+                    //         icon: Icons.local_shipping_outlined,
+                    //         label: 'Truck Type',
+                    //         value: item.truckTypeDisplay ?? item.truckType,
+                    //       ),
+                    //     ),
+                    //     Expanded(
+                    //       child: _buildSpecItem(
+                    //         icon: Icons.business_outlined,
+                    //         label: 'Transporter',
+                    //         value: item.transporterName,
+                    //       ),
+                    //     ),
+                    //   ],
+                    // ),
 
                     // const SizedBox(height: 14),
 
@@ -652,7 +652,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                     //   ),
                     // ),
 
-                    const SizedBox(height: 16),
+                    // const SizedBox(height: 16),
 
                     // Fare & Actions
                     Row(
@@ -730,31 +730,31 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                               ),
                               const SizedBox(width: 8),
                             ],
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: tealAccent,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
-                              ),
-                              icon: const Icon(
-                                Icons.timeline_rounded,
-                                size: 15,
-                              ),
-                              label: const Text(
-                                'Details',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              onPressed: () =>
-                                  _openConsignmentDetails(context, item),
-                            ),
+                            // ElevatedButton.icon(
+                            //   style: ElevatedButton.styleFrom(
+                            //     backgroundColor: tealAccent,
+                            //     foregroundColor: Colors.white,
+                            //     elevation: 0,
+                            //     shape: RoundedRectangleBorder(
+                            //       borderRadius: BorderRadius.circular(10),
+                            //     ),
+                            //     padding: const EdgeInsets.symmetric(
+                            //         horizontal: 14, vertical: 10),
+                            //   ),
+                            //   icon: const Icon(
+                            //     Icons.timeline_rounded,
+                            //     size: 15,
+                            //   ),
+                            //   label: const Text(
+                            //     'Details',
+                            //     style: TextStyle(
+                            //       fontSize: 12,
+                            //       fontWeight: FontWeight.w700,
+                            //     ),
+                            //   ),
+                            //   onPressed: () =>
+                            //       _openConsignmentDetails(context, item),
+                            // ),
                           ],
                         ),
                       ],

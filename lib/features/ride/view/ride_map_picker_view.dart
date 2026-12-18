@@ -20,6 +20,7 @@ class RideMapPickerView extends StatefulWidget {
   final String? initialAddress;
   final double? initialLat;
   final double? initialLng;
+  final String? confirmLabel;
 
   const RideMapPickerView({
     super.key,
@@ -34,6 +35,7 @@ class RideMapPickerView extends StatefulWidget {
     this.initialAddress,
     this.initialLat,
     this.initialLng,
+    this.confirmLabel,
   });
 
   @override
@@ -1745,7 +1747,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   : (_hasPickupLocation &&
                                           _hasDropLocation &&
                                           _dropTitle.isNotEmpty
-                                      ? 'Confirm Route & View Rides'
+                                      ? (widget.confirmLabel ??
+                                          'Confirm Route & View Rides')
                                       : (_isSelectingPickup
                                           ? (_hasDropLocation &&
                                                   _dropTitle.isNotEmpty

@@ -24,6 +24,7 @@ import 'package:cooli/features/ecommerce/view/my_orders_view.dart';
 import 'package:cooli/features/ride/view/plan_your_ride_view.dart';
 import 'package:cooli/features/ride/view/ride_booking_view.dart';
 import 'package:cooli/features/ride/view/rental_booking_view.dart';
+import 'package:cooli/features/ride/view/my_rental_bookings_view.dart';
 import 'package:cooli/features/ride/view/ride_vehicle_selection_view.dart';
 import 'package:cooli/features/ride/view/ride_selection_view.dart';
 import 'package:cooli/features/ride/view/ride_searching_driver_view.dart';
@@ -99,6 +100,8 @@ Map<String, Widget Function(BuildContext context)> appRoutes() => {
       RideBookingView.premiumCarRouteName: (context) =>
           const RideBookingView(selectedVehicleType: 'Premium Car'),
       RentalBookingView.routeName: (context) => const RentalBookingView(),
+      MyRentalBookingsView.routeName: (context) =>
+          const MyRentalBookingsView(),
       RideSelectionView.routeName: (context) => ChangeNotifierProvider(
             create: (_) => RideViewModel(),
             child: const RideSelectionView(),

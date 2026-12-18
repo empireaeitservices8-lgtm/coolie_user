@@ -1113,7 +1113,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     if (!hasEcommerceInApi && ecomMatchesSearch) {
       final idx = cards.length;
       final ecomCard = _InteractiveServiceCard(
-        title: 'E-Commerce',
+        title: 'Store',
         subtitle: 'Sand & Bricks',
         imagePath: 'assets/images/dash_ecom_bricks_clean.png',
         fallbackIcon: Icons.view_in_ar_rounded,

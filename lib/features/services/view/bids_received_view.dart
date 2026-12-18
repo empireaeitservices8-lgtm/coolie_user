@@ -133,7 +133,8 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF59E0B)),
+                          const Icon(Icons.star_rounded,
+                              size: 18, color: Color(0xFFF59E0B)),
                           const SizedBox(width: 4),
                           Text(
                             '${bid.rating}',
@@ -169,13 +170,18 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
             const SizedBox(height: 20),
             const Divider(color: Color(0xFFF1F5F9)),
             const SizedBox(height: 16),
-            _buildDetailRow(Icons.local_shipping_outlined, 'Truck Type', bid.vehicleType),
+            _buildDetailRow(
+                Icons.local_shipping_outlined, 'Truck Type', bid.vehicleType),
             const SizedBox(height: 12),
-            _buildDetailRow(Icons.speed_rounded, 'Vehicle Number', bid.truckNumber),
+            _buildDetailRow(
+                Icons.speed_rounded, 'Vehicle Number', bid.truckNumber),
             const SizedBox(height: 12),
-            _buildDetailRow(Icons.person_outline_rounded, 'Assigned Driver', bid.driverName),
+            _buildDetailRow(Icons.person_outline_rounded, 'Assigned Driver',
+                bid.driverName),
             const SizedBox(height: 12),
-            _buildDetailRow(Icons.verified_outlined, 'Verification', bid.insuranceStatus, isHighlight: true),
+            _buildDetailRow(
+                Icons.verified_outlined, 'Verification', bid.insuranceStatus,
+                isHighlight: true),
             const SizedBox(height: 12),
             _buildDetailRow(Icons.timer_outlined, 'Estimated Arrival', bid.eta),
             const SizedBox(height: 24),
@@ -240,19 +246,25 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value, {bool isHighlight = false}) {
+  Widget _buildDetailRow(IconData icon, String label, String value,
+      {bool isHighlight = false}) {
     return Row(
       children: [
         Icon(icon, size: 18, color: const Color(0xFF64748B)),
         const SizedBox(width: 10),
-        Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+        Text(label,
+            style: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w500)),
         const Spacer(),
         Text(
           value,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: isHighlight ? const Color(0xFF16A34A) : const Color(0xFF0F172A),
+            color:
+                isHighlight ? const Color(0xFF16A34A) : const Color(0xFF0F172A),
           ),
         ),
       ],
@@ -304,7 +316,8 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
                 color: Color(0xFFEEF2FF),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check_circle_rounded, color: Color(0xFF4F46E5), size: 36),
+              child: const Icon(Icons.check_circle_rounded,
+                  color: Color(0xFF4F46E5), size: 36),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -348,10 +361,13 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4F46E5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                   elevation: 0,
                 ),
-                child: const Text('View Booking Status', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                child: const Text('View Booking Status',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w700)),
               ),
             ),
           ],
@@ -397,7 +413,8 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
         backgroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF0F172A), size: 24),
+          icon: const Icon(Icons.arrow_back_rounded,
+              color: Color(0xFF0F172A), size: 24),
           onPressed: () => Navigator.maybePop(context),
         ),
       ),
@@ -470,275 +487,308 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
                           ),
                         )
                       : ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                physics: const BouncingScrollPhysics(),
-                itemCount: _bids.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final bid = _bids[index];
-                  final bidStatus = bid.status.toLowerCase().trim();
-                  final isAccepted =
-                      _acceptedBidId == bid.id || bidStatus == 'accepted';
-                  final isRejected = bidStatus == 'rejected';
-                  final isAlreadyResolved = isAccepted || isRejected;
-                  final isAcceptingThis = _processingBidId == bid.id &&
-                      _processingAction == 'accept';
-                  final isRejectingThis = _processingBidId == bid.id &&
-                      _processingAction == 'reject';
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 6),
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: _bids.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 16),
+                          itemBuilder: (context, index) {
+                            final bid = _bids[index];
+                            final bidStatus = bid.status.toLowerCase().trim();
+                            final isAccepted = _acceptedBidId == bid.id ||
+                                bidStatus == 'accepted';
+                            final isRejected = bidStatus == 'rejected';
+                            final isAlreadyResolved = isAccepted || isRejected;
+                            final isAcceptingThis =
+                                _processingBidId == bid.id &&
+                                    _processingAction == 'accept';
+                            final isRejectingThis =
+                                _processingBidId == bid.id &&
+                                    _processingAction == 'reject';
 
-                  return Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => _showBidDetails(bid),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isAccepted
-                                ? const Color(0xFF4F46E5)
-                                : const Color(0xFFE2E8F0),
-                            width: isAccepted ? 1.8 : 1.0,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF0F172A)
-                                  .withValues(alpha: 0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        // Top Row: Vehicle Image, Details, and Price
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Thumbnail
-                            Container(
-                              width: 62,
-                              height: 54,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              padding: const EdgeInsets.all(4),
-                              child: Image.asset(
-                                bid.imagePath,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            // Transporter Name and Rating
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    bid.transporterName,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F172A),
-                                      letterSpacing: -0.2,
+                            return Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isAccepted
+                                        ? const Color(0xFF4F46E5)
+                                        : const Color(0xFFE2E8F0),
+                                    width: isAccepted ? 1.8 : 1.0,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF0F172A)
+                                          .withValues(alpha: 0.04),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.star_rounded,
-                                        size: 16,
-                                        color: Color(0xFFF59E0B),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        '${bid.rating}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFFD97706),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        '(${bid.reviewsCount})',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF94A3B8),
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Price
-                            Text(
-                              bid.price,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF0F172A),
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Middle Specs Row: Vehicle Type & ETA
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.local_shipping_outlined,
-                              size: 15,
-                              color: const Color(0xFF64748B),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              bid.vehicleType,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const Spacer(),
-                            Icon(
-                              Icons.schedule_rounded,
-                              size: 15,
-                              color: const Color(0xFF4F46E5),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              bid.eta,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF4F46E5),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 14),
-
-                        // Action Buttons: Reject & Accept (or Status Badge if resolved)
-                        if (isAlreadyResolved)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isAccepted
-                                  ? const Color(0xFFEEF2FF)
-                                  : const Color(0xFFFEF2F2),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Center(
-                              child: Text(
-                                isAccepted ? 'BID ACCEPTED' : 'BID REJECTED',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isAccepted
-                                      ? const Color(0xFF4F46E5)
-                                      : const Color(0xFFEF4444),
+                                  ],
                                 ),
-                              ),
-                            ),
-                          )
-                        else
-                          Row(
-                            children: [
-                              Expanded(
-                                child: SizedBox(
-                                  height: 38,
-                                  child: OutlinedButton(
-                                    onPressed: _processingBidId != null
-                                        ? null
-                                        : () => _rejectBid(bid),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: const Color(0xFFFEF2F2),
-                                      foregroundColor: const Color(0xFFEF4444),
-                                      side: const BorderSide(
-                                          color: Color(0xFFFECACA)),
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      padding: EdgeInsets.zero,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Top Row: Vehicle Image, Details, and Price
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        // Thumbnail
+                                        Container(
+                                          width: 62,
+                                          height: 54,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF1F5F9),
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                          padding: const EdgeInsets.all(4),
+                                          child: Image.asset(
+                                            bid.imagePath,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        // Transporter Name and Rating
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                "Bidder Name : ${bid.transporterName}",
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFF0F172A),
+                                                  letterSpacing: -0.2,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  const Icon(
+                                                    Icons.star_rounded,
+                                                    size: 16,
+                                                    color: Color(0xFFF59E0B),
+                                                  ),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    '${bid.rating}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: Color(0xFFD97706),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    '(${bid.reviewsCount})',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: Color(0xFF94A3B8),
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    child: isRejectingThis
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Color(0xFFEF4444),
-                                            ),
-                                          )
-                                        : const Text(
-                                            'Reject',
+
+                                    const SizedBox(height: 12),
+                                    // Price
+                                    Text(
+                                      "Bid Amount : ${bid.price}",
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF0F172A),
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // Text(
+                                    //   "Phone: ${bid.driverPhone}",
+                                    //   style: const TextStyle(
+                                    //     fontSize: 17,
+                                    //     fontWeight: FontWeight.w900,
+                                    //     color: Color(0xFF0F172A),
+                                    //     letterSpacing: -0.2,
+                                    //   ),
+                                    // ),
+
+                                    // Middle Specs Row: Vehicle Type & ETA
+                                    // Row(
+                                    //   children: [
+                                    //     Icon(
+                                    //       Icons.local_shipping_outlined,
+                                    //       size: 15,
+                                    //       color: const Color(0xFF64748B),
+                                    //     ),
+                                    //     const SizedBox(width: 5),
+                                    //     Text(
+                                    //       bid.vehicleType,
+                                    //       style: const TextStyle(
+                                    //         fontSize: 12,
+                                    //         color: Color(0xFF64748B),
+                                    //         fontWeight: FontWeight.w600,
+                                    //       ),
+                                    //     ),
+                                    //     const Spacer(),
+                                    //     Icon(
+                                    //       Icons.schedule_rounded,
+                                    //       size: 15,
+                                    //       color: const Color(0xFF4F46E5),
+                                    //     ),
+                                    //     const SizedBox(width: 5),
+                                    //     Text(
+                                    //       bid.eta,
+                                    //       style: const TextStyle(
+                                    //         fontSize: 12,
+                                    //         color: Color(0xFF4F46E5),
+                                    //         fontWeight: FontWeight.w700,
+                                    //       ),
+                                    //     ),
+                                    //   ],
+                                    // ),
+
+                                    const SizedBox(height: 14),
+
+                                    // Action Buttons: Reject & Accept (or Status Badge if resolved)
+                                    if (isAlreadyResolved)
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: isAccepted
+                                              ? const Color(0xFFEEF2FF)
+                                              : const Color(0xFFFEF2F2),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            isAccepted
+                                                ? 'BID ACCEPTED'
+                                                : 'BID REJECTED',
                                             style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isAccepted
+                                                  ? const Color(0xFF4F46E5)
+                                                  : const Color(0xFFEF4444),
                                             ),
                                           ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: SizedBox(
-                                  height: 38,
-                                  child: ElevatedButton(
-                                    onPressed: _processingBidId != null
-                                        ? null
-                                        : () => _acceptBid(bid),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF4F46E5),
-                                      foregroundColor: Colors.white,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                    child: isAcceptingThis
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
-                                            ),
-                                          )
-                                        : const Text(
-                                            'Accept',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
+                                        ),
+                                      )
+                                    else
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: SizedBox(
+                                              height: 38,
+                                              child: OutlinedButton(
+                                                onPressed:
+                                                    _processingBidId != null
+                                                        ? null
+                                                        : () => _rejectBid(bid),
+                                                style: OutlinedButton.styleFrom(
+                                                  backgroundColor:
+                                                      const Color(0xFFFEF2F2),
+                                                  foregroundColor:
+                                                      const Color(0xFFEF4444),
+                                                  side: const BorderSide(
+                                                      color: Color(0xFFFECACA)),
+                                                  elevation: 0,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            20),
+                                                  ),
+                                                  padding: EdgeInsets.zero,
+                                                ),
+                                                child: isRejectingThis
+                                                    ? const SizedBox(
+                                                        width: 16,
+                                                        height: 16,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color:
+                                                              Color(0xFFEF4444),
+                                                        ),
+                                                      )
+                                                    : const Text(
+                                                        'Reject',
+                                                        style: TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                              ),
                                             ),
                                           ),
-                                  ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: SizedBox(
+                                              height: 38,
+                                              child: ElevatedButton(
+                                                onPressed:
+                                                    _processingBidId != null
+                                                        ? null
+                                                        : () => _acceptBid(bid),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      const Color(0xFF4F46E5),
+                                                  foregroundColor: Colors.white,
+                                                  elevation: 0,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            20),
+                                                  ),
+                                                  padding: EdgeInsets.zero,
+                                                ),
+                                                child: isAcceptingThis
+                                                    ? const SizedBox(
+                                                        width: 16,
+                                                        height: 16,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: Colors.white,
+                                                        ),
+                                                      )
+                                                    : const Text(
+                                                        'Accept',
+                                                        style: TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                      ],
-                    ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+                            );
+                          },
+                        ),
             ),
           ],
         ),
