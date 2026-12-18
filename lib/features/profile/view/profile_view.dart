@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:cooli/features/porter/view/my_porter_bookings_view.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
@@ -230,7 +231,8 @@ class _ProfileViewState extends State<ProfileView> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const MyShipmentsView(),
+                                builder: (context) =>
+                                    const MyPorterBookingsView(),
                               ),
                             );
                             // Navigator.push(
