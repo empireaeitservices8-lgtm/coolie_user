@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cooli/features/ecommerce/model/order_model.dart';
 import 'package:cooli/features/ecommerce/view_model/ecommerce_view_model.dart';
 import 'package:cooli/features/ecommerce/view/ecommerce_home_view.dart';
+import 'package:cooli/features/ecommerce/view/track_order_view.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
 
@@ -32,6 +33,15 @@ class _MyOrdersViewState extends State<MyOrdersView> {
 
   Future<void> _fetchOrders() async {
     await context.read<EcommerceViewModel>().fetchUserOrders();
+  }
+
+  void _openTrackOrder(OrderModel order) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TrackOrderView(order: order),
+      ),
+    );
   }
 
   String _formatDate(DateTime? dt) {
@@ -307,6 +317,36 @@ class _MyOrdersViewState extends State<MyOrdersView> {
                         ),
                       ),
                       const SizedBox(height: 20),
+
+                      // Track Order Button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _openTrackOrder(order);
+                          },
+                          icon: const Icon(Icons.local_shipping_outlined,
+                              size: 18, color: Colors.white),
+                          label: const Text(
+                            'Track Order',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: CooliColors.primary,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
 
                       // Copy Order ID Button
                       SizedBox(
@@ -778,61 +818,89 @@ class _MyOrdersViewState extends State<MyOrdersView> {
               ],
               const Divider(height: 18, color: CooliColors.border),
 
-              // Card Bottom: Total Amount & Action Button
+              // Card Bottom: Total Amount & Action Buttons
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Total Amount',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: CooliColors.textMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        '₹ ${order.totalAmount.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: CooliColors.ecommerceOrange,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ],
+                  const Text(
+                    'Total Amount',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CooliColors.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  ElevatedButton(
-                    onPressed: () => _showOrderDetails(order),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEFF6FF),
-                      foregroundColor: CooliColors.rideBlue,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: Color(0xFFBFDBFE)),
+                  Text(
+                    '₹ ${order.totalAmount.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: CooliColors.ecommerceOrange,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openTrackOrder(order),
+                      icon: const Icon(Icons.local_shipping_outlined, size: 15),
+                      label: const Text(
+                        'Track Order',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: CooliColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'View Details',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _showOrderDetails(order),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEFF6FF),
+                        foregroundColor: CooliColors.rideBlue,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: const BorderSide(color: Color(0xFFBFDBFE)),
                         ),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_ios_rounded, size: 11),
-                      ],
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'View Details',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(Icons.arrow_forward_ios_rounded, size: 11),
+                        ],
+                      ),
                     ),
                   ),
                 ],

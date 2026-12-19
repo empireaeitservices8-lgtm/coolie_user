@@ -44,7 +44,8 @@ String urlGoodsBookings = "${urlBase}goods/bookings/";
 String urlGoodsBookingsList = "${urlBase}goods/bookings/list/";
 
 // Transport (BlackBuck Model)
-String urlTransportLoads = "https://coolie.pythonanywhere.com/api/transport/loads/";
+String urlTransportLoads =
+    "https://coolie.pythonanywhere.com/api/transport/loads/";
 String urlTransportLoadsList = "${urlBase}transport/loads/list/";
 String urlTransportLoadsListByLocation =
     "${urlBase}transport/loads/list-by-location/";
@@ -68,6 +69,8 @@ String urlCartUpdateItem(int itemId) => "${urlBase}cart/update/$itemId/";
 String urlCartRemoveItem(int itemId) => "${urlBase}cart/remove/$itemId/";
 String urlOrders = "${urlBase}orders/";
 String urlOrdersList = "${urlBase}orders/list/";
+String trackItem(int orderId) =>
+    "${urlBase}api/orders/summary?order_id={$orderId}}";
 
 // Address & Payment & Wallet
 String urlAddresses = "${urlBase}addresses/";
