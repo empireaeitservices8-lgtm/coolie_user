@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/address/model/address_model.dart';
 import 'package:cooli/features/address/view_model/address_view_model.dart';
@@ -112,33 +113,142 @@ class _AddAddressViewState extends State<AddAddressView> {
         }
       });
 
-      // Attempt reverse geocoding to auto-fill city, state, postal code
+      String resolvedCity = '';
+      String resolvedState = '';
+      String resolvedPin = '';
+      String resolvedArea = '';
+
+      // 1. Primary: Structured reverse geocoding via native Geocoder (exact city, state, PIN)
       try {
-        final geocoded =
-            await _locationService.reverseGeocode(loc.latitude, loc.longitude);
-        if (geocoded != null && mounted) {
-          final sub = geocoded.subtitle;
-          final parts = sub.split(',').map((s) => s.trim()).toList();
-          if (parts.isNotEmpty) {
-            for (final part in parts) {
-              if (RegExp(r'^\d{6}$').hasMatch(part)) {
-                _postalCodeController.text = part;
-              } else if (part.toLowerCase().contains('karnataka') ||
-                  part.toLowerCase().contains('kerala') ||
-                  part.toLowerCase().contains('tamil nadu') ||
-                  part.toLowerCase().contains('maharashtra')) {
-                _stateController.text = part;
-              } else if (part.toLowerCase().contains('bangalore') ||
-                  part.toLowerCase().contains('bengaluru') ||
-                  part.toLowerCase().contains('kochi') ||
-                  part.toLowerCase().contains('ernakulam') ||
-                  part.toLowerCase().contains('calicut')) {
-                _cityController.text = part;
-              }
-            }
+        final placemarks =
+            await Geocoding().placemarkFromCoordinates(loc.latitude, loc.longitude);
+        if (placemarks.isNotEmpty) {
+          final p = placemarks.first;
+          resolvedCity = (p.locality?.trim().isNotEmpty == true
+                  ? p.locality!.trim()
+                  : (p.subAdministrativeArea?.trim().isNotEmpty == true
+                      ? p.subAdministrativeArea!.trim()
+                      : ''))
+              .trim();
+          resolvedState = (p.administrativeArea ?? '').trim();
+          resolvedPin = (p.postalCode ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+          if (resolvedPin.length > 6) {
+            resolvedPin = resolvedPin.substring(0, 6);
           }
+          resolvedArea = (p.subLocality?.trim().isNotEmpty == true
+                  ? p.subLocality!.trim()
+                  : (p.thoroughfare?.trim() ?? ''))
+              .trim();
         }
       } catch (_) {}
+
+      // 2. Fallback: Parse loc + RideLocationService reverseGeocode text if any field is still empty
+      if (resolvedCity.isEmpty ||
+          resolvedState.isEmpty ||
+          resolvedPin.length != 6) {
+        try {
+          final geocoded = await _locationService.reverseGeocode(
+              loc.latitude, loc.longitude);
+          final combined = [
+            loc.title,
+            loc.subtitle,
+            if (geocoded != null) geocoded.title,
+            if (geocoded != null) geocoded.subtitle,
+          ].where((s) => s.trim().isNotEmpty).join(', ');
+
+          if (resolvedPin.length != 6) {
+            final pinMatch = RegExp(r'\b(\d{6})\b').firstMatch(combined);
+            if (pinMatch != null) {
+              resolvedPin = pinMatch.group(1)!;
+            }
+          }
+
+          final segments = combined
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList();
+
+          const stateAliases = <String, String>{
+            'kerala': 'Kerala',
+            'keralam': 'Kerala',
+            'karnataka': 'Karnataka',
+            'tamil nadu': 'Tamil Nadu',
+            'tamilnadu': 'Tamil Nadu',
+            'maharashtra': 'Maharashtra',
+            'andhra pradesh': 'Andhra Pradesh',
+            'telangana': 'Telangana',
+            'goa': 'Goa',
+            'gujarat': 'Gujarat',
+            'rajasthan': 'Rajasthan',
+            'delhi': 'Delhi',
+            'uttar pradesh': 'Uttar Pradesh',
+            'madhya pradesh': 'Madhya Pradesh',
+            'west bengal': 'West Bengal',
+            'punjab': 'Punjab',
+            'haryana': 'Haryana',
+            'bihar': 'Bihar',
+            'odisha': 'Odisha',
+            'assam': 'Assam',
+            'jharkhand': 'Jharkhand',
+            'chhattisgarh': 'Chhattisgarh',
+            'uttarakhand': 'Uttarakhand',
+            'himachal pradesh': 'Himachal Pradesh',
+            'puducherry': 'Puducherry',
+          };
+
+          if (resolvedState.isEmpty) {
+            for (final seg in segments) {
+              final cleaned = seg
+                  .replaceAll(RegExp(r'\b\d{6}\b'), '')
+                  .trim()
+                  .toLowerCase();
+              for (final entry in stateAliases.entries) {
+                if (cleaned == entry.key || cleaned.contains(entry.key)) {
+                  resolvedState = entry.value;
+                  break;
+                }
+              }
+              if (resolvedState.isNotEmpty) break;
+            }
+          }
+
+          if (resolvedCity.isEmpty) {
+            final plusCodeRegex = RegExp(r'^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}$');
+            for (final seg in segments) {
+              final cleaned = seg.replaceAll(RegExp(r'\b\d{6}\b'), '').trim();
+              final lower = cleaned.toLowerCase();
+              if (cleaned.isEmpty ||
+                  lower == 'india' ||
+                  plusCodeRegex.hasMatch(cleaned) ||
+                  stateAliases.keys.any((k) => lower == k)) {
+                continue;
+              }
+              resolvedCity = cleaned;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (resolvedArea.isNotEmpty && _line2Controller.text.trim().isEmpty) {
+          _line2Controller.text = resolvedArea;
+        }
+        if (resolvedCity.isNotEmpty) {
+          _cityController.text = resolvedCity;
+        }
+        if (resolvedState.isNotEmpty) {
+          _stateController.text = resolvedState;
+        }
+        if (resolvedPin.length == 6) {
+          _postalCodeController.text = resolvedPin;
+        }
+      });
+      if (_autoValidate) {
+        _formKey.currentState?.validate();
+      }
 
       if (!mounted) return;
       showCooliToast(

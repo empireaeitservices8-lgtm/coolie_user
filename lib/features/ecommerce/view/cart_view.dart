@@ -62,7 +62,10 @@ class _CartViewState extends State<CartView> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
               color: CooliColors.textDark, size: 20),
-          onPressed: () => Navigator.maybePop(context),
+          onPressed: () {
+            context.read<EcommerceViewModel>().flushPendingQuantityUpdates();
+            Navigator.maybePop(context);
+          },
         ),
         title: const Text(
           'My Cart',
@@ -212,8 +215,8 @@ class _CartViewState extends State<CartView> {
                           children: [
                             // Product Thumbnail / 3D Asset
                             Container(
-                              width: 64,
-                              height: 64,
+                              width: 72,
+                              height: 72,
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(14),
@@ -223,23 +226,61 @@ class _CartViewState extends State<CartView> {
                               padding: const EdgeInsets.all(6),
                               child: _buildItemThumbnail(item),
                             ),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: 12),
 
-                            // Title, Price & Quantity
+                            // Right column: Top (Name + Delete), Middle (Unit price), Bottom (Total + Stepper)
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    item.productName,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1E293B),
-                                      letterSpacing: -0.2,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.productName,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF1E293B),
+                                            letterSpacing: -0.2,
+                                            height: 1.25,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      // Delete button with loader & premium toast
+                                      _removingItemKeys.contains(_itemKey(item))
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(4.0),
+                                              child: SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Color(0xFFEF4444),
+                                                ),
+                                              ),
+                                            )
+                                          : InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              onTap: () => _handleRemoveItem(
+                                                  context, vm, item),
+                                              child: const Padding(
+                                                padding: EdgeInsets.all(4.0),
+                                                child: Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  color: Color(0xFFEF4444),
+                                                  size: 20,
+                                                ),
+                                              ),
+                                            ),
+                                    ],
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
@@ -249,103 +290,103 @@ class _CartViewState extends State<CartView> {
                                       fontWeight: FontWeight.w500,
                                       color: Color(0xFF64748B),
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '₹${item.totalPrice.toStringAsFixed(0)}',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF2563EB),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Quantity Stepper
-                            Container(
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints:
-                                        const BoxConstraints(minWidth: 28),
-                                    icon: const Icon(Icons.remove_rounded,
-                                        size: 16, color: Color(0xFF334155)),
-                                    onPressed: () {
-                                      if (item.quantity <= 1) {
-                                        _handleRemoveItem(context, vm, item);
-                                      } else {
-                                        vm.updateCartItemQuantity(item, -1);
-                                      }
-                                    },
-                                  ),
-                                  GestureDetector(
-                                    onTap: () =>
-                                        _showQuantityDialog(context, vm, item),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '${item.quantity}',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF1E293B),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          '₹${item.totalPrice.toStringAsFixed(0)}',
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF2563EB),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints:
-                                        const BoxConstraints(minWidth: 28),
-                                    icon: const Icon(Icons.add_rounded,
-                                        size: 16, color: Color(0xFF334155)),
-                                    onPressed: () =>
-                                        vm.updateCartItemQuantity(item, 1),
+                                      const SizedBox(width: 8),
+                                      // Quantity Stepper
+                                      Container(
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF1F5F9),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 4),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                  minWidth: 28, minHeight: 28),
+                                              icon: const Icon(
+                                                  Icons.remove_rounded,
+                                                  size: 16,
+                                                  color: Color(0xFF334155)),
+                                              onPressed: () {
+                                                if (item.quantity <= 1) {
+                                                  _handleRemoveItem(
+                                                      context, vm, item);
+                                                } else {
+                                                  vm.updateCartItemQuantity(
+                                                      item, -1);
+                                                }
+                                              },
+                                            ),
+                                            GestureDetector(
+                                              onTap: () => _showQuantityDialog(
+                                                  context, vm, item),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  '${item.quantity}',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF1E293B),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                  minWidth: 28, minHeight: 28),
+                                              icon: const Icon(
+                                                  Icons.add_rounded,
+                                                  size: 16,
+                                                  color: Color(0xFF334155)),
+                                              onPressed: () =>
+                                                  vm.updateCartItemQuantity(
+                                                      item, 1),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
                             ),
-
-                            const SizedBox(width: 4),
-
-                            // Delete button with loader & premium toast
-                            _removingItemKeys.contains(_itemKey(item))
-                                ? const Padding(
-                                    padding: EdgeInsets.all(10.0),
-                                    child: SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Color(0xFFEF4444),
-                                      ),
-                                    ),
-                                  )
-                                : IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      color: Color(0xFFEF4444),
-                                      size: 20,
-                                    ),
-                                    onPressed: () =>
-                                        _handleRemoveItem(context, vm, item),
-                                  ),
                           ],
                         ),
                       );
@@ -443,7 +484,9 @@ class _CartViewState extends State<CartView> {
                         CooliButton(
                           text: 'Proceed to Checkout',
                           showForwardArrow: true,
-                          onTap: () {
+                          onTap: () async {
+                            await vm.flushPendingQuantityUpdates();
+                            if (!context.mounted) return;
                             Navigator.pushNamed(
                                 context, CheckoutView.routeName);
                           },
