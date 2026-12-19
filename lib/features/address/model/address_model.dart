@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class AddressModel {
   final int id;
   final int user;
-  final String addressType; // 'home', 'work', 'other'
+  final String addressType; // 'home', 'office', 'work', 'other'
   final String addressLine1;
   final String addressLine2;
   final String landmark;
@@ -82,6 +82,8 @@ class AddressModel {
     switch (addressType.toLowerCase()) {
       case 'home':
         return 'Home';
+      case 'office':
+        return 'Office';
       case 'work':
         return 'Work';
       case 'other':
@@ -94,6 +96,8 @@ class AddressModel {
     switch (addressType.toLowerCase()) {
       case 'home':
         return Icons.home_rounded;
+      case 'office':
+        return Icons.business_rounded;
       case 'work':
         return Icons.work_rounded;
       case 'other':
@@ -106,6 +110,7 @@ class AddressModel {
     switch (addressType.toLowerCase()) {
       case 'home':
         return const Color(0xFF2563EB); // Royal Blue
+      case 'office':
       case 'work':
         return const Color(0xFFD97706); // Amber
       case 'other':

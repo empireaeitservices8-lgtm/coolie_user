@@ -152,27 +152,27 @@ class _LoginViewState extends State<LoginView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 150),
 
                       // Top Back Chevron Icon
-                      GestureDetector(
-                        onTap: () => Navigator.maybePop(context),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 16,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                        ),
-                      ),
+                      // GestureDetector(
+                      //   onTap: () => Navigator.maybePop(context),
+                      //   child: Container(
+                      //     width: 40,
+                      //     height: 40,
+                      //     decoration: BoxDecoration(
+                      //       color: const Color(0xFFF1F5F9),
+                      //       borderRadius: BorderRadius.circular(12),
+                      //     ),
+                      //     child: const Center(
+                      //       child: Icon(
+                      //         Icons.arrow_back_ios_new_rounded,
+                      //         size: 16,
+                      //         color: Color(0xFF1E293B),
+                      //       ),
+                      //     ),
+                      //   ),
+                      // ),
 
                       const SizedBox(height: 24),
 

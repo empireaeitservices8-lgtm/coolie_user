@@ -38,8 +38,10 @@ class AddressViewModel extends ViewModel {
   List<AddressModel> get filteredAddresses {
     if (_activeFilter == 'Home') {
       return _addresses.where((a) => a.addressType == 'home').toList();
-    } else if (_activeFilter == 'Work') {
-      return _addresses.where((a) => a.addressType == 'work').toList();
+    } else if (_activeFilter == 'Work' || _activeFilter == 'Office') {
+      return _addresses
+          .where((a) => a.addressType == 'work' || a.addressType == 'office')
+          .toList();
     } else if (_activeFilter == 'Other') {
       return _addresses.where((a) => a.addressType == 'other').toList();
     }
@@ -120,6 +122,48 @@ class AddressViewModel extends ViewModel {
       return (
         success: false,
         message: 'Error saving address: $e',
+        address: null,
+      );
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<({bool success, String message, AddressModel? address})>
+      updateAddress({
+    required int addressId,
+    required String addressType,
+    required String landmark,
+    required bool isDefault,
+  }) async {
+    _isSaving = true;
+    notifyListeners();
+
+    try {
+      final targetUserId = await SessionManager().getLoggedInUserId() ?? 1;
+      final result = await _repo.updateAddress(
+        addressId: addressId,
+        addressType: addressType,
+        landmark: landmark,
+        isDefault: isDefault,
+      );
+
+      if (result.success) {
+        await fetchAddresses(userId: targetUserId);
+        if (_selectedAddress?.id == addressId) {
+          try {
+            _selectedAddress =
+                _addresses.firstWhere((a) => a.id == addressId);
+          } catch (_) {}
+        }
+      }
+      return result;
+    } catch (e) {
+      debugPrint('[AddressViewModel] updateAddress error: $e');
+      return (
+        success: false,
+        message: 'Error updating address: $e',
         address: null,
       );
     } finally {

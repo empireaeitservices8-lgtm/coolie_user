@@ -129,6 +129,80 @@ class AddressRepo {
     }
   }
 
+  /// Update address: PUT /addresses/{id}/
+  Future<({bool success, AddressModel? address, String message})>
+      updateAddress({
+    required int addressId,
+    required String addressType,
+    required String landmark,
+    required bool isDefault,
+  }) async {
+    final payload = {
+      'address_type': addressType.trim().toLowerCase(),
+      'landmark': landmark.trim(),
+      'is_default': isDefault,
+    };
+
+    try {
+      final response = await _dio.put(
+        '$urlAddresses$addressId/',
+        data: payload,
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          sendTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 12),
+        ),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (response.data is Map) {
+          final map = Map<String, dynamic>.from(response.data as Map);
+          final addrJson = map['address'] is Map
+              ? Map<String, dynamic>.from(map['address'] as Map)
+              : map['data'] is Map
+                  ? Map<String, dynamic>.from(map['data'] as Map)
+                  : map;
+          final updated = addrJson.containsKey('id') ||
+                  addrJson.containsKey('address_type') ||
+                  addrJson.containsKey('address_line1')
+              ? AddressModel.fromJson(addrJson)
+              : null;
+          final serverMsg = (map['message'] ?? map['detail'])?.toString().trim();
+          return (
+            success: true,
+            address: updated,
+            message: (serverMsg != null && serverMsg.isNotEmpty)
+                ? serverMsg
+                : 'Address updated successfully',
+          );
+        }
+        return (
+          success: true,
+          address: null,
+          message: 'Address updated successfully',
+        );
+      }
+
+      return (
+        success: false,
+        address: null,
+        message: 'Failed to update address',
+      );
+    } catch (e) {
+      log('[AddressRepo] updateAddress error: $e');
+      String errorMsg = 'Failed to update address';
+      if (e is DioException && e.response?.data is Map) {
+        final data = e.response!.data as Map;
+        final detail = data['detail'] ?? data['message'] ?? data['error'];
+        if (detail != null) errorMsg = detail.toString();
+      }
+      return (success: false, address: null, message: errorMsg);
+    }
+  }
+
   /// Delete address: DELETE /addresses/{id}/
   Future<({bool success, String message, bool notFound})> deleteAddress(
       int addressId) async {

@@ -34,6 +34,27 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
     );
   }
 
+  Future<void> _showEditAddressSheet(AddressModel address) async {
+    final result = await showModalBottomSheet<({bool success, String message})>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _EditAddressSheet(address: address),
+    );
+
+    if (result != null && result.success && mounted) {
+      showCooliToast(
+        context,
+        message: result.message,
+        icon: Icons.check_circle_outline_rounded,
+        iconColor: CooliColors.success,
+      );
+    }
+  }
+
   Future<void> _deleteAddress(AddressModel address) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -503,6 +524,16 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
                 ),
               ],
               const Spacer(),
+              // Edit Address
+              IconButton(
+                tooltip: 'Edit Address',
+                icon: const Icon(Icons.edit_outlined,
+                    size: 19, color: CooliColors.primary),
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(6),
+                onPressed: () => _showEditAddressSheet(item),
+              ),
+              const SizedBox(width: 4),
               // Copy full address
               IconButton(
                 tooltip: 'Copy Address',
@@ -839,6 +870,361 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditAddressSheet extends StatefulWidget {
+  final AddressModel address;
+
+  const _EditAddressSheet({required this.address});
+
+  @override
+  State<_EditAddressSheet> createState() => _EditAddressSheetState();
+}
+
+class _EditAddressSheetState extends State<_EditAddressSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _landmarkController;
+  late String _selectedType;
+  late bool _isDefault;
+  bool _isSaving = false;
+
+  static const _typeOptions = <({String value, String label, IconData icon})>[
+    (value: 'home', label: 'Home', icon: Icons.home_rounded),
+    (value: 'office', label: 'Office', icon: Icons.business_rounded),
+    (value: 'other', label: 'Other', icon: Icons.location_on_rounded),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _landmarkController = TextEditingController(text: widget.address.landmark);
+    final rawType = widget.address.addressType.toLowerCase();
+    if (rawType == 'home' || rawType == 'office' || rawType == 'other') {
+      _selectedType = rawType;
+    } else if (rawType == 'work') {
+      _selectedType = 'office';
+    } else {
+      _selectedType = 'other';
+    }
+    _isDefault = widget.address.isDefault;
+  }
+
+  @override
+  void dispose() {
+    _landmarkController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveChanges() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+    final result = await context.read<AddressViewModel>().updateAddress(
+          addressId: widget.address.id,
+          addressType: _selectedType,
+          landmark: _landmarkController.text.trim(),
+          isDefault: _isDefault,
+        );
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (result.success) {
+      Navigator.pop(context, (success: true, message: result.message));
+    } else {
+      showCooliToast(
+        context,
+        message: result.message,
+        icon: Icons.error_outline_rounded,
+        iconColor: CooliColors.danger,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: CooliColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Edit Address',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: CooliColors.textDark,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close_rounded,
+                          color: CooliColors.textMuted, size: 20),
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(4),
+                      onPressed:
+                          _isSaving ? null : () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: CooliColors.borderLight),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.address.addressLine1,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: CooliColors.textDark,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (widget.address.city.isNotEmpty ||
+                          widget.address.postalCode.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '${widget.address.city}, ${widget.address.state} - ${widget.address.postalCode}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: CooliColors.textMuted,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Address Type',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CooliColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (int i = 0; i < _typeOptions.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildTypeChip(_typeOptions[i]),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Landmark',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CooliColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _landmarkController,
+                  textInputAction: TextInputAction.done,
+                  validator: (val) {
+                    if (val != null && val.trim().length > 100) {
+                      return 'Landmark is too long (max 100 characters)';
+                    }
+                    return null;
+                  },
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: CooliColors.textDark,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. Opposite Infopark Gate 1',
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey.shade400,
+                      fontWeight: FontWeight.normal,
+                    ),
+                    prefixIcon: Icon(Icons.near_me_outlined,
+                        size: 19, color: Colors.grey.shade500),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: CooliColors.borderLight),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: CooliColors.borderLight),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                          color: CooliColors.primary, width: 1.5),
+                    ),
+                    errorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                          color: CooliColors.danger, width: 1.2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: CooliColors.borderLight),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.check_circle_outline_rounded,
+                              color: CooliColors.primary, size: 20),
+                          SizedBox(width: 10),
+                          Text(
+                            'Set as default address',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: CooliColors.textDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Switch(
+                        value: _isDefault,
+                        activeThumbColor: CooliColors.primary,
+                        onChanged: _isSaving
+                            ? null
+                            : (val) => setState(() => _isDefault = val),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: CooliColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _isSaving ? null : _saveChanges,
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          )
+                        : const Text(
+                            'Save Changes',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTypeChip(
+      ({String value, String label, IconData icon}) option) {
+    final isSelected = _selectedType == option.value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: _isSaving
+          ? null
+          : () => setState(() => _selectedType = option.value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? CooliColors.primary.withValues(alpha: 0.1)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? CooliColors.primary : CooliColors.border,
+            width: isSelected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              option.icon,
+              size: 20,
+              color: isSelected ? CooliColors.primary : CooliColors.textMuted,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              option.label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color:
+                    isSelected ? CooliColors.primary : CooliColors.textDark,
+              ),
+            ),
+          ],
         ),
       ),
     );
