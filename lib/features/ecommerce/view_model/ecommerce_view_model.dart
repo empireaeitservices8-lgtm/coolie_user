@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cooli/features/ecommerce/model/product_model.dart';
 import 'package:cooli/features/ecommerce/model/cart_model.dart';
 import 'package:cooli/features/ecommerce/model/order_model.dart';
@@ -55,6 +56,14 @@ class EcommerceViewModel extends ViewModel {
   bool _isLoadingCart = false;
   bool get isLoadingCart => _isLoadingCart;
 
+  final Map<String, Timer> _qtyDebounceTimers = {};
+  final Map<String, CartItemModel> _pendingQtyItems = {};
+  final Map<String, int> _qtyRequestSeq = {};
+  static const Duration _qtyDebounceDuration = Duration(milliseconds: 600);
+
+  String _cartItemKey(CartItemModel item) =>
+      '${item.id ?? item.productId ?? item.productName}';
+
   int get totalCartItems {
     if (_cartItems.isEmpty) return 0;
     return _cartItems.fold<int>(0, (sum, i) => sum + i.quantity);
@@ -92,10 +101,10 @@ class EcommerceViewModel extends ViewModel {
   OrderModel? get currentOrder => _currentOrder;
 
   double get subtotal {
-    if (_cartResponse != null && _cartResponse!.totalAmount > 0) {
-      return _cartResponse!.totalAmount;
+    if (_cartItems.isNotEmpty) {
+      return _cartItems.fold(0.0, (sum, item) => sum + item.totalPrice);
     }
-    return _cartItems.fold(0.0, (sum, item) => sum + item.totalPrice);
+    return _cartResponse?.totalAmount ?? 0.0;
   }
 
   double get deliveryFee => _cartItems.isEmpty ? 0.0 : 250.0;
@@ -272,9 +281,11 @@ class EcommerceViewModel extends ViewModel {
     }
 
     _filteredProducts = source.where((p) {
+      if (withinSelectedCategory) {
+        return p.title.toLowerCase().contains(q);
+      }
       return p.title.toLowerCase().contains(q) ||
-          p.category.toLowerCase().contains(q) ||
-          p.description.toLowerCase().contains(q);
+          p.category.toLowerCase().contains(q);
     }).toList();
     notifyListeners();
   }
@@ -359,10 +370,77 @@ class EcommerceViewModel extends ViewModel {
 
   Future<void> updateCartItemQuantity(CartItemModel item, int delta) async {
     final int newQuantity = item.quantity + delta;
-    await setCartItemQuantity(item, newQuantity);
+    final key = _cartItemKey(item);
+
+    if (newQuantity <= 0) {
+      _qtyDebounceTimers.remove(key)?.cancel();
+      _pendingQtyItems.remove(key);
+      await removeCartItem(item);
+      return;
+    }
+
+    // Update UI immediately without firing an API call on every rapid tap
+    item.quantity = newQuantity;
+    item.itemTotalPrice = item.unitPrice * newQuantity;
+    notifyListeners();
+
+    _qtyDebounceTimers.remove(key)?.cancel();
+    _pendingQtyItems[key] = item;
+    _qtyDebounceTimers[key] = Timer(_qtyDebounceDuration, () {
+      _commitQuantityUpdate(key);
+    });
+  }
+
+  Future<bool> _commitQuantityUpdate(String key) async {
+    _qtyDebounceTimers.remove(key)?.cancel();
+    final item = _pendingQtyItems.remove(key);
+    if (item == null) return true;
+
+    final int targetQty = item.quantity;
+    final int seq = (_qtyRequestSeq[key] ?? 0) + 1;
+    _qtyRequestSeq[key] = seq;
+
+    try {
+      if (item.id != null && item.id! > 0) {
+        final success = await _repo.updateCartItemQuantity(
+          itemId: item.id!,
+          quantity: targetQty,
+        );
+        debugPrint(
+            '[EcommerceViewModel] debounced updateCartItemQuantity ($targetQty) PUT success: $success');
+      } else {
+        final userId = await SessionManager().getUserId(fallback: 1);
+        final prodId = item.productId ?? int.tryParse(item.product.id) ?? 1;
+        await _repo.addToCart(
+          userId: userId,
+          productId: prodId,
+          quantity: targetQty,
+        );
+      }
+      // Only refresh from server if user is not still tapping
+      if (_qtyDebounceTimers.isEmpty && _qtyRequestSeq[key] == seq) {
+        await loadCart();
+      }
+      return true;
+    } catch (e) {
+      debugPrint('[EcommerceViewModel] _commitQuantityUpdate API error: $e');
+      return false;
+    }
+  }
+
+  Future<void> flushPendingQuantityUpdates() async {
+    if (_pendingQtyItems.isEmpty) return;
+    final keys = _pendingQtyItems.keys.toList();
+    for (final key in keys) {
+      await _commitQuantityUpdate(key);
+    }
   }
 
   Future<bool> setCartItemQuantity(CartItemModel item, int newQuantity) async {
+    final key = _cartItemKey(item);
+    _qtyDebounceTimers.remove(key)?.cancel();
+    _pendingQtyItems.remove(key);
+
     if (newQuantity <= 0) {
       await removeCartItem(item);
       return true;
@@ -372,33 +450,14 @@ class EcommerceViewModel extends ViewModel {
     item.itemTotalPrice = item.unitPrice * newQuantity;
     notifyListeners();
 
-    try {
-      if (item.id != null && item.id! > 0) {
-        // PUT http://coolie.pythonanywhere.com/api/cart/update/<itemId>/ with body {"quantity": newQuantity}
-        final success = await _repo.updateCartItemQuantity(
-          itemId: item.id!,
-          quantity: newQuantity,
-        );
-        debugPrint(
-            '[EcommerceViewModel] updateCartItemQuantity PUT success: $success');
-      } else {
-        final userId = await SessionManager().getUserId(fallback: 1);
-        final prodId = item.productId ?? int.tryParse(item.product.id) ?? 1;
-        await _repo.addToCart(
-          userId: userId,
-          productId: prodId,
-          quantity: newQuantity,
-        );
-      }
-      await loadCart();
-      return true;
-    } catch (e) {
-      debugPrint('[EcommerceViewModel] setCartItemQuantity API error: $e');
-      return false;
-    }
+    _pendingQtyItems[key] = item;
+    return _commitQuantityUpdate(key);
   }
 
   Future<void> removeCartItem(CartItemModel item) async {
+    final key = _cartItemKey(item);
+    _qtyDebounceTimers.remove(key)?.cancel();
+    _pendingQtyItems.remove(key);
     try {
       if (item.id != null && item.id! > 0) {
         await _repo.removeCartItem(itemId: item.id!);
@@ -419,6 +478,16 @@ class EcommerceViewModel extends ViewModel {
       }
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _qtyDebounceTimers.values) {
+      timer.cancel();
+    }
+    _qtyDebounceTimers.clear();
+    _pendingQtyItems.clear();
+    super.dispose();
   }
 
   Future<void> setDeliveryAddress({

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/ecommerce/view_model/ecommerce_view_model.dart';
@@ -22,6 +23,9 @@ class CheckoutView extends StatefulWidget {
 }
 
 class _CheckoutViewState extends State<CheckoutView> {
+  /// 1 = Address, 2 = Summary, 3 = Payment
+  int _currentStep = 1;
+
   @override
   void initState() {
     super.initState();
@@ -191,71 +195,101 @@ class _CheckoutViewState extends State<CheckoutView> {
     }
   }
 
-  Widget _buildStepIndicator(bool hasAddress) {
+  Widget _buildStepIndicator() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _buildStepItem(1, 'Address', hasAddress, isActive: !hasAddress),
-        _buildStepLine(hasAddress),
-        _buildStepItem(2, 'Delivery', hasAddress),
-        _buildStepLine(hasAddress),
-        _buildStepItem(3, 'Payment', false, isActive: hasAddress),
-        _buildStepLine(false),
-        _buildStepItem(4, 'Review', false),
+        _buildStepItem(
+          1,
+          'Address',
+          _currentStep > 1,
+          isActive: _currentStep == 1,
+          onTap: _currentStep > 1
+              ? () => setState(() => _currentStep = 1)
+              : null,
+        ),
+        _buildStepLine(_currentStep > 1),
+        _buildStepItem(
+          2,
+          'Summary',
+          _currentStep > 2,
+          isActive: _currentStep == 2,
+          onTap: _currentStep > 2
+              ? () => setState(() => _currentStep = 2)
+              : null,
+        ),
+        _buildStepLine(_currentStep > 2),
+        _buildStepItem(
+          3,
+          'Payment',
+          false,
+          isActive: _currentStep == 3,
+        ),
       ],
     );
   }
 
-  Widget _buildStepItem(int step, String label, bool isDone,
-      {bool isActive = false}) {
-    return Column(
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isDone || isActive
-                ? CooliColors.primary
-                : CooliColors.surfaceAlt,
-            border: Border.all(
-              color:
-                  isDone || isActive ? CooliColors.primary : CooliColors.border,
+  Widget _buildStepItem(
+    int step,
+    String label,
+    bool isDone, {
+    bool isActive = false,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDone || isActive
+                  ? CooliColors.primary
+                  : CooliColors.surfaceAlt,
+              border: Border.all(
+                color: isDone || isActive
+                    ? CooliColors.primary
+                    : CooliColors.border,
+              ),
+            ),
+            child: Center(
+              child: isDone
+                  ? const Icon(Icons.check, size: 14, color: Colors.white)
+                  : Text(
+                      '$step',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isActive ? Colors.white : CooliColors.textMuted,
+                      ),
+                    ),
             ),
           ),
-          child: Center(
-            child: isDone
-                ? const Icon(Icons.check, size: 14, color: Colors.white)
-                : Text(
-                    '$step',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: isActive ? Colors.white : CooliColors.textMuted,
-                    ),
-                  ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight:
+                  isActive || isDone ? FontWeight.w700 : FontWeight.w500,
+              color: isActive || isDone
+                  ? CooliColors.primary
+                  : CooliColors.textMuted,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: isActive || isDone ? FontWeight.w600 : FontWeight.w500,
-            color: isActive || isDone
-                ? CooliColors.primary
-                : CooliColors.textMuted,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildStepLine(bool isDone) {
     return Container(
-      width: 28,
+      width: 48,
       height: 2,
-      margin: const EdgeInsets.only(bottom: 14, left: 4, right: 4),
+      margin: const EdgeInsets.only(bottom: 16, left: 6, right: 6),
       color: isDone ? CooliColors.primary : CooliColors.border,
     );
   }
@@ -774,319 +808,731 @@ class _CheckoutViewState extends State<CheckoutView> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CooliColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: CooliColors.textDark, size: 20),
-          onPressed: () => Navigator.maybePop(context),
+  void _handleBackNavigation() {
+    if (_currentStep > 1) {
+      setState(() => _currentStep -= 1);
+    } else {
+      Navigator.maybePop(context);
+    }
+  }
+
+  void _showMissingAddressSnackBar(EcommerceViewModel vm) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Row(
+          children: [
+            Icon(Icons.location_off_rounded, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Please select a delivery address first',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
         ),
-        title: const Text(
-          'Checkout',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+        backgroundColor: const Color(0xFFDC2626),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        action: SnackBarAction(
+          label: 'Add Address',
+          textColor: Colors.white,
+          onPressed: () => _navigateToAddAddress(vm),
         ),
-        centerTitle: true,
       ),
-      body: Consumer<EcommerceViewModel>(
-        builder: (context, vm, child) {
-          return Column(
+    );
+  }
+
+  Widget _buildSummaryStep(BuildContext context, EcommerceViewModel vm) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Delivering To Card
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: CooliColors.border),
+            boxShadow: CooliShadows.card,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Steps Indicator
-                      _buildStepIndicator(vm.hasDeliveryAddress),
-
-                      const SizedBox(height: 24),
-
-                      // Delivery Address Header
-                      Consumer<AddressViewModel>(
-                        builder: (context, addressVM, child) {
-                          final count = addressVM.addresses.length;
-                          return Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Text(
-                                    'Delivery Address',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: CooliColors.textDark,
-                                    ),
-                                  ),
-                                  if (count > 0) ...[
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.purple
-                                            .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        '$count saved',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.purple,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Dynamic Delivery Address (lists all saved addresses + add new option)
-                      _buildAddressSection(context, vm),
-
-                      const SizedBox(height: 24),
-
-                      // Payment Method
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Payment Method',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: CooliColors.textDark,
-                            ),
-                          ),
-                          Consumer<WalletViewModel>(
-                            builder: (context, walletVM, _) {
-                              return InkWell(
-                                onTap: () => walletVM.loadWalletData(),
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: Colors.purple.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                          Icons.account_balance_wallet_outlined,
-                                          size: 13,
-                                          color: Colors.purple),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '₹${walletVM.balance.toStringAsFixed(0)}',
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.purple,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // 1. Coolie Wallet Payment Option (get amount from wallet)
-                      Consumer<WalletViewModel>(
-                        builder: (context, walletVM, _) {
-                          final walletBalance = walletVM.balance;
-                          final isSufficient = walletBalance >= vm.totalAmount;
-                          final isSelected =
-                              vm.selectedPaymentMethod.toLowerCase() == 'wallet';
-
-                          return _buildWalletPaymentTile(
-                            walletBalance: walletBalance,
-                            orderAmount: vm.totalAmount,
-                            isSufficient: isSufficient,
-                            isSelected: isSelected,
-                            onSelect: () => vm.setPaymentMethod('Wallet'),
-                            onAddFunds: () {
-                              Navigator.pushNamed(context, WalletView.routeName)
-                                  .then((_) {
-                                if (context.mounted) {
-                                  context.read<WalletViewModel>().loadWalletData();
-                                }
-                              });
-                            },
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      // 2. UPI Option
-                      _buildPaymentTile(
-                        title: 'UPI',
-                        subtitle: 'Google Pay, PhonePe, Paytm',
-                        icon: Icons.account_balance_rounded,
-                        value: 'UPI',
-                        selectedValue: vm.selectedPaymentMethod,
-                        onChanged: vm.setPaymentMethod,
-                      ),
-                      const SizedBox(height: 10),
-
-                      // 3. Card Option
-                      _buildPaymentTile(
-                        title: 'Card',
-                        subtitle: 'Credit / Debit Card',
-                        icon: Icons.credit_card_rounded,
-                        value: 'Card',
-                        selectedValue: vm.selectedPaymentMethod,
-                        onChanged: vm.setPaymentMethod,
-                      ),
-                      const SizedBox(height: 10),
-
-                      // 4. Cash on Delivery Option
-                      _buildPaymentTile(
-                        title: 'Cash on Delivery',
-                        subtitle: 'Pay when items arrive',
-                        icon: Icons.payments_rounded,
-                        value: 'COD',
-                        selectedValue: vm.selectedPaymentMethod,
-                        onChanged: vm.setPaymentMethod,
-                      ),
-
-                      const SizedBox(height: 24),
-                    ],
-                  ),
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.location_on_rounded,
+                  color: Color(0xFF16A34A),
+                  size: 20,
                 ),
               ),
-
-              // Bottom Checkout Action Bar
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: CooliShadows.elevated,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(24),
-                    topRight: Radius.circular(24),
-                  ),
-                ),
-                child: Row(
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'Total',
-                          style: TextStyle(
-                              fontSize: 12, color: CooliColors.textMuted),
+                    const Text(
+                      'Delivering To',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: CooliColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      vm.deliveryAddressTitle ?? 'Selected Location',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: CooliColors.textDark,
+                      ),
+                    ),
+                    if (vm.deliveryAddressSubtitle != null &&
+                        vm.deliveryAddressSubtitle!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        vm.deliveryAddressSubtitle!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: CooliColors.textMuted,
+                          height: 1.3,
                         ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _currentStep = 1),
+                style: TextButton.styleFrom(
+                  foregroundColor: CooliColors.primary,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Change',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+
+        // Order Items Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Order Summary',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: CooliColors.textDark,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${vm.totalCartItems} items',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF2563EB),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Cart Items List
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: CooliColors.border),
+            boxShadow: CooliShadows.card,
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(14),
+            itemCount: vm.cartItems.length,
+            separatorBuilder: (_, __) => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+            ),
+            itemBuilder: (context, index) {
+              final item = vm.cartItems[index];
+              final imgUrl = item.fullProductImageUrl;
+              final hasNetworkImg = imgUrl != null &&
+                  imgUrl.isNotEmpty &&
+                  (imgUrl.startsWith('http://') ||
+                      imgUrl.startsWith('https://'));
+
+              return Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFF1F5F9)),
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    child: hasNetworkImg
+                        ? CachedNetworkImage(
+                            imageUrl: imgUrl,
+                            fit: BoxFit.contain,
+                            memCacheWidth: 160,
+                            errorWidget: (_, __, ___) => Image.asset(
+                              item.product.fallbackAssetPath,
+                              fit: BoxFit.contain,
+                            ),
+                          )
+                        : Image.asset(
+                            item.product.fallbackAssetPath,
+                            fit: BoxFit.contain,
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          '₹${vm.totalAmount.toStringAsFixed(0)}',
+                          item.productName,
                           style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: CooliColors.primary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: CooliColors.textDark,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.quantity} × ₹${item.unitPrice.toStringAsFixed(0)} / unit',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: CooliColors.textMuted,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: CooliButton(
-                        text: vm.selectedPaymentMethod.toLowerCase() == 'wallet'
-                            ? 'Pay with Wallet'
-                            : 'Place Order',
-                        isLoading: vm.isPlacingOrder,
-                        onTap: () async {
-                          if (!vm.hasDeliveryAddress) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Row(
-                                  children: const [
-                                    Icon(Icons.location_off_rounded,
-                                        color: Colors.white, size: 20),
-                                    SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Please select a delivery address first',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w600),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                backgroundColor: const Color(0xFFDC2626),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12)),
-                                action: SnackBarAction(
-                                  label: 'Add Address',
-                                  textColor: Colors.white,
-                                  onPressed: () =>
-                                      _navigateToAddAddress(vm),
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-
-                          final isWallet =
-                              vm.selectedPaymentMethod.toLowerCase() == 'wallet';
-                          final walletVM = context.read<WalletViewModel>();
-
-                          if (isWallet && walletVM.balance < vm.totalAmount) {
-                            showCooliToast(
-                              context,
-                              message:
-                                  'Insufficient wallet balance (Available: ₹${walletVM.balance.toStringAsFixed(0)}). Please top up or choose another payment method.',
-                              icon: Icons.warning_amber_rounded,
-                              iconColor: CooliColors.danger,
-                            );
-                            return;
-                          }
-
-                          final success = await vm.placeOrder(
-                            paymentMethod: isWallet ? 'wallet' : vm.selectedPaymentMethod,
-                          );
-                          if (success && context.mounted) {
-                            if (isWallet) {
-                              await walletVM.deductFunds(
-                                amount: vm.totalAmount,
-                                title: 'E-Commerce Order Payment',
-                              );
-                            }
-                            if (context.mounted) {
-                              Navigator.pushNamed(
-                                  context, OrderConfirmedView.routeName);
-                            }
-                          }
-                        },
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '₹${item.totalPrice.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: CooliColors.textDark,
                     ),
-                  ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: 18),
+
+        // Price Breakdown Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: CooliColors.border),
+            boxShadow: CooliShadows.card,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Price Details',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: CooliColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Subtotal (${vm.totalCartItems} items)',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: CooliColors.textMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    '₹${vm.subtotal.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: CooliColors.textDark,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Delivery Fee',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: CooliColors.textMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    '₹${vm.deliveryFee.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: CooliColors.textDark,
+                    ),
+                  ),
+                ],
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Total Amount',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: CooliColors.textDark,
+                    ),
+                  ),
+                  Text(
+                    '₹${vm.totalAmount.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: CooliColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentStep(BuildContext context, EcommerceViewModel vm) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Compact recap pill of selected address & item count
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: CooliColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded,
+                  color: Color(0xFF16A34A), size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${vm.totalCartItems} items • ${vm.deliveryAddressTitle ?? 'Delivery Address'}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: CooliColors.textDark,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _currentStep = 2),
+                style: TextButton.styleFrom(
+                  foregroundColor: CooliColors.primary,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Summary',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
+
+        const SizedBox(height: 18),
+
+        // Payment Method Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Payment Method',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: CooliColors.textDark,
+              ),
+            ),
+            Consumer<WalletViewModel>(
+              builder: (context, walletVM, _) {
+                return InkWell(
+                  onTap: () => walletVM.loadWalletData(),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.purple.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.account_balance_wallet_outlined,
+                            size: 13, color: Colors.purple),
+                        const SizedBox(width: 4),
+                        Text(
+                          '₹${walletVM.balance.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.purple,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // 1. Coolie Wallet Payment Option
+        Consumer<WalletViewModel>(
+          builder: (context, walletVM, _) {
+            final walletBalance = walletVM.balance;
+            final isSufficient = walletBalance >= vm.totalAmount;
+            final isSelected =
+                vm.selectedPaymentMethod.toLowerCase() == 'wallet';
+
+            return _buildWalletPaymentTile(
+              walletBalance: walletBalance,
+              orderAmount: vm.totalAmount,
+              isSufficient: isSufficient,
+              isSelected: isSelected,
+              onSelect: () => vm.setPaymentMethod('Wallet'),
+              onAddFunds: () {
+                Navigator.pushNamed(context, WalletView.routeName).then((_) {
+                  if (context.mounted) {
+                    context.read<WalletViewModel>().loadWalletData();
+                  }
+                });
+              },
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+
+        // 2. UPI Option
+        _buildPaymentTile(
+          title: 'UPI',
+          subtitle: 'Google Pay, PhonePe, Paytm',
+          icon: Icons.account_balance_rounded,
+          value: 'UPI',
+          selectedValue: vm.selectedPaymentMethod,
+          onChanged: vm.setPaymentMethod,
+        ),
+        const SizedBox(height: 10),
+
+        // 3. Card Option
+        _buildPaymentTile(
+          title: 'Card',
+          subtitle: 'Credit / Debit Card',
+          icon: Icons.credit_card_rounded,
+          value: 'Card',
+          selectedValue: vm.selectedPaymentMethod,
+          onChanged: vm.setPaymentMethod,
+        ),
+        const SizedBox(height: 10),
+
+        // 4. Cash on Delivery Option
+        _buildPaymentTile(
+          title: 'Cash on Delivery',
+          subtitle: 'Pay when items arrive',
+          icon: Icons.payments_rounded,
+          value: 'COD',
+          selectedValue: vm.selectedPaymentMethod,
+          onChanged: vm.setPaymentMethod,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _currentStep == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentStep > 1) {
+          setState(() => _currentStep -= 1);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: CooliColors.background,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: CooliColors.textDark, size: 20),
+            onPressed: _handleBackNavigation,
+          ),
+          title: Text(
+            _currentStep == 1
+                ? 'Select Address'
+                : (_currentStep == 2 ? 'Order Summary' : 'Payment'),
+            style: const TextStyle(
+              color: CooliColors.textDark,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          centerTitle: true,
+        ),
+        body: Consumer<EcommerceViewModel>(
+          builder: (context, vm, child) {
+            return Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(18.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 3-Step Indicator: Address -> Summary -> Payment
+                        _buildStepIndicator(),
+
+                        const SizedBox(height: 24),
+
+                        if (_currentStep == 1) ...[
+                          // Delivery Address Header
+                          Consumer<AddressViewModel>(
+                            builder: (context, addressVM, child) {
+                              final count = addressVM.addresses.length;
+                              return Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'Delivery Address',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: CooliColors.textDark,
+                                        ),
+                                      ),
+                                      if (count > 0) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.purple
+                                                .withValues(alpha: 0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            '$count saved',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.purple,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          _buildAddressSection(context, vm),
+                        ] else if (_currentStep == 2) ...[
+                          _buildSummaryStep(context, vm),
+                        ] else ...[
+                          _buildPaymentStep(context, vm),
+                        ],
+
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Bottom Checkout Action Bar
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: CooliShadows.elevated,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(24),
+                      topRight: Radius.circular(24),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Row(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Total',
+                              style: TextStyle(
+                                  fontSize: 12, color: CooliColors.textMuted),
+                            ),
+                            Text(
+                              '₹${vm.totalAmount.toStringAsFixed(0)}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: CooliColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: _currentStep == 1
+                              ? CooliButton(
+                                  text: 'Continue to Summary',
+                                  showForwardArrow: true,
+                                  onTap: () {
+                                    if (!vm.hasDeliveryAddress) {
+                                      _showMissingAddressSnackBar(vm);
+                                      return;
+                                    }
+                                    setState(() => _currentStep = 2);
+                                  },
+                                )
+                              : _currentStep == 2
+                                  ? CooliButton(
+                                      text: 'Continue to Payment',
+                                      showForwardArrow: true,
+                                      onTap: () {
+                                        setState(() => _currentStep = 3);
+                                      },
+                                    )
+                                  : CooliButton(
+                                      text: vm.selectedPaymentMethod
+                                                  .toLowerCase() ==
+                                              'wallet'
+                                          ? 'Pay with Wallet'
+                                          : 'Place Order',
+                                      isLoading: vm.isPlacingOrder,
+                                      onTap: () async {
+                                        if (!vm.hasDeliveryAddress) {
+                                          setState(() => _currentStep = 1);
+                                          _showMissingAddressSnackBar(vm);
+                                          return;
+                                        }
+
+                                        final isWallet = vm
+                                                .selectedPaymentMethod
+                                                .toLowerCase() ==
+                                            'wallet';
+                                        final walletVM =
+                                            context.read<WalletViewModel>();
+
+                                        if (isWallet &&
+                                            walletVM.balance < vm.totalAmount) {
+                                          showCooliToast(
+                                            context,
+                                            message:
+                                                'Insufficient wallet balance (Available: ₹${walletVM.balance.toStringAsFixed(0)}). Please top up or choose another payment method.',
+                                            icon: Icons.warning_amber_rounded,
+                                            iconColor: CooliColors.danger,
+                                          );
+                                          return;
+                                        }
+
+                                        final success = await vm.placeOrder(
+                                          paymentMethod: isWallet
+                                              ? 'wallet'
+                                              : vm.selectedPaymentMethod,
+                                        );
+                                        if (success && context.mounted) {
+                                          if (isWallet) {
+                                            await walletVM.deductFunds(
+                                              amount: vm.totalAmount,
+                                              title:
+                                                  'E-Commerce Order Payment',
+                                            );
+                                          }
+                                          if (context.mounted) {
+                                            Navigator.pushNamed(
+                                                context,
+                                                OrderConfirmedView.routeName);
+                                          }
+                                        }
+                                      },
+                                    ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
