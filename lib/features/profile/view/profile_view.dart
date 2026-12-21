@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/features/profile/view_model/profile_view_model.dart';
+import 'package:cooli/features/profile/view/help_support_view.dart';
 import 'package:cooli/features/profile/view/settings_view.dart';
 import 'package:cooli/features/auth/view/login_view.dart';
 import 'package:cooli/services/session_manager.dart';
@@ -260,7 +261,7 @@ class _ProfileViewState extends State<ProfileView> {
                         _buildDivider(),
                         _buildMenuItem(
                           Icons.build_outlined,
-                          'My Bookings',
+                          'My Transport Bookings',
                           const Color(0xFF0D9488),
                           onTap: () {
                             Navigator.push(
@@ -336,8 +337,19 @@ class _ProfileViewState extends State<ProfileView> {
                         // _buildMenuItem(Icons.notifications_none_rounded,
                         //     'Notifications', Colors.amber.shade800),
                         _buildDivider(),
-                        _buildMenuItem(Icons.help_outline_rounded,
-                            'Help & Support', Colors.blueGrey),
+                        _buildMenuItem(
+                          Icons.help_outline_rounded,
+                          'Help & Support',
+                          Colors.blueGrey,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const HelpSupportView(),
+                              ),
+                            );
+                          },
+                        ),
                         _buildDivider(),
                         _buildMenuItem(
                           Icons.settings_outlined,

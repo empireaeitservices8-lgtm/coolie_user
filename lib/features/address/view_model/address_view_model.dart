@@ -58,7 +58,50 @@ class AddressViewModel extends ViewModel {
     notifyListeners();
   }
 
-  Future<void> fetchAddresses({int? userId}) async {
+  List<AddressModel> _enforceSingleDefault(
+    List<AddressModel> list, {
+    int? preferredDefaultId,
+  }) {
+    final defaults = list.where((a) => a.isDefault).toList();
+    if (defaults.length <= 1) return list;
+
+    final int keepId = (preferredDefaultId != null &&
+            defaults.any((a) => a.id == preferredDefaultId))
+        ? preferredDefaultId
+        : defaults.first.id;
+
+    return list
+        .map((a) => a.isDefault && a.id != keepId
+            ? a.copyWith(isDefault: false)
+            : a)
+        .toList();
+  }
+
+  Future<void> _clearOtherDefaults(
+    List<AddressModel> previousDefaults, {
+    int? exceptId,
+  }) async {
+    final toClear = previousDefaults
+        .where((a) => a.isDefault && a.id != exceptId)
+        .toList();
+    if (toClear.isEmpty) return;
+
+    await Future.wait(
+      toClear.map(
+        (addr) => _repo.updateAddress(
+          addressId: addr.id,
+          addressType: addr.addressType,
+          landmark: addr.landmark,
+          isDefault: false,
+        ),
+      ),
+    );
+  }
+
+  Future<void> fetchAddresses({
+    int? userId,
+    int? preferredDefaultId,
+  }) async {
     _isLoading = true;
     notifyListeners();
 
@@ -66,8 +109,11 @@ class AddressViewModel extends ViewModel {
       final targetUserId =
           userId ?? await SessionManager().getLoggedInUserId() ?? 1;
       final list = await _repo.fetchAddresses(userId: targetUserId);
-      _addresses = list;
-      if (_selectedAddress == null && list.isNotEmpty) {
+      _addresses = _enforceSingleDefault(
+        list,
+        preferredDefaultId: preferredDefaultId,
+      );
+      if (_selectedAddress == null && _addresses.isNotEmpty) {
         _selectedAddress = defaultAddress;
       }
     } catch (e) {
@@ -97,6 +143,8 @@ class AddressViewModel extends ViewModel {
 
     try {
       final targetUserId = await SessionManager().getLoggedInUserId() ?? 1;
+      final previousDefaults =
+          _addresses.where((a) => a.isDefault).toList();
       final result = await _repo.createAddress(
         userId: targetUserId,
         addressLine1: addressLine1,
@@ -113,8 +161,17 @@ class AddressViewModel extends ViewModel {
       );
 
       if (result.success) {
+        if (isDefault) {
+          await _clearOtherDefaults(
+            previousDefaults,
+            exceptId: result.address?.id,
+          );
+        }
         // Refresh full address list so all views get updated instantly
-        await fetchAddresses(userId: targetUserId);
+        await fetchAddresses(
+          userId: targetUserId,
+          preferredDefaultId: isDefault ? result.address?.id : null,
+        );
       }
       return result;
     } catch (e) {
@@ -142,6 +199,8 @@ class AddressViewModel extends ViewModel {
 
     try {
       final targetUserId = await SessionManager().getLoggedInUserId() ?? 1;
+      final previousDefaults =
+          _addresses.where((a) => a.isDefault && a.id != addressId).toList();
       final result = await _repo.updateAddress(
         addressId: addressId,
         addressType: addressType,
@@ -150,7 +209,13 @@ class AddressViewModel extends ViewModel {
       );
 
       if (result.success) {
-        await fetchAddresses(userId: targetUserId);
+        if (isDefault) {
+          await _clearOtherDefaults(previousDefaults, exceptId: addressId);
+        }
+        await fetchAddresses(
+          userId: targetUserId,
+          preferredDefaultId: isDefault ? addressId : null,
+        );
         if (_selectedAddress?.id == addressId) {
           try {
             _selectedAddress =

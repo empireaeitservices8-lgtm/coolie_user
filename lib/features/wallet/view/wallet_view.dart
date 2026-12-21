@@ -912,73 +912,29 @@ class _WalletViewState extends State<WalletView> {
   }
 
   Widget _buildActionButtons() {
-    return Row(
-      children: [
-        // Add Money (Primary)
-        Expanded(
-          flex: 3,
-          child: SizedBox(
-            height: 48,
-            child: ElevatedButton.icon(
-              onPressed: () => _openAddMoneySheet(),
-              icon: const Icon(Icons.add_circle_outline_rounded,
-                  color: Colors.white, size: 18),
-              label: const Text(
-                'Add Money',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryBlue,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: ElevatedButton.icon(
+        onPressed: () => _openAddMoneySheet(),
+        icon: const Icon(Icons.add_circle_outline_rounded,
+            color: Colors.white, size: 18),
+        label: const Text(
+          'Add Money',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(width: 10),
-
-        // Transfer / Withdraw
-        Expanded(
-          flex: 2,
-          child: SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                showCooliToast(
-                  context,
-                  message:
-                      'Transfer feature available soon for verified accounts',
-                  icon: Icons.info_outline_rounded,
-                  iconColor: primaryBlue,
-                );
-              },
-              icon: const Icon(Icons.north_east_rounded,
-                  color: CooliColors.textDark, size: 16),
-              label: const Text(
-                'Transfer',
-                style: TextStyle(
-                  color: CooliColors.textDark,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: CooliColors.border),
-                backgroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryBlue,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
-      ],
+      ),
     );
   }
 

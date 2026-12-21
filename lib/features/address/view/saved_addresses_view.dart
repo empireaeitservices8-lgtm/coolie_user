@@ -1063,12 +1063,6 @@ class _EditAddressSheetState extends State<_EditAddressSheet> {
                 TextFormField(
                   controller: _landmarkController,
                   textInputAction: TextInputAction.done,
-                  validator: (val) {
-                    if (val != null && val.trim().length > 100) {
-                      return 'Landmark is too long (max 100 characters)';
-                    }
-                    return null;
-                  },
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,

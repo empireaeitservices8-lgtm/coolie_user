@@ -598,24 +598,34 @@ class EcommerceViewModel extends ViewModel {
   bool _isLoadingOrders = false;
   bool get isLoadingOrders => _isLoadingOrders;
 
-  String _orderFilter = 'All'; // 'All', 'Pending', 'Paid', 'Delivered'
+  String _orderFilter = 'All'; // 'All', 'Pending', 'In Transit', 'Completed'
   String get orderFilter => _orderFilter;
 
   List<OrderModel> get filteredOrders {
     if (_orderFilter == 'Pending') {
-      return _orders
-          .where((o) => o.status.toLowerCase() == 'pending')
-          .toList();
-    } else if (_orderFilter == 'Paid') {
-      return _orders
-          .where((o) => o.paymentStatus.toLowerCase() == 'paid')
-          .toList();
-    } else if (_orderFilter == 'Delivered') {
-      return _orders
-          .where((o) =>
-              o.status.toLowerCase() == 'delivered' ||
-              o.status.toLowerCase() == 'completed')
-          .toList();
+      return _orders.where((o) {
+        final s = o.status.toLowerCase().trim();
+        return s == 'pending' ||
+            s == 'placed' ||
+            s == 'confirmed' ||
+            s == 'processing';
+      }).toList();
+    } else if (_orderFilter == 'In Transit') {
+      return _orders.where((o) {
+        final s = o.status.toLowerCase().trim();
+        return s == 'in_transit' ||
+            s == 'in transit' ||
+            s == 'shipped' ||
+            s == 'dispatched' ||
+            s == 'packed' ||
+            s == 'out_for_delivery' ||
+            s == 'out for delivery';
+      }).toList();
+    } else if (_orderFilter == 'Completed') {
+      return _orders.where((o) {
+        final s = o.status.toLowerCase().trim();
+        return s == 'delivered' || s == 'completed';
+      }).toList();
     }
     return _orders;
   }

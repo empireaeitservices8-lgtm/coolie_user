@@ -463,19 +463,19 @@ class _AddAddressViewState extends State<AddAddressView> {
                   color: CooliColors.textDark,
                 ),
               ),
-              // const SizedBox(height: 10),
-              // Row(
-              //   children: [
-              //     _buildTypeChip('home', 'Home', Icons.home_rounded),
-              //     const SizedBox(width: 10),
-              //     _buildTypeChip('work', 'Work', Icons.work_rounded),
-              //     const SizedBox(width: 10),
-              //     _buildTypeChip(
-              //         'other', 'Other', Icons.location_on_rounded),
-              //   ],
-              // ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _buildTypeChip('home', 'Home', Icons.home_rounded),
+                  const SizedBox(width: 10),
+                  _buildTypeChip('work', 'Work', Icons.work_rounded),
+                  const SizedBox(width: 10),
+                  _buildTypeChip(
+                      'other', 'Other', Icons.location_on_rounded),
+                ],
+              ),
 
-              // const SizedBox(height: 22),
+              const SizedBox(height: 22),
 
               // Main Form Container
               Container(
@@ -511,9 +511,6 @@ class _AddAddressViewState extends State<AddAddressView> {
                         if (text.isEmpty) {
                           return 'Please enter flat, house no. or street address';
                         }
-                        if (text.length < 3) {
-                          return 'Address is too short (min 3 characters)';
-                        }
                         return null;
                       },
                     ),
@@ -526,12 +523,6 @@ class _AddAddressViewState extends State<AddAddressView> {
                       hintText: 'e.g. 4th Block, Koramangala',
                       icon: Icons.signpost_outlined,
                       textInputAction: TextInputAction.next,
-                      validator: (val) {
-                        if (val != null && val.trim().length > 100) {
-                          return 'Area name is too long (max 100 characters)';
-                        }
-                        return null;
-                      },
                     ),
                     const SizedBox(height: 14),
 
@@ -542,12 +533,6 @@ class _AddAddressViewState extends State<AddAddressView> {
                       hintText: 'e.g. Near Metro Station / Opposite Park',
                       icon: Icons.near_me_outlined,
                       textInputAction: TextInputAction.next,
-                      validator: (val) {
-                        if (val != null && val.trim().length > 100) {
-                          return 'Landmark is too long (max 100 characters)';
-                        }
-                        return null;
-                      },
                     ),
                     const SizedBox(height: 14),
 
@@ -566,9 +551,6 @@ class _AddAddressViewState extends State<AddAddressView> {
                               final text = val?.trim() ?? '';
                               if (text.isEmpty) {
                                 return 'Please enter city';
-                              }
-                              if (text.length < 2) {
-                                return 'Min 2 characters';
                               }
                               if (!RegExp(r'^[a-zA-Z\s\.\-]+$')
                                   .hasMatch(text)) {
@@ -590,9 +572,6 @@ class _AddAddressViewState extends State<AddAddressView> {
                               final text = val?.trim() ?? '';
                               if (text.isEmpty) {
                                 return 'Please enter state';
-                              }
-                              if (text.length < 2) {
-                                return 'Min 2 characters';
                               }
                               if (!RegExp(r'^[a-zA-Z\s\.\-]+$')
                                   .hasMatch(text)) {

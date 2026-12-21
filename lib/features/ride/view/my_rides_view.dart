@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:cooli/features/dashboard/model/dashboard_model.dart';
+import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 import 'package:cooli/features/ride/view/ride_booking_view.dart';
+import 'package:cooli/features/ride/view/ride_vehicle_selection_view.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
 
@@ -335,10 +338,24 @@ class _MyRidesViewState extends State<MyRidesView> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               onPressed: () {
+                HomeServiceItem rideService;
+                try {
+                  final services =
+                      context.read<DashboardViewModel>().homeData.services;
+                  rideService = services
+                          .where((s) => s.name.toLowerCase() == 'ride')
+                          .firstOrNull ??
+                      initialHomeServices
+                          .firstWhere((s) => s.name.toLowerCase() == 'ride');
+                } catch (_) {
+                  rideService = initialHomeServices
+                      .firstWhere((s) => s.name.toLowerCase() == 'ride');
+                }
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const RideBookingView(),
+                    builder: (context) =>
+                        RideVehicleSelectionView(service: rideService),
                   ),
                 );
               },

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/blackbuck_load_details_view.dart';
-import 'package:cooli/features/services/view/blackbuck_loads_view.dart';
+import 'package:cooli/features/services/view/blackbuck_vehicle_selection_view.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
@@ -368,11 +368,9 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               onPressed: () {
-                Navigator.push(
+                Navigator.pushNamed(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const BlackbuckLoadsView(),
-                  ),
+                  BlackbuckVehicleSelectionView.routeName,
                 );
               },
             ),

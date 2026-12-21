@@ -545,51 +545,51 @@ class _MyOrdersViewState extends State<MyOrdersView> {
               child: Column(
                 children: [
                   // Filter Chips Bar
-                  // Container(
-                  //   width: double.infinity,
-                  //   color: Colors.white,
-                  //   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  //   child: SingleChildScrollView(
-                  //     scrollDirection: Axis.horizontal,
-                  //     child: Row(
-                  //       children: ['All', 'Pending', 'Paid', 'Delivered']
-                  //           .map((filter) {
-                  //         final isSelected = _activeFilter == filter;
-                  //         return Padding(
-                  //           padding: const EdgeInsets.only(right: 8),
-                  //           child: InkWell(
-                  //             borderRadius: BorderRadius.circular(20),
-                  //             onTap: () {
-                  //               context
-                  //                   .read<EcommerceViewModel>()
-                  //                   .setOrderFilter(filter);
-                  //             },
-                  //             child: Container(
-                  //               padding: const EdgeInsets.symmetric(
-                  //                   horizontal: 14, vertical: 7),
-                  //               decoration: BoxDecoration(
-                  //                 color: isSelected
-                  //                     ? CooliColors.ecommerceOrange
-                  //                     : CooliColors.surfaceAlt,
-                  //                 borderRadius: BorderRadius.circular(20),
-                  //               ),
-                  //               child: Text(
-                  //                 filter,
-                  //                 style: TextStyle(
-                  //                   fontSize: 12,
-                  //                   fontWeight: FontWeight.w700,
-                  //                   color: isSelected
-                  //                       ? Colors.white
-                  //                       : CooliColors.textMuted,
-                  //                 ),
-                  //               ),
-                  //             ),
-                  //           ),
-                  //         );
-                  //       }).toList(),
-                  //     ),
-                  //   ),
-                  // ),
+                  Container(
+                    width: double.infinity,
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: ['All', 'Pending', 'In Transit', 'Completed']
+                            .map((filter) {
+                          final isSelected = _activeFilter == filter;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () {
+                                context
+                                    .read<EcommerceViewModel>()
+                                    .setOrderFilter(filter);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? CooliColors.ecommerceOrange
+                                      : CooliColors.surfaceAlt,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  filter,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : CooliColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
                   const Divider(height: 1, color: CooliColors.border),
 
                   // Orders List

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cooli/features/porter/view/book_porter_view.dart';
+import 'package:cooli/features/dashboard/model/dashboard_model.dart';
+import 'package:cooli/features/dashboard/view/service_sub_categories_view.dart';
+import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
 import 'package:cooli/features/porter/view/track_porter_view.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/utils/cooli_theme.dart';
@@ -189,7 +191,7 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
           onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text(
-          'My Porter Bookings',
+          'My Consignment Bookings',
           style: TextStyle(
             color: CooliColors.textDark,
             fontSize: 18,
@@ -947,10 +949,29 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.pushNamed(context, BookPorterView.routeName);
+                HomeServiceItem goodsService;
+                try {
+                  final services =
+                      context.read<DashboardViewModel>().homeData.services;
+                  goodsService = services
+                          .where((s) => s.name.toLowerCase() == 'goods')
+                          .firstOrNull ??
+                      initialHomeServices
+                          .firstWhere((s) => s.name.toLowerCase() == 'goods');
+                } catch (_) {
+                  goodsService = initialHomeServices
+                      .firstWhere((s) => s.name.toLowerCase() == 'goods');
+                }
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ServiceSubCategoriesView(service: goodsService),
+                  ),
+                );
               },
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Book Porter Now'),
+              label: const Text('Book Consignment Now'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: CooliColors.primary,
                 foregroundColor: Colors.white,
@@ -1094,11 +1115,13 @@ class _PorterBookingsShimmerListState extends State<_PorterBookingsShimmerList>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _shimmerBox(width: double.infinity, height: 13, radius: 6),
+                      _shimmerBox(
+                          width: double.infinity, height: 13, radius: 6),
                       const SizedBox(height: 5),
                       _shimmerBox(width: 140, height: 10, radius: 5),
                       const SizedBox(height: 14),
-                      _shimmerBox(width: double.infinity, height: 13, radius: 6),
+                      _shimmerBox(
+                          width: double.infinity, height: 13, radius: 6),
                       const SizedBox(height: 5),
                       _shimmerBox(width: 120, height: 10, radius: 5),
                     ],

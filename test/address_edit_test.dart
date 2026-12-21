@@ -220,4 +220,80 @@ void main() {
       expect(find.text('DEFAULT'), findsNothing);
     });
   });
+
+  group('AddressViewModel single default enforcement', () {
+    test('setting another address as default clears previous default',
+        () async {
+      final fakeRepo = _FakeAddressRepo([
+        const AddressModel(
+          id: 1,
+          user: 1,
+          addressType: 'home',
+          addressLine1: 'First Address',
+          landmark: 'Near Park',
+          city: 'Kochi',
+          state: 'Kerala',
+          postalCode: '682016',
+          isDefault: true,
+        ),
+        const AddressModel(
+          id: 2,
+          user: 1,
+          addressType: 'office',
+          addressLine1: 'Second Address',
+          landmark: 'Infopark',
+          city: 'Kochi',
+          state: 'Kerala',
+          postalCode: '682042',
+          isDefault: false,
+        ),
+      ]);
+      final vm = AddressViewModel(repo: fakeRepo);
+      await vm.fetchAddresses();
+
+      final result = await vm.updateAddress(
+        addressId: 2,
+        addressType: 'office',
+        landmark: 'Infopark',
+        isDefault: true,
+      );
+
+      expect(result.success, isTrue);
+      final defaults = vm.addresses.where((a) => a.isDefault).toList();
+      expect(defaults.length, 1);
+      expect(defaults.first.id, 2);
+      expect(vm.addresses.firstWhere((a) => a.id == 1).isDefault, isFalse);
+    });
+
+    test('fetchAddresses normalizes multiple server defaults to one', () async {
+      final fakeRepo = _FakeAddressRepo([
+        const AddressModel(
+          id: 1,
+          user: 1,
+          addressType: 'home',
+          addressLine1: 'First Address',
+          city: 'Kochi',
+          state: 'Kerala',
+          postalCode: '682016',
+          isDefault: true,
+        ),
+        const AddressModel(
+          id: 2,
+          user: 1,
+          addressType: 'office',
+          addressLine1: 'Second Address',
+          city: 'Kochi',
+          state: 'Kerala',
+          postalCode: '682042',
+          isDefault: true,
+        ),
+      ]);
+      final vm = AddressViewModel(repo: fakeRepo);
+      await vm.fetchAddresses(preferredDefaultId: 2);
+
+      final defaults = vm.addresses.where((a) => a.isDefault).toList();
+      expect(defaults.length, 1);
+      expect(defaults.first.id, 2);
+    });
+  });
 }
