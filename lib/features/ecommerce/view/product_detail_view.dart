@@ -78,34 +78,33 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           ),
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _isFavorite = !_isFavorite;
-                          });
-                        },
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: CooliColors.surfaceAlt,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            _isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 20,
-                            color: _isFavorite
-                                ? Colors.redAccent
-                                : CooliColors.textDark,
-                          ),
-                        ),
-                      ),
+                      // GestureDetector(
+                      //   onTap: () {
+                      //     setState(() {
+                      //       _isFavorite = !_isFavorite;
+                      //     });
+                      //   },
+                      //   child: Container(
+                      //     width: 40,
+                      //     height: 40,
+                      //     decoration: BoxDecoration(
+                      //       color: CooliColors.surfaceAlt,
+                      //       borderRadius: BorderRadius.circular(12),
+                      //     ),
+                      //     child: Icon(
+                      //       _isFavorite
+                      //           ? Icons.favorite_rounded
+                      //           : Icons.favorite_border_rounded,
+                      //       size: 20,
+                      //       color: _isFavorite
+                      //           ? Colors.redAccent
+                      //           : CooliColors.textDark,
+                      //     ),
+                      //   ),
+                      // ),
                     ],
                   ),
                 ),
-
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 20.0),

@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
-import 'package:cooli/features/porter/view/track_porter_view.dart';
 import 'package:cooli/features/porter/view/my_porter_bookings_view.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
@@ -39,7 +39,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   final TextEditingController _itemCountCtrl = TextEditingController(text: '1');
   final TextEditingController _specialInstructionsCtrl =
       TextEditingController();
-  bool _loadingRequired = true;
+  bool _loadingRequired = false;
   bool _unloadingRequired = false;
 
   static const String _defaultDialCode = '+91';
@@ -565,19 +565,19 @@ class _BookPorterViewState extends State<BookPorterView> {
           ),
         ),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.receipt_long_rounded,
-              color: Color(0xFF4F46E5),
-              size: 22,
-            ),
-            tooltip: 'My Bookings',
-            onPressed: () {
-              Navigator.pushNamed(context, MyPorterBookingsView.routeName);
-            },
-          ),
-        ],
+        // actions: [
+        //   IconButton(
+        //     icon: const Icon(
+        //       Icons.receipt_long_rounded,
+        //       color: Color(0xFF4F46E5),
+        //       size: 22,
+        //     ),
+        //     tooltip: 'My Bookings',
+        //     onPressed: () {
+        //       Navigator.pushNamed(context, MyPorterBookingsView.routeName);
+        //     },
+        //   ),
+        // ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(color: const Color(0xFFF1F5F9), height: 1),
@@ -1295,15 +1295,14 @@ class _BookPorterViewState extends State<BookPorterView> {
                             iconColor: const Color(0xFF059669),
                             iconBg: const Color(0xFFD1FAE5),
                             title: 'Helper Requirements',
-                            subtitle: '',
+                            subtitle: 'Optional',
                             children: [
                               Row(
                                 children: [
                                   Expanded(
                                     child: GestureDetector(
                                       onTap: () => setSheetState(() {
-                                        _loadingRequired = true;
-                                        _unloadingRequired = false;
+                                        _loadingRequired = !_loadingRequired;
                                       }),
                                       child: AnimatedContainer(
                                         duration:
@@ -1358,7 +1357,7 @@ class _BookPorterViewState extends State<BookPorterView> {
                                             const SizedBox(height: 2),
                                             Text(
                                               _loadingRequired
-                                                  ? 'Required ✓'
+                                                  ? 'Selected ✓'
                                                   : 'Tap to select',
                                               style: TextStyle(
                                                 fontSize: 10,
@@ -1377,8 +1376,8 @@ class _BookPorterViewState extends State<BookPorterView> {
                                   Expanded(
                                     child: GestureDetector(
                                       onTap: () => setSheetState(() {
-                                        _unloadingRequired = true;
-                                        _loadingRequired = false;
+                                        _unloadingRequired =
+                                            !_unloadingRequired;
                                       }),
                                       child: AnimatedContainer(
                                         duration:
@@ -1434,7 +1433,7 @@ class _BookPorterViewState extends State<BookPorterView> {
                                             const SizedBox(height: 2),
                                             Text(
                                               _unloadingRequired
-                                                  ? 'Required ✓'
+                                                  ? 'Selected ✓'
                                                   : 'Tap to select',
                                               style: TextStyle(
                                                 fontSize: 10,
@@ -1693,37 +1692,18 @@ class _BookPorterViewState extends State<BookPorterView> {
     Navigator.pop(context);
 
     if (result != null && result.isNotEmpty) {
-      // Server may nest booking under 'booking' key
-      Map<String, dynamic> bookingData =
-          result['booking'] is Map<String, dynamic>
-              ? result['booking'] as Map<String, dynamic>
-              : result;
-
-      // Ensure estimated_fare and distance_km are always present for the
-      // tracking page — fall back to the locally-computed values if the
-      // server response omits them.
-      final localFare = vm.estimatedFare ??
-          (vm.selectedVehicle != null
-              ? vm.selectedVehicle!.basePrice +
-                  ((vm.distanceKm > 0 ? vm.distanceKm : 5.0) *
-                      vm.selectedVehicle!.perKmRate)
-              : 350.0);
-      if (bookingData['estimated_fare'] == null ||
-          bookingData['estimated_fare'] == 0) {
-        bookingData = Map<String, dynamic>.from(bookingData)
-          ..['estimated_fare'] = localFare;
-      }
-      if (bookingData['distance_km'] == null ||
-          bookingData['distance_km'] == 0) {
-        bookingData = Map<String, dynamic>.from(bookingData)
-          ..['distance_km'] = vm.distanceKm > 0 ? vm.distanceKm : 5.0;
-      }
-
-      // Navigate to TrackPorterView passing booking via route arguments
-      Navigator.pushNamed(
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Booking confirmed successfully!'),
+          backgroundColor: Color(0xFF10B981),
+          behavior: SnackBarBehavior.fixed,
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(
         context,
-        TrackPorterView.routeName,
-        arguments: bookingData,
+        MainNavigationView.routeName,
+        (route) => false,
       );
     } else {
       final errorMsg = vm.bookingError?.isNotEmpty == true

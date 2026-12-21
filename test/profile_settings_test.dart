@@ -152,14 +152,16 @@ void main() {
     expect(find.text('Login Screen'), findsOneWidget);
   });
 
-  testWidgets('EditProfileView allows editing only email', (tester) async {
+  testWidgets('EditProfileView allows editing email and profile photo',
+      (tester) async {
     final repo = _FakeProfileRepo();
     await tester.pumpWidget(
       buildTestApp(home: const EditProfileView(), profileRepo: repo),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Change Profile Photo'), findsNothing);
+    expect(find.byIcon(Icons.camera_alt_rounded), findsOneWidget);
+    expect(find.text('Add Photo'), findsOneWidget);
 
     final textFields =
         tester.widgetList<TextField>(find.byType(TextField)).toList();

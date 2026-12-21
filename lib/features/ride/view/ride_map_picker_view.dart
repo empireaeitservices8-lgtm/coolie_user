@@ -77,7 +77,6 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   int _searchRequestId = 0;
   List<LocationResult> _searchResults = [];
   List<LatLng> _routePoints = [];
-  String _routeEstimate = '';
 
   // Default coordinate: Kochi fallback (Current Location)
   static const LatLng _defaultCurrentLocation = LatLng(9.9816, 76.2763);
@@ -91,7 +90,6 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       if (_routePoints.isNotEmpty && mounted) {
         setState(() {
           _routePoints = [];
-          _routeEstimate = '';
         });
       }
       return;
@@ -101,12 +99,6 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     if (mounted) {
       setState(() {
         _routePoints = RideLocationService.generateRoadGridPoints(start, end);
-        _routeEstimate = RideLocationService.calculateRideEstimate(
-          lat1: _pickupLat,
-          lon1: _pickupLng,
-          lat2: _dropLat,
-          lon2: _dropLng,
-        );
       });
     }
   }
@@ -616,10 +608,18 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   }
 
   void _resetToCurrentLocation() async {
-    final prevTitle = _pickupTitle;
+    final selectingPickup = _isSelectingPickup || widget.singleLocationOnly;
+    final prevTitle = selectingPickup ? _pickupTitle : _dropTitle;
+    final prevHasLocation =
+        selectingPickup ? _hasPickupLocation : _hasDropLocation;
+
     setState(() {
       _isLoadingAddress = true;
-      _pickupTitle = 'Locating current spot...';
+      if (selectingPickup) {
+        _pickupTitle = 'Locating current spot...';
+      } else {
+        _dropTitle = 'Locating current spot...';
+      }
     });
 
     final clientLoc = await _locationService.getCurrentClientLocation();
@@ -628,9 +628,14 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     if (clientLoc == null) {
       setState(() {
         _isLoadingAddress = false;
-        _pickupTitle = prevTitle == 'Locating current spot...' ? '' : prevTitle;
-        if (_pickupTitle.isEmpty) {
-          _hasPickupLocation = false;
+        if (selectingPickup) {
+          _pickupTitle =
+              prevTitle == 'Locating current spot...' ? '' : prevTitle;
+          _hasPickupLocation =
+              _pickupTitle.isEmpty ? false : prevHasLocation;
+        } else {
+          _dropTitle = prevTitle == 'Locating current spot...' ? '' : prevTitle;
+          _hasDropLocation = _dropTitle.isEmpty ? false : prevHasLocation;
         }
       });
       _showLocationError(
@@ -644,18 +649,28 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
 
     setState(() {
       _isLoadingAddress = false;
-      _isSelectingPickup = true;
-      _hasPickupLocation = true;
-      _pickupLat = target.latitude;
-      _pickupLng = target.longitude;
-      _pickupTitle = title;
-      _pickupSubtitle = sub;
+      if (selectingPickup) {
+        _isSelectingPickup = true;
+        _hasPickupLocation = true;
+        _pickupLat = target.latitude;
+        _pickupLng = target.longitude;
+        _pickupTitle = title;
+        _pickupSubtitle = sub;
+      } else {
+        _isSelectingPickup = false;
+        _hasDropLocation = true;
+        _dropLat = target.latitude;
+        _dropLng = target.longitude;
+        _dropTitle = title;
+        _dropSubtitle = sub;
+      }
       _isSearching = false;
       _searchController.clear();
     });
 
     _updateRoadRoute();
 
+    _ignoreNextCameraIdle = true;
     _mapController?.animateCamera(
       CameraUpdate.newLatLngZoom(target, 15.5),
     );
@@ -819,13 +834,6 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     final pickupColor = const Color(0xFF10B981);
     final dropColor = const Color(0xFFEF4444);
     final activeColor = _isSelectingPickup ? pickupColor : dropColor;
-
-    final routeEstimate = RideLocationService.calculateRideEstimate(
-      lat1: _pickupLat,
-      lon1: _pickupLng,
-      lat2: _dropLat,
-      lon2: _dropLng,
-    );
 
     final initialTarget = LatLng(
       _isSelectingPickup ? _pickupLat : _dropLat,
@@ -1408,10 +1416,10 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
           // 4. Floating Map Action Buttons (Locate Me, Zoom In/Out)
           Positioned(
             right: 16,
-            bottom: 245,
+            bottom: 120 + MediaQuery.of(context).padding.bottom,
             child: Column(
               children: [
-                // Locate Me Button (Sets Pickup to Current Location)
+                // Locate Me Button (Sets Active Spot — Pickup or Drop — to Current Location)
                 GestureDetector(
                   onTap: _resetToCurrentLocation,
                   child: Container(
@@ -1521,204 +1529,6 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-
-                    if (!widget.singleLocationOnly) ...[
-                      // Route Distance & Duration Header Pill
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.alt_route_rounded,
-                                color: primaryBlue,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Selected Ride Route',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(14),
-                              border:
-                                  Border.all(color: const Color(0xFFBFDBFE)),
-                            ),
-                            child: Text(
-                              _routeEstimate.isNotEmpty
-                                  ? _routeEstimate
-                                  : routeEstimate,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: primaryBlue,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-
-                    // Pickup Details Row
-                    GestureDetector(
-                      onTap: () => _toggleMode(true),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _isSelectingPickup
-                              ? const Color(0xFFF0FDF4)
-                              : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: _isSelectingPickup
-                                ? const Color(0xFF86EFAC)
-                                : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: pickupColor.withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(Icons.my_location_rounded,
-                                  color: pickupColor, size: 16),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.singleLocationOnly
-                                        ? 'SELECTED PICKUP LOCATION'
-                                        : 'PICKUP SPOT (CURRENT LOCATION)',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF059669),
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                  Text(
-                                    _pickupTitle,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  if (_pickupSubtitle.isNotEmpty)
-                                    Text(
-                                      _pickupSubtitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF64748B)),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            if (_isSelectingPickup)
-                              const Icon(Icons.edit_location_rounded,
-                                  color: Color(0xFF10B981), size: 18),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    if (!widget.singleLocationOnly) ...[
-                      const SizedBox(height: 8),
-
-                      // Drop-off Details Row
-                      GestureDetector(
-                        onTap: () => _toggleMode(false),
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: !_isSelectingPickup
-                                ? const Color(0xFFFEF2F2)
-                                : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: !_isSelectingPickup
-                                  ? const Color(0xFFFCA5A5)
-                                  : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: dropColor.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.location_on_rounded,
-                                    color: dropColor, size: 16),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'DROP-OFF DESTINATION',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFFDC2626),
-                                        letterSpacing: 0.3,
-                                      ),
-                                    ),
-                                    Text(
-                                      _dropTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                    if (_dropSubtitle.isNotEmpty)
-                                      Text(
-                                        _dropSubtitle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF64748B)),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (!_isSelectingPickup)
-                                const Icon(Icons.edit_location_rounded,
-                                    color: Color(0xFFEF4444), size: 18),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-
                     const SizedBox(height: 14),
 
                     // Confirm CTA Button

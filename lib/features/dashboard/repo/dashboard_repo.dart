@@ -68,7 +68,8 @@ class DashboardRepo {
   }
 
   /// Fetch Live Recent Activities from All Service APIs
-  Future<List<RecentActivityItem>> fetchRecentActivities({int userId = 1}) async {
+  Future<List<RecentActivityItem>> fetchRecentActivities(
+      {int userId = 1}) async {
     final List<RecentActivityItem> activities = [];
 
     // 1. E-Commerce Orders: GET /orders/list/?user_id=1
@@ -88,7 +89,8 @@ class DashboardRepo {
                 : 'Today',
             icon: Icons.inventory_2_rounded,
             iconColor: const Color(0xFFFF6B00),
-            amount: double.tryParse(item['total_amount']?.toString() ?? '') ?? 2050.0,
+            amount: double.tryParse(item['total_amount']?.toString() ?? '') ??
+                2050.0,
           ));
         }
       }
@@ -104,7 +106,8 @@ class DashboardRepo {
       );
       if (res.data is List) {
         for (final item in (res.data as List).take(1)) {
-          final loadId = item['load_details']?['load_id']?.toString() ?? 'LOAD-001';
+          final loadId =
+              item['load_details']?['load_id']?.toString() ?? 'LOAD-001';
           activities.add(RecentActivityItem(
             id: item['id']?.toString() ?? 'CL-001',
             title: 'Freight Load #$loadId',
@@ -136,7 +139,8 @@ class DashboardRepo {
             time: 'Yesterday',
             icon: Icons.directions_car_filled_rounded,
             iconColor: const Color(0xFF16A34A),
-            amount: double.tryParse(item['estimated_fare']?.toString() ?? '') ?? 250.0,
+            amount: double.tryParse(item['estimated_fare']?.toString() ?? '') ??
+                250.0,
           ));
         }
       }
@@ -149,12 +153,13 @@ class DashboardRepo {
     }
     return getRecentActivities();
   }
+
   List<ServiceCategory> getServiceCategories() {
     return const [
       ServiceCategory(
         id: 'ecommerce',
         title: 'E-Commerce',
-        subtitle: 'Sand & Bricks',
+        subtitle: 'Buy building materials',
         icon: Icons.view_in_ar_rounded,
         color: Color(0xFFFF6B00),
         bgColor: Color(0xFFFFF3EB),

@@ -128,6 +128,14 @@ class SessionManager {
       if (user.address != null && user.address!.isNotEmpty) {
         await sp.setString(sp_keys.keyUserAddress, user.address!);
       }
+      if (user.profilePhoto != null) {
+        final photo = user.profilePhoto!.trim();
+        if (photo.isNotEmpty) {
+          await sp.setString(sp_keys.keyUserProfilePhoto, photo);
+        } else {
+          await sp.remove(sp_keys.keyUserProfilePhoto);
+        }
+      }
 
       // Automatically sync Authorization header to Dio
       await WebAPIService().initTokenToHeader();
@@ -157,6 +165,7 @@ class SessionManager {
       final phone = sp.getString(sp_keys.keyUseMobile);
       final email = sp.getString(sp_keys.keyEmail);
       final address = sp.getString(sp_keys.keyUserAddress);
+      final profilePhoto = sp.getString(sp_keys.keyUserProfilePhoto);
       final token = sp.getString(sp_keys.keyToken);
 
       final hasValidName = name != null &&
@@ -175,6 +184,7 @@ class SessionManager {
           email: email ?? '',
           phoneNumber: phone ?? '',
           address: address,
+          profilePhoto: profilePhoto,
           token: token,
         );
       }
@@ -275,6 +285,7 @@ class SessionManager {
       await sp.remove(sp_keys.keyUseMobile);
       await sp.remove(sp_keys.keyEmail);
       await sp.remove(sp_keys.keyUserAddress);
+      await sp.remove(sp_keys.keyUserProfilePhoto);
       await sp.remove(sp_keys.keyWalletBalance);
       await sp.remove(sp_keys.keyWalletTransactions);
       for (final key in sp.getKeys().toList()) {

@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:cooli/helpers/url_helpers.dart';
+
 class UserModel {
   final String id;
   final String fullName;
@@ -136,11 +139,27 @@ class UserModel {
         json['address_line1'],
         json['address'],
       ], allowUser: true),
-      profilePhoto: pickFirstNonEmpty([
-        profileMap?['profile_photo'],
-        userMap['profile_photo'],
-        json['profile_photo'],
-      ], allowUser: true),
+      profilePhoto: () {
+        final raw = pickFirstNonEmpty([
+          profileMap?['profile_pic'],
+          profileMap?['profile_photo'],
+          userMap['profile_pic'],
+          userMap['profile_photo'],
+          json['profile_pic'],
+          json['profile_photo'],
+        ], allowUser: true);
+        if (raw == null || raw.toLowerCase() == 'null') return null;
+        if (raw.startsWith('http://') || raw.startsWith('https://')) {
+          return raw;
+        }
+        if (File(raw).existsSync()) {
+          return raw;
+        }
+        final baseUri = Uri.parse(UrlHelpers.baseURL);
+        final origin =
+            '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}';
+        return raw.startsWith('/') ? '$origin$raw' : '$origin/$raw';
+      }(),
       isVerified: userMap['is_verified'] == true || json['is_verified'] == true,
       token: extractTokenFromMap(json) ??
           extractTokenFromMap(userMap) ??

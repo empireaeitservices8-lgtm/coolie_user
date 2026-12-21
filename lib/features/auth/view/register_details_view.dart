@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
@@ -6,6 +7,7 @@ import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
 import 'package:cooli/features/profile/view_model/profile_view_model.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
+import 'package:cooli/widgets/profile_photo_picker.dart';
 
 class RegisterDetailsView extends StatefulWidget {
   static const String routeName = '/register-details';
@@ -31,6 +33,8 @@ class _RegisterDetailsViewState extends State<RegisterDetailsView> {
   final FocusNode _nameFocus = FocusNode();
   final FocusNode _addressFocus = FocusNode();
   final FocusNode _emailFocus = FocusNode();
+
+  String? _selectedPhotoPath;
 
   @override
   void initState() {
@@ -182,6 +186,116 @@ class _RegisterDetailsViewState extends State<RegisterDetailsView> {
     );
   }
 
+  Future<void> _pickProfilePhoto() async {
+    final result = await pickProfilePhoto(
+      context,
+      showRemove: _selectedPhotoPath != null && _selectedPhotoPath!.isNotEmpty,
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _selectedPhotoPath = result.isEmpty ? null : result;
+    });
+  }
+
+  Widget _buildProfilePhotoField() {
+    final hasPhoto = _selectedPhotoPath != null &&
+        _selectedPhotoPath!.isNotEmpty &&
+        File(_selectedPhotoPath!).existsSync();
+
+    return Center(
+      child: GestureDetector(
+        onTap: _pickProfilePhoto,
+        child: Column(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFF1F5F9),
+                    border: Border.all(
+                      color: hasPhoto
+                          ? const Color(0xFF2563EB)
+                          : const Color(0xFFCBD5E1),
+                      width: 2.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: hasPhoto
+                        ? Image.file(
+                            File(_selectedPhotoPath!),
+                            fit: BoxFit.cover,
+                            width: 96,
+                            height: 96,
+                          )
+                        : const Icon(
+                            Icons.person_rounded,
+                            size: 46,
+                            color: Color(0xFF94A3B8),
+                          ),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              const Color(0xFF2563EB).withValues(alpha: 0.3),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasPhoto ? 'Change Profile Photo' : 'Add Profile Photo',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF2563EB),
+              ),
+            ),
+            const Text(
+              'Optional',
+              style: TextStyle(
+                fontSize: 11,
+                color: Color(0xFF94A3B8),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _handleRegister() async {
     final name = _nameController.text.trim();
     final address = _addressController.text.trim();
@@ -223,6 +337,7 @@ class _RegisterDetailsViewState extends State<RegisterDetailsView> {
       mobileNumber: args.phoneNumber,
       email: email,
       address: address,
+      profilePhoto: _selectedPhotoPath,
     );
 
     final res = await _viewModel.register(request: request);
@@ -406,6 +521,11 @@ class _RegisterDetailsViewState extends State<RegisterDetailsView> {
                           ],
                         ),
                       ),
+
+                      const SizedBox(height: 20),
+
+                      // Profile Photo Picker Field
+                      _buildProfilePhotoField(),
 
                       const SizedBox(height: 20),
 

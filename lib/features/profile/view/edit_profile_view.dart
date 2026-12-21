@@ -5,6 +5,7 @@ import 'package:cooli/features/profile/view_model/profile_view_model.dart';
 import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
+import 'package:cooli/widgets/profile_photo_picker.dart';
 
 class EditProfileView extends StatefulWidget {
   static const String routeName = '/edit-profile';
@@ -54,6 +55,16 @@ class _EditProfileViewState extends State<EditProfileView> {
     _addressController.dispose();
     _emailFocusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _changeProfilePhoto() async {
+    final hasPhoto =
+        _selectedImagePath != null && _selectedImagePath!.trim().isNotEmpty;
+    final result = await pickProfilePhoto(context, showRemove: hasPhoto);
+    if (!mounted || result == null) return;
+    setState(() {
+      _selectedImagePath = result;
+    });
   }
 
   Future<void> _handleSave() async {
@@ -109,7 +120,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         if (success) {
           showCooliToast(
             context,
-            message: 'Email updated successfully',
+            message: 'Profile updated successfully',
             icon: Icons.check_circle_rounded,
             iconColor: CooliColors.success,
           );
@@ -170,30 +181,83 @@ class _EditProfileViewState extends State<EditProfileView> {
             key: _formKey,
             child: Column(
               children: [
-                // 1. Read-only Avatar Section
+                // 1. Interactive Avatar Section
                 Center(
-                  child: Container(
-                    width: 104,
-                    height: 104,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: CooliColors.primaryGradient,
-                      boxShadow: [
-                        BoxShadow(
-                          color: CooliColors.primary.withValues(alpha: 0.25),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
+                  child: GestureDetector(
+                    onTap: _isSaving ? null : _changeProfilePhoto,
+                    child: Column(
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 104,
+                              height: 104,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: CooliColors.primaryGradient,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: CooliColors.primary
+                                        .withValues(alpha: 0.25),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                                border: Border.all(
+                                    color: Colors.white, width: 3.5),
+                              ),
+                              child: ClipOval(
+                                child: _buildAvatarImage(initials),
+                              ),
+                            ),
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: CooliColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: Colors.white, width: 2.5),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: CooliColors.primary
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          (_selectedImagePath != null &&
+                                  _selectedImagePath!.trim().isNotEmpty)
+                              ? 'Change Photo'
+                              : 'Add Photo',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: CooliColors.primary,
+                          ),
                         ),
                       ],
-                      border: Border.all(color: Colors.white, width: 3.5),
-                    ),
-                    child: ClipOval(
-                      child: _buildAvatarImage(initials),
                     ),
                   ),
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
 
                 // Container(
                 //   padding:
@@ -384,34 +448,31 @@ class _EditProfileViewState extends State<EditProfileView> {
   }
 
   Widget _buildAvatarImage(String initials) {
-    if (_selectedImagePath != null && _selectedImagePath!.isNotEmpty) {
-      if (File(_selectedImagePath!).existsSync()) {
+    final photo = _selectedImagePath?.trim();
+    if (photo != null && photo.isNotEmpty) {
+      if (File(photo).existsSync()) {
         return Image.file(
-          File(_selectedImagePath!),
+          File(photo),
           fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildFallbackAssetAvatar(),
         );
       }
-      if (_selectedImagePath!.startsWith('http')) {
+      if (photo.startsWith('http')) {
         return Image.network(
-          _selectedImagePath!,
+          photo,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildInitialsAvatar(initials),
+          errorBuilder: (_, __, ___) => _buildFallbackAssetAvatar(),
         );
       }
     }
-    return _buildInitialsAvatar(initials);
+    return _buildFallbackAssetAvatar();
   }
 
-  Widget _buildInitialsAvatar(String initials) {
-    return Center(
-      child: Text(
-        initials,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 38,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+  Widget _buildFallbackAssetAvatar() {
+    return Image.asset(
+      'assets/images/propic.jpg',
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.high,
     );
   }
 

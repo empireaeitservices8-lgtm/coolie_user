@@ -843,30 +843,7 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
   }
 
   Widget _buildLoadingState() {
-    return ListView.separated(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      itemCount: 4,
-      separatorBuilder: (_, __) => const SizedBox(height: 14),
-      itemBuilder: (_, __) => Container(
-        height: 180,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFF1F5F9)),
-        ),
-        child: const Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              valueColor: AlwaysStoppedAnimation<Color>(CooliColors.primary),
-            ),
-          ),
-        ),
-      ),
-    );
+    return const _PorterBookingsShimmerList();
   }
 
   Widget _buildErrorState(PorterViewModel vm) {
@@ -987,6 +964,198 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PorterBookingsShimmerList extends StatefulWidget {
+  const _PorterBookingsShimmerList();
+
+  @override
+  State<_PorterBookingsShimmerList> createState() =>
+      _PorterBookingsShimmerListState();
+}
+
+class _PorterBookingsShimmerListState extends State<_PorterBookingsShimmerList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1300),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final slide = _controller.value * 2.0 - 0.5;
+        final gradient = LinearGradient(
+          begin: Alignment(slide - 1.0, 0),
+          end: Alignment(slide + 1.0, 0),
+          colors: const [
+            Color(0xFFE2E8F0),
+            Color(0xFFF1F5F9),
+            Color(0xFFE2E8F0),
+          ],
+          stops: const [0.1, 0.5, 0.9],
+        );
+
+        return ListView.separated(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          itemCount: 4,
+          separatorBuilder: (_, __) => const SizedBox(height: 14),
+          itemBuilder: (_, __) => _buildShimmerCard(gradient),
+        );
+      },
+    );
+  }
+
+  Widget _buildShimmerCard(LinearGradient gradient) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (bounds) => gradient.createShader(bounds),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header row: icon, ID/vehicle + date, status pill
+            Row(
+              children: [
+                _shimmerBox(width: 34, height: 34, radius: 10),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _shimmerBox(width: 96, height: 14, radius: 6),
+                          const SizedBox(width: 6),
+                          _shimmerBox(width: 56, height: 14, radius: 6),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      _shimmerBox(width: 120, height: 10, radius: 5),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _shimmerBox(width: 72, height: 24, radius: 12),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+            _shimmerBox(width: double.infinity, height: 1, radius: 1),
+            const SizedBox(height: 14),
+
+            // Pickup & drop route placeholder
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  children: [
+                    const SizedBox(height: 2),
+                    _shimmerBox(width: 10, height: 10, radius: 5),
+                    const SizedBox(height: 4),
+                    _shimmerBox(width: 2, height: 26, radius: 1),
+                    const SizedBox(height: 4),
+                    _shimmerBox(width: 10, height: 10, radius: 5),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _shimmerBox(width: double.infinity, height: 13, radius: 6),
+                      const SizedBox(height: 5),
+                      _shimmerBox(width: 140, height: 10, radius: 5),
+                      const SizedBox(height: 14),
+                      _shimmerBox(width: double.infinity, height: 13, radius: 6),
+                      const SizedBox(height: 5),
+                      _shimmerBox(width: 120, height: 10, radius: 5),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // Pill tags row
+            Row(
+              children: [
+                _shimmerBox(width: 88, height: 22, radius: 11),
+                const SizedBox(width: 6),
+                _shimmerBox(width: 64, height: 22, radius: 11),
+                const SizedBox(width: 6),
+                _shimmerBox(width: 58, height: 22, radius: 11),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+            _shimmerBox(width: double.infinity, height: 1, radius: 1),
+            const SizedBox(height: 12),
+
+            // Footer: fare + action button
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _shimmerBox(width: 78, height: 10, radius: 5),
+                    const SizedBox(height: 6),
+                    _shimmerBox(width: 64, height: 18, radius: 6),
+                  ],
+                ),
+                _shimmerBox(width: 108, height: 34, radius: 10),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shimmerBox({
+    required double width,
+    required double height,
+    required double radius,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
       ),
     );
   }

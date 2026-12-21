@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:path/path.dart' as p;
 import 'dart:developer';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/services/fcm_service.dart';
@@ -45,24 +47,64 @@ class ProfileRepo {
       final cleanPhone = phoneNumber.trim();
 
       // 1. Send update to backend profile endpoint if reachable
+      String? resolvedPhoto = profilePhoto?.trim();
       try {
         final fcmToken = await NotificationService().getFCMToken();
-        final payload = {
-          'name': cleanName,
-          'full_name': cleanName,
-          'email': cleanEmail,
-          'mobile_number': cleanPhone,
-          'phone_number': cleanPhone,
-          if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
-          if (profilePhoto != null && profilePhoto.trim().isNotEmpty) 'profile_photo': profilePhoto.trim(),
-          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
-        };
+        final hasLocalPhoto = resolvedPhoto != null &&
+            resolvedPhoto.isNotEmpty &&
+            File(resolvedPhoto).existsSync();
+
+        final dynamic requestData;
+        final Map<String, dynamic> headers = {'Accept': 'application/json'};
+
+        if (hasLocalPhoto) {
+          requestData = FormData.fromMap({
+            'name': cleanName,
+            'full_name': cleanName,
+            'email': cleanEmail,
+            'mobile_number': cleanPhone,
+            'phone_number': cleanPhone,
+            if (address != null && address.trim().isNotEmpty)
+              'address': address.trim(),
+            'profile_photo': await MultipartFile.fromFile(
+              resolvedPhoto,
+              filename: p.basename(resolvedPhoto),
+            ),
+            if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
+          });
+        } else {
+          requestData = {
+            'name': cleanName,
+            'full_name': cleanName,
+            'email': cleanEmail,
+            'mobile_number': cleanPhone,
+            'phone_number': cleanPhone,
+            if (address != null && address.trim().isNotEmpty)
+              'address': address.trim(),
+            if (resolvedPhoto != null && resolvedPhoto.isNotEmpty)
+              'profile_photo': resolvedPhoto,
+            if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
+          };
+        }
 
         final response = await _dio.put(
           urlProfile,
-          data: payload,
-          options: Options(headers: {'Accept': 'application/json'}),
+          data: requestData,
+          options: Options(
+            headers: headers,
+            sendTimeout: Duration(seconds: hasLocalPhoto ? 30 : 12),
+            receiveTimeout: Duration(seconds: hasLocalPhoto ? 30 : 12),
+          ),
         );
+        if (response.data is Map) {
+          final remoteUser = UserModel.fromJson(
+            Map<String, dynamic>.from(response.data as Map),
+          );
+          if (remoteUser.profilePhoto != null &&
+              remoteUser.profilePhoto!.trim().isNotEmpty) {
+            resolvedPhoto = remoteUser.profilePhoto!.trim();
+          }
+        }
         log('✅ [ProfileRepo] updateProfile API response: ${response.statusCode}');
       } catch (apiError) {
         log('⚠️ [ProfileRepo] API update failed (falling back to local session sync): $apiError');
@@ -82,7 +124,7 @@ class ProfileRepo {
         email: cleanEmail,
         phoneNumber: cleanPhone,
         address: address?.trim(),
-        profilePhoto: profilePhoto?.trim(),
+        profilePhoto: resolvedPhoto,
       );
 
       await SessionManager().saveUserSession(
@@ -102,17 +144,23 @@ class ProfileRepo {
     }
   }
 
-  /// Deletes the user's account via backend API (with local session cleanup)
+  /// Deletes the user's account via DELETE /api/profile/?user_id={userId}
+  /// (with local session cleanup)
   Future<bool> deleteAccount() async {
     try {
-      try {
-        final response = await _dio.delete(
-          urlProfile,
-          options: Options(headers: {'Accept': 'application/json'}),
-        );
-        log('✅ [ProfileRepo] deleteAccount API response: ${response.statusCode}');
-      } catch (apiError) {
-        log('⚠️ [ProfileRepo] API deleteAccount failed (clearing local session): $apiError');
+      final userId = await SessionManager().getLoggedInUserId();
+      if (userId != null && userId > 0) {
+        try {
+          final response = await _dio.delete(
+            '$urlProfile?user_id=$userId',
+            options: Options(headers: {'Accept': 'application/json'}),
+          );
+          log('✅ [ProfileRepo] deleteAccount API response: ${response.statusCode}');
+        } catch (apiError) {
+          log('⚠️ [ProfileRepo] API deleteAccount failed (clearing local session): $apiError');
+        }
+      } else {
+        log('⚠️ [ProfileRepo] deleteAccount skipped API call: no valid logged-in user_id');
       }
 
       await SessionManager().clearSession();

@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:path/path.dart' as p;
 import 'dart:developer';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/utils/urls.dart';
@@ -419,23 +421,45 @@ class AuthRepo {
   Future<RegisterResponse> register({
     required RegisterRequest request,
   }) async {
-    final payload = request.toJson();
+    final photoPath = request.profilePhoto?.trim();
+    final hasLocalPhoto = photoPath != null &&
+        photoPath.isNotEmpty &&
+        File(photoPath).existsSync();
+
+    final dynamic requestData;
+    final Map<String, dynamic> headers = {'Accept': 'application/json'};
+
+    if (hasLocalPhoto) {
+      requestData = FormData.fromMap({
+        'mobile_number': request.mobileNumber,
+        'name': request.name,
+        'email': request.email,
+        'address': request.address ?? '',
+        'profile_photo': await MultipartFile.fromFile(
+          photoPath,
+          filename: p.basename(photoPath),
+        ),
+        if (request.fcmToken != null && request.fcmToken!.isNotEmpty)
+          'fcm_token': request.fcmToken,
+      });
+    } else {
+      requestData = request.toJson();
+      headers['Content-Type'] = 'application/json';
+    }
+
     log('======================================================');
     log('➡️ [AuthRepo] Calling Register API: $urlRegister');
-    log('📦 PAYLOAD: $payload');
+    log('📦 PAYLOAD: ${hasLocalPhoto ? 'FormData(profile_photo: ${p.basename(photoPath)})' : requestData}');
     log('======================================================');
 
     try {
       final response = await _dio.post(
         urlRegister,
-        data: payload,
+        data: requestData,
         options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-          sendTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 10),
+          headers: headers,
+          sendTimeout: Duration(seconds: hasLocalPhoto ? 30 : 10),
+          receiveTimeout: Duration(seconds: hasLocalPhoto ? 30 : 10),
         ),
       );
 

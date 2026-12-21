@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
@@ -338,6 +339,41 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     }
   }
 
+  Widget _buildProfileAvatar(UserModel? user) {
+    final photo = user?.profilePhoto?.trim();
+    if (photo != null && photo.isNotEmpty) {
+      if (File(photo).existsSync()) {
+        return Image.file(
+          File(photo),
+          fit: BoxFit.cover,
+          width: 58,
+          height: 58,
+          errorBuilder: (_, __, ___) => _buildFallbackAssetAvatar(),
+        );
+      }
+      if (photo.startsWith('http')) {
+        return Image.network(
+          photo,
+          fit: BoxFit.cover,
+          width: 58,
+          height: 58,
+          errorBuilder: (_, __, ___) => _buildFallbackAssetAvatar(),
+        );
+      }
+    }
+    return _buildFallbackAssetAvatar();
+  }
+
+  Widget _buildFallbackAssetAvatar() {
+    return Image.asset(
+      'assets/images/propic.jpg',
+      fit: BoxFit.cover,
+      width: 58,
+      height: 58,
+      filterQuality: FilterQuality.high,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -551,16 +587,13 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                                         ],
                                       ),
                                       child: ClipOval(
-                                        child: Image.asset(
-                                          'assets/images/propic.jpg',
-                                          fit: BoxFit.cover,
-                                          filterQuality: FilterQuality.high,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(
-                                            Icons.person_rounded,
-                                            color: Color(0xFF4F46E5),
-                                            size: 26,
-                                          ),
+                                        child: _buildUserAvatar(
+                                          profileUser?.profilePhoto != null
+                                              ? profileUser!.profilePhoto!
+                                                  .trim()
+                                              : (authUser?.profilePhoto
+                                                      ?.trim() ??
+                                                  ''),
                                         ),
                                       ),
                                     ),
@@ -1114,7 +1147,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       final idx = cards.length;
       final ecomCard = _InteractiveServiceCard(
         title: 'Store',
-        subtitle: 'Sand & Bricks',
+        subtitle: 'Buy building materials',
         imagePath: 'assets/images/dash_ecom_bricks_clean.png',
         fallbackIcon: Icons.view_in_ar_rounded,
         bgColor: const Color(0xFFFFF7ED),
@@ -1690,6 +1723,41 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
         ),
       );
     }
+  }
+
+  Widget _buildUserAvatar(String photoPath) {
+    if (photoPath.isNotEmpty) {
+      if (File(photoPath).existsSync()) {
+        return Image.file(
+          File(photoPath),
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => _buildFallbackAvatar(),
+        );
+      }
+      if (photoPath.startsWith('http')) {
+        return Image.network(
+          photoPath,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => _buildFallbackAvatar(),
+        );
+      }
+    }
+    return _buildFallbackAvatar();
+  }
+
+  Widget _buildFallbackAvatar() {
+    return Image.asset(
+      'assets/images/propic.jpg',
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, __, ___) => const Icon(
+        Icons.person_rounded,
+        color: Color(0xFF4F46E5),
+        size: 26,
+      ),
+    );
   }
 }
 

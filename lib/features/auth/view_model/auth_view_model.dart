@@ -282,10 +282,16 @@ class AuthViewModel extends ViewModel {
               email: payloadRequest.email,
               phoneNumber: payloadRequest.mobileNumber,
               address: payloadRequest.address,
+              profilePhoto: payloadRequest.profilePhoto,
               token: tokenToSave,
             );
         if (user.fullName.isEmpty || user.fullName == 'User') {
           user = user.copyWith(fullName: payloadRequest.name);
+        }
+        if ((user.profilePhoto == null || user.profilePhoto!.isEmpty) &&
+            payloadRequest.profilePhoto != null &&
+            payloadRequest.profilePhoto!.isNotEmpty) {
+          user = user.copyWith(profilePhoto: payloadRequest.profilePhoto);
         }
         await _persistSession(user: user, token: tokenToSave);
       }

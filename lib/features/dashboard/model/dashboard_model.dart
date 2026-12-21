@@ -40,6 +40,17 @@ class RecentActivityItem {
   });
 }
 
+String _normalizeServiceDisplayName(String serviceName, String displayName) {
+  final nameLower = serviceName.trim().toLowerCase();
+  final displayLower = displayName.trim().toLowerCase();
+  if (nameLower == 'goods' ||
+      displayLower == 'goods' ||
+      displayLower == 'consignment') {
+    return 'Consignments';
+  }
+  return displayName;
+}
+
 class HomeVehicleTypeItem {
   final int id;
   final int serviceId;
@@ -62,8 +73,12 @@ class HomeVehicleTypeItem {
   });
 
   factory HomeVehicleTypeItem.fromJson(Map<String, dynamic> json) {
+    final serviceName = json['service_name']?.toString() ?? '';
+    final rawDisplay = json['service_display_name']?.toString() ?? '';
     return HomeVehicleTypeItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       serviceId: json['service'] is int
           ? json['service']
           : int.tryParse(json['service']?.toString() ?? '0') ?? 0,
@@ -71,8 +86,9 @@ class HomeVehicleTypeItem {
       description: json['description']?.toString() ?? '',
       icon: json['icon']?.toString() ?? '',
       isActive: json['is_active'] == true,
-      serviceName: json['service_name']?.toString() ?? '',
-      serviceDisplayName: json['service_display_name']?.toString() ?? '',
+      serviceName: serviceName,
+      serviceDisplayName:
+          _normalizeServiceDisplayName(serviceName, rawDisplay),
     );
   }
 }
@@ -97,15 +113,20 @@ class HomeServiceItem {
   });
 
   factory HomeServiceItem.fromJson(Map<String, dynamic> json) {
+    final name = json['name']?.toString() ?? '';
+    final rawDisplay = json['display_name']?.toString() ?? '';
     return HomeServiceItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
-      name: json['name']?.toString() ?? '',
-      displayName: json['display_name']?.toString() ?? '',
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      name: name,
+      displayName: _normalizeServiceDisplayName(name, rawDisplay),
       description: json['description']?.toString() ?? '',
       icon: json['icon']?.toString() ?? '',
       isActive: json['is_active'] == true,
       vehicleTypes: (json['vehicle_types'] as List?)
-              ?.map((v) => HomeVehicleTypeItem.fromJson(Map<String, dynamic>.from(v as Map)))
+              ?.map((v) => HomeVehicleTypeItem.fromJson(
+                  Map<String, dynamic>.from(v as Map)))
               .toList() ??
           [],
     );
@@ -124,11 +145,13 @@ class HomeApiResponse {
   factory HomeApiResponse.fromJson(Map<String, dynamic> json) {
     return HomeApiResponse(
       services: (json['services'] as List?)
-              ?.map((s) => HomeServiceItem.fromJson(Map<String, dynamic>.from(s as Map)))
+              ?.map((s) =>
+                  HomeServiceItem.fromJson(Map<String, dynamic>.from(s as Map)))
               .toList() ??
           [],
       vehicleTypes: (json['vehicle_types'] as List?)
-              ?.map((v) => HomeVehicleTypeItem.fromJson(Map<String, dynamic>.from(v as Map)))
+              ?.map((v) => HomeVehicleTypeItem.fromJson(
+                  Map<String, dynamic>.from(v as Map)))
               .toList() ??
           [],
     );
@@ -140,7 +163,7 @@ const List<HomeServiceItem> initialHomeServices = [
     id: 8,
     name: 'ride',
     displayName: 'Ride',
-    description: 'Book a passenger vehicle',
+    description: 'Book local rides',
     icon: 'car',
     isActive: true,
     vehicleTypes: [
@@ -189,8 +212,8 @@ const List<HomeServiceItem> initialHomeServices = [
   HomeServiceItem(
     id: 9,
     name: 'goods',
-    displayName: 'Goods',
-    description: 'Move goods locally',
+    displayName: 'Consignments',
+    description: 'Send local parcels',
     icon: 'box',
     isActive: true,
     vehicleTypes: [
@@ -202,7 +225,7 @@ const List<HomeServiceItem> initialHomeServices = [
         icon: 'delivery_bike',
         isActive: true,
         serviceName: 'goods',
-        serviceDisplayName: 'Goods',
+        serviceDisplayName: 'Consignments',
       ),
       HomeVehicleTypeItem(
         id: 15,
@@ -212,7 +235,7 @@ const List<HomeServiceItem> initialHomeServices = [
         icon: 'mini_truck',
         isActive: true,
         serviceName: 'goods',
-        serviceDisplayName: 'Goods',
+        serviceDisplayName: 'Consignments',
       ),
       HomeVehicleTypeItem(
         id: 16,
@@ -222,7 +245,7 @@ const List<HomeServiceItem> initialHomeServices = [
         icon: 'pickup_truck',
         isActive: true,
         serviceName: 'goods',
-        serviceDisplayName: 'Goods',
+        serviceDisplayName: 'Consignments',
       ),
       HomeVehicleTypeItem(
         id: 17,
@@ -232,7 +255,7 @@ const List<HomeServiceItem> initialHomeServices = [
         icon: 'tata_ace',
         isActive: true,
         serviceName: 'goods',
-        serviceDisplayName: 'Goods',
+        serviceDisplayName: 'Consignments',
       ),
     ],
   ),
@@ -240,7 +263,7 @@ const List<HomeServiceItem> initialHomeServices = [
     id: 10,
     name: 'transport',
     displayName: 'Transport',
-    description: 'Move goods between cities/districts/states',
+    description: 'Intercity truck frieght',
     icon: 'truck',
     isActive: true,
     vehicleTypes: [

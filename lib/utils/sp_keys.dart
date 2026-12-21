@@ -11,6 +11,7 @@ const keyRole = "KEY_ROLE";
 const keyLocalAuthStatus = "local_auth_status";
 const keyIsLoggedIn = "KEY_IS_LOGGED_IN";
 const keyUserAddress = "KEY_USER_ADDRESS";
+const keyUserProfilePhoto = "KEY_USER_PROFILE_PHOTO";
 const keyWalletBalance = "KEY_WALLET_BALANCE";
 const keyWalletTransactions = "KEY_WALLET_TRANSACTIONS";
 const keyFcmToken = "KEY_FCM_TOKEN";

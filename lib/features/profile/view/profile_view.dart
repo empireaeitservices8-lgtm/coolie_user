@@ -798,7 +798,7 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   Widget _buildProfileAvatar(UserModel? user, String initials) {
-    final photo = user?.profilePhoto;
+    final photo = user?.profilePhoto?.trim();
     if (photo != null && photo.isNotEmpty) {
       if (File(photo).existsSync()) {
         return Image.file(
@@ -806,6 +806,7 @@ class _ProfileViewState extends State<ProfileView> {
           fit: BoxFit.cover,
           width: 58,
           height: 58,
+          errorBuilder: (_, __, ___) => _buildFallbackAssetAvatar(),
         );
       }
       if (photo.startsWith('http')) {
@@ -814,23 +815,20 @@ class _ProfileViewState extends State<ProfileView> {
           fit: BoxFit.cover,
           width: 58,
           height: 58,
-          errorBuilder: (_, __, ___) => _buildInitialsAvatar(initials),
+          errorBuilder: (_, __, ___) => _buildFallbackAssetAvatar(),
         );
       }
     }
-    return _buildInitialsAvatar(initials);
+    return _buildFallbackAssetAvatar();
   }
 
-  Widget _buildInitialsAvatar(String initials) {
-    return Center(
-      child: Text(
-        initials,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+  Widget _buildFallbackAssetAvatar() {
+    return Image.asset(
+      'assets/images/propic.jpg',
+      fit: BoxFit.cover,
+      width: 58,
+      height: 58,
+      filterQuality: FilterQuality.high,
     );
   }
 }
