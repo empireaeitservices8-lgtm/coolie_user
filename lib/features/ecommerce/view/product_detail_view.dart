@@ -199,60 +199,24 @@ class _ProductDetailViewState extends State<ProductDetailView> {
 
                         const SizedBox(height: 10),
 
-                        // Rating & In Stock Badge
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.amber.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.star_rounded,
-                                      color: Colors.amber, size: 16),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${product.rating}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '(${product.reviewCount} reviews)',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: CooliColors.textMuted,
-                                    ),
-                                  ),
-                                ],
+                        // In Stock Badge
+                        if (product.inStock)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: CooliColors.successSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'In Stock',
+                              style: TextStyle(
+                                color: CooliColors.success,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            if (product.inStock)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: CooliColors.successSoft,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'In Stock',
-                                  style: TextStyle(
-                                    color: CooliColors.success,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
 
                         const SizedBox(height: 18),
 
@@ -411,22 +375,13 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       Expanded(
                         child: CooliButton(
                           text: 'Buy Now',
-                          onTap: () async {
-                            final added = await vm.addToCart(product,
-                                quantity: vm.productQuantity);
-                            if (!context.mounted) return;
-                            if (added) {
-                              Navigator.pushNamed(
-                                  context, CheckoutView.routeName);
-                            } else {
-                              showCooliToast(
-                                context,
-                                message: 'Failed to add item to cart',
-                                icon: Icons.error_outline_rounded,
-                                iconColor: const Color(0xFFEF4444),
-                                duration: const Duration(seconds: 2),
-                              );
-                            }
+                          onTap: () {
+                            vm.startBuyNow(
+                              product,
+                              quantity: vm.productQuantity,
+                            );
+                            Navigator.pushNamed(
+                                context, CheckoutView.routeName);
                           },
                         ),
                       ),

@@ -241,7 +241,7 @@ class EcommerceRepo {
   }
 
   /// Create Order: POST /orders/
-  Future<bool> createOrder({
+  Future<OrderModel?> createOrder({
     required int userId,
     required int addressId,
     String paymentMethod = 'wallet',
@@ -256,10 +256,33 @@ class EcommerceRepo {
         },
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
-      return response.statusCode == 200 || response.statusCode == 201;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = response.data;
+        if (data is Map) {
+          final map = Map<String, dynamic>.from(data);
+          if (map['order'] is Map) {
+            return OrderModel.fromJson(
+                Map<String, dynamic>.from(map['order'] as Map));
+          }
+          if (map['data'] is Map) {
+            return OrderModel.fromJson(
+                Map<String, dynamic>.from(map['data'] as Map));
+          }
+          if (map.containsKey('order_id') || map.containsKey('id')) {
+            return OrderModel.fromJson(map);
+          }
+        }
+        return OrderModel(
+          status: 'pending',
+          subtotal: 0.0,
+          totalAmount: 0.0,
+          createdAt: DateTime.now(),
+        );
+      }
+      return null;
     } catch (e) {
       log('[EcommerceRepo] createOrder error: $e');
-      return true;
+      return null;
     }
   }
 
