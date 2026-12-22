@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
+import 'package:cooli/features/porter/view/track_porter_view.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/features/porter/view/my_porter_bookings_view.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
@@ -980,6 +980,58 @@ class _BookPorterViewState extends State<BookPorterView> {
     }
 
     String? sheetError;
+    Map<String, String> fieldErrors = {};
+
+    final pickupContactKey = GlobalKey();
+    final pickupMobileKey = GlobalKey();
+    final receiverNameKey = GlobalKey();
+    final receiverMobileKey = GlobalKey();
+    final weightKey = GlobalKey();
+
+    void clearFieldError(
+      StateSetter setSheetState,
+      String fieldKey,
+    ) {
+      if (!fieldErrors.containsKey(fieldKey)) return;
+      setSheetState(() {
+        fieldErrors.remove(fieldKey);
+        if (fieldErrors.isEmpty) {
+          sheetError = null;
+        }
+      });
+    }
+
+    void scrollToFirstInvalidField(
+      ScrollController scrollCtrl,
+      Map<String, String> errors,
+    ) {
+      final orderedKeys = <(String, GlobalKey)>[
+        ('pickupContact', pickupContactKey),
+        ('pickupMobile', pickupMobileKey),
+        ('receiverName', receiverNameKey),
+        ('receiverMobile', receiverMobileKey),
+        ('weight', weightKey),
+      ];
+      for (final entry in orderedKeys) {
+        if (!errors.containsKey(entry.$1)) continue;
+        final targetContext = entry.$2.currentContext;
+        if (targetContext != null) {
+          Scrollable.ensureVisible(
+            targetContext,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            alignment: 0.2,
+          );
+        } else if (scrollCtrl.hasClients) {
+          scrollCtrl.animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+        break;
+      }
+    }
 
     showModalBottomSheet(
       context: ctx,
@@ -1183,16 +1235,28 @@ class _BookPorterViewState extends State<BookPorterView> {
                                 'Who should the driver contact at pickup?',
                             children: [
                               _modernSheetField(
+                                fieldKey: pickupContactKey,
                                 controller: _pickupContactCtrl,
                                 label: 'Contact Person Name *',
                                 icon: Icons.badge_rounded,
                                 hint: 'Full name',
                                 keyboardType: TextInputType.name,
+                                errorText: fieldErrors['pickupContact'],
+                                onChanged: (_) => clearFieldError(
+                                  setSheetState,
+                                  'pickupContact',
+                                ),
                               ),
                               const SizedBox(height: 10),
                               _phoneInputField(
+                                fieldKey: pickupMobileKey,
                                 controller: _pickupMobileCtrl,
                                 label: 'Pickup Mobile Number *',
+                                errorText: fieldErrors['pickupMobile'],
+                                onChanged: (_) => clearFieldError(
+                                  setSheetState,
+                                  'pickupMobile',
+                                ),
                               ),
                               const SizedBox(height: 10),
                               _modernSheetField(
@@ -1217,16 +1281,28 @@ class _BookPorterViewState extends State<BookPorterView> {
                             subtitle: 'Who will receive the goods at drop-off?',
                             children: [
                               _modernSheetField(
+                                fieldKey: receiverNameKey,
                                 controller: _receiverNameCtrl,
                                 label: 'Receiver Name *',
                                 icon: Icons.badge_outlined,
                                 hint: 'Full name',
                                 keyboardType: TextInputType.name,
+                                errorText: fieldErrors['receiverName'],
+                                onChanged: (_) => clearFieldError(
+                                  setSheetState,
+                                  'receiverName',
+                                ),
                               ),
                               const SizedBox(height: 10),
                               _phoneInputField(
+                                fieldKey: receiverMobileKey,
                                 controller: _receiverMobileCtrl,
                                 label: 'Receiver Mobile Number *',
+                                errorText: fieldErrors['receiverMobile'],
+                                onChanged: (_) => clearFieldError(
+                                  setSheetState,
+                                  'receiverMobile',
+                                ),
                               ),
                               const SizedBox(height: 10),
                               _modernSheetField(
@@ -1251,15 +1327,22 @@ class _BookPorterViewState extends State<BookPorterView> {
                             subtitle: 'Describe what is being transported.',
                             children: [
                               Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(
                                     child: _modernSheetField(
+                                      fieldKey: weightKey,
                                       controller: _weightCtrl,
                                       label: 'Weight (kg)',
                                       icon: Icons.fitness_center_rounded,
                                       hint: 'e.g. 500',
                                       keyboardType: TextInputType.number,
                                       isOptional: true,
+                                      errorText: fieldErrors['weight'],
+                                      onChanged: (_) => clearFieldError(
+                                        setSheetState,
+                                        'weight',
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -1522,14 +1605,29 @@ class _BookPorterViewState extends State<BookPorterView> {
                                       : () => _submitBooking(
                                             ctx,
                                             vm,
+                                            onFieldErrors: (errors) {
+                                              setSheetState(() {
+                                                fieldErrors = Map.of(errors);
+                                              });
+                                              WidgetsBinding.instance
+                                                  .addPostFrameCallback((_) {
+                                                scrollToFirstInvalidField(
+                                                  scrollCtrl,
+                                                  errors,
+                                                );
+                                              });
+                                            },
                                             onValidationError: (msg) {
                                               setSheetState(
                                                   () => sheetError = msg);
                                             },
                                             onClearError: () {
-                                              if (sheetError != null) {
-                                                setSheetState(
-                                                    () => sheetError = null);
+                                              if (sheetError != null ||
+                                                  fieldErrors.isNotEmpty) {
+                                                setSheetState(() {
+                                                  sheetError = null;
+                                                  fieldErrors.clear();
+                                                });
                                               }
                                             },
                                           ),
@@ -1614,6 +1712,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   Future<void> _submitBooking(
     BuildContext ctx,
     PorterViewModel vm, {
+    ValueChanged<Map<String, String>>? onFieldErrors,
     ValueChanged<String>? onValidationError,
     VoidCallback? onClearError,
   }) async {
@@ -1638,23 +1737,24 @@ class _BookPorterViewState extends State<BookPorterView> {
       );
     }
 
-    // ── Required field check ─────────────────────────────────────────────────
-    if (contactName.isEmpty ||
-        pickupMobile.isEmpty ||
-        receiverName.isEmpty ||
-        receiverMobile.isEmpty) {
-      reportError('Please fill in contact person & mobile fields.');
-      return;
+    // ── Required & format field checks ───────────────────────────────────────
+    final fieldErrors = <String, String>{};
+    if (contactName.isEmpty) {
+      fieldErrors['pickupContact'] = 'Contact person name is required.';
     }
-
-    // ── Phone format validation ──────────────────────────────────────────────
-    if (!_isValidPhone(pickupMobile)) {
-      reportError('Pickup mobile number must be 10 digits.');
-      return;
+    if (pickupMobile.isEmpty) {
+      fieldErrors['pickupMobile'] = 'Pickup mobile number is required.';
+    } else if (!_isValidPhone(pickupMobile)) {
+      fieldErrors['pickupMobile'] = 'Pickup mobile number must be 10 digits.';
     }
-    if (!_isValidPhone(receiverMobile)) {
-      reportError('Receiver mobile number must be 10 digits.');
-      return;
+    if (receiverName.isEmpty) {
+      fieldErrors['receiverName'] = 'Receiver name is required.';
+    }
+    if (receiverMobile.isEmpty) {
+      fieldErrors['receiverMobile'] = 'Receiver mobile number is required.';
+    } else if (!_isValidPhone(receiverMobile)) {
+      fieldErrors['receiverMobile'] =
+          'Receiver mobile number must be 10 digits.';
     }
 
     // ── Approximate weight validation (if entered) ───────────────────────────
@@ -1662,9 +1762,22 @@ class _BookPorterViewState extends State<BookPorterView> {
     if (weightStr.isNotEmpty) {
       final parsedW = double.tryParse(weightStr);
       if (parsedW == null || parsedW <= 0) {
-        reportError('Please enter a valid weight in kg (greater than 0).');
-        return;
+        fieldErrors['weight'] =
+            'Please enter a valid weight in kg (greater than 0).';
       }
+    }
+
+    if (fieldErrors.isNotEmpty) {
+      onFieldErrors?.call(fieldErrors);
+      final hasMissingRequired = contactName.isEmpty ||
+          pickupMobile.isEmpty ||
+          receiverName.isEmpty ||
+          receiverMobile.isEmpty;
+      final summaryMsg = hasMissingRequired
+          ? 'Please fill in contact person & mobile fields.'
+          : fieldErrors.values.first;
+      reportError(summaryMsg);
+      return;
     }
 
     // Combine +91 + 10 digits → full number for the API
@@ -1692,6 +1805,28 @@ class _BookPorterViewState extends State<BookPorterView> {
     Navigator.pop(context);
 
     if (result != null && result.isNotEmpty) {
+      final Map<String, dynamic> bookingData = result['booking'] is Map
+          ? {
+              ...result,
+              ...Map<String, dynamic>.from(result['booking'] as Map),
+            }
+          : (result['data'] is Map
+              ? {
+                  ...result,
+                  ...Map<String, dynamic>.from(result['data'] as Map),
+                }
+              : Map<String, dynamic>.from(result));
+      final bookingId = bookingData['id']?.toString() ??
+          bookingData['booking_id']?.toString();
+      if (bookingId != null &&
+          bookingId.isNotEmpty &&
+          bookingData['id'] == null) {
+        bookingData['id'] = bookingId;
+      }
+      if (bookingData['vehicle_name'] == null && vm.selectedVehicle != null) {
+        bookingData['vehicle_name'] = vm.selectedVehicle!.name;
+      }
+
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1702,8 +1837,9 @@ class _BookPorterViewState extends State<BookPorterView> {
       );
       Navigator.pushNamedAndRemoveUntil(
         context,
-        MainNavigationView.routeName,
+        TrackPorterView.routeName,
         (route) => false,
+        arguments: bookingData,
       );
     } else {
       final errorMsg = vm.bookingError?.isNotEmpty == true
@@ -1797,26 +1933,36 @@ class _BookPorterViewState extends State<BookPorterView> {
 
   /// Phone input with a fixed +91 country-code pill + 10-digit TextField.
   Widget _phoneInputField({
+    Key? fieldKey,
     required TextEditingController controller,
     required String label,
+    String? errorText,
+    ValueChanged<String>? onChanged,
   }) {
+    final hasError = errorText != null;
     return Column(
+      key: fieldKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF475569),
+            color: hasError ? const Color(0xFFDC2626) : const Color(0xFF475569),
           ),
         ),
         const SizedBox(height: 6),
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: hasError ? const Color(0xFFFEF2F2) : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasError ? const Color(0xFFEF4444) : Colors.transparent,
+              width: hasError ? 1.5 : 1.0,
+            ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
@@ -1850,7 +1996,12 @@ class _BookPorterViewState extends State<BookPorterView> {
               ),
               const SizedBox(width: 8),
               // Divider
-              Container(width: 1, height: 22, color: const Color(0xFFDDE3ED)),
+              Container(
+                width: 1,
+                height: 22,
+                color:
+                    hasError ? const Color(0xFFFECACA) : const Color(0xFFDDE3ED),
+              ),
               const SizedBox(width: 10),
               // 10-digit Phone number text field
               Expanded(
@@ -1858,6 +2009,7 @@ class _BookPorterViewState extends State<BookPorterView> {
                   controller: controller,
                   keyboardType: TextInputType.number,
                   maxLength: 10,
+                  onChanged: onChanged,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(10),
@@ -1887,36 +2039,61 @@ class _BookPorterViewState extends State<BookPorterView> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.phone_rounded,
-                  size: 17, color: Color(0xFFCBD5E1)),
+              Icon(
+                Icons.phone_rounded,
+                size: 17,
+                color:
+                    hasError ? const Color(0xFFEF4444) : const Color(0xFFCBD5E1),
+              ),
               const SizedBox(width: 10),
             ],
           ),
         ),
+        if (hasError) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              errorText,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFEF4444),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 
   /// Modern field used inside sheet sections.
   Widget _modernSheetField({
+    Key? fieldKey,
     required TextEditingController controller,
     required String label,
     required IconData icon,
     required String hint,
     required TextInputType keyboardType,
     bool isOptional = false,
+    String? errorText,
+    ValueChanged<String>? onChanged,
   }) {
+    final hasError = errorText != null;
     return Column(
+      key: fieldKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF475569),
+                color: hasError
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFF475569),
               ),
             ),
             if (isOptional) ...[
@@ -1940,22 +2117,33 @@ class _BookPorterViewState extends State<BookPorterView> {
           ],
         ),
         const SizedBox(height: 6),
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: hasError ? const Color(0xFFFEF2F2) : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasError ? const Color(0xFFEF4444) : Colors.transparent,
+              width: hasError ? 1.5 : 1.0,
+            ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: const Color(0xFF94A3B8)),
+              Icon(
+                icon,
+                size: 17,
+                color:
+                    hasError ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
                   controller: controller,
                   keyboardType: keyboardType,
+                  onChanged: onChanged,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1982,6 +2170,20 @@ class _BookPorterViewState extends State<BookPorterView> {
             ],
           ),
         ),
+        if (hasError) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              errorText,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFEF4444),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

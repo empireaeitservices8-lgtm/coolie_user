@@ -164,55 +164,55 @@ class HelpSupportView extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: CooliColors.borderLight),
-                  boxShadow: CooliShadows.card,
-                ),
-                child: ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: CooliColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      color: CooliColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  title: const Text(
-                    'Live Chat Support',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: CooliColors.textDark,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Average response time: under 5 mins',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: CooliColors.textMuted,
-                    ),
-                  ),
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 14,
-                    color: CooliColors.textMuted,
-                  ),
-                  onTap: () => showCooliToast(
-                    context,
-                    message: 'Live chat support will be available soon',
-                    icon: Icons.info_outline_rounded,
-                    iconColor: CooliColors.primary,
-                  ),
-                ),
-              ),
+              // const SizedBox(height: 10),
+              // Container(
+              //   decoration: BoxDecoration(
+              //     color: Colors.white,
+              //     borderRadius: BorderRadius.circular(16),
+              //     border: Border.all(color: CooliColors.borderLight),
+              //     boxShadow: CooliShadows.card,
+              //   ),
+              //   child: ListTile(
+              //     leading: Container(
+              //       padding: const EdgeInsets.all(10),
+              //       decoration: BoxDecoration(
+              //         color: CooliColors.primary.withValues(alpha: 0.1),
+              //         borderRadius: BorderRadius.circular(12),
+              //       ),
+              //       child: const Icon(
+              //         Icons.chat_bubble_outline_rounded,
+              //         color: CooliColors.primary,
+              //         size: 20,
+              //       ),
+              //     ),
+              //     title: const Text(
+              //       'Live Chat Support',
+              //       style: TextStyle(
+              //         fontSize: 14,
+              //         fontWeight: FontWeight.w700,
+              //         color: CooliColors.textDark,
+              //       ),
+              //     ),
+              //     subtitle: const Text(
+              //       'Average response time: under 5 mins',
+              //       style: TextStyle(
+              //         fontSize: 12,
+              //         color: CooliColors.textMuted,
+              //       ),
+              //     ),
+              //     trailing: const Icon(
+              //       Icons.arrow_forward_ios_rounded,
+              //       size: 14,
+              //       color: CooliColors.textMuted,
+              //     ),
+              //     onTap: () => showCooliToast(
+              //       context,
+              //       message: 'Live chat support will be available soon',
+              //       icon: Icons.info_outline_rounded,
+              //       iconColor: CooliColors.primary,
+              //     ),
+              //   ),
+              // ),
 
               const SizedBox(height: 22),
 

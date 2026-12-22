@@ -257,8 +257,7 @@ class _RegisterDetailsViewState extends State<RegisterDetailsView> {
                       border: Border.all(color: Colors.white, width: 2.5),
                       boxShadow: [
                         BoxShadow(
-                          color:
-                              const Color(0xFF2563EB).withValues(alpha: 0.3),
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.3),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
@@ -301,6 +300,16 @@ class _RegisterDetailsViewState extends State<RegisterDetailsView> {
     final address = _addressController.text.trim();
     final email = _emailController.text.trim();
     final args = _getArgs();
+
+    if (name.isEmpty && email.isEmpty) {
+      showCooliToast(
+        context,
+        message: 'Please enter your name and email',
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
 
     if (name.isEmpty) {
       showCooliToast(

@@ -77,16 +77,27 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   int _searchRequestId = 0;
   List<LocationResult> _searchResults = [];
   List<LatLng> _routePoints = [];
+  int _routeRequestId = 0;
+  String? _lastRouteKey;
 
   // Default coordinate: Kochi fallback (Current Location)
   static const LatLng _defaultCurrentLocation = LatLng(9.9816, 76.2763);
 
-  void _updateRoadRoute() {
+  bool _isPlaceholderTitle(String title) {
+    final trimmed = title.trim().toLowerCase();
+    return trimmed.isEmpty ||
+        trimmed.startsWith('locating ') ||
+        trimmed.startsWith('selecting ');
+  }
+
+  Future<void> _updateRoadRoute() async {
     if (widget.singleLocationOnly) return;
     if (!_hasPickupLocation ||
         !_hasDropLocation ||
-        _pickupTitle.isEmpty ||
-        _dropTitle.isEmpty) {
+        _isPlaceholderTitle(_pickupTitle) ||
+        _isPlaceholderTitle(_dropTitle)) {
+      _routeRequestId++;
+      _lastRouteKey = null;
       if (_routePoints.isNotEmpty && mounted) {
         setState(() {
           _routePoints = [];
@@ -94,12 +105,26 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
       }
       return;
     }
+
     final start = LatLng(_pickupLat, _pickupLng);
     final end = LatLng(_dropLat, _dropLng);
-    if (mounted) {
-      setState(() {
-        _routePoints = RideLocationService.generateRoadGridPoints(start, end);
-      });
+    final routeKey =
+        '${start.latitude.toStringAsFixed(5)},${start.longitude.toStringAsFixed(5)}->'
+        '${end.latitude.toStringAsFixed(5)},${end.longitude.toStringAsFixed(5)}';
+    if (routeKey == _lastRouteKey && _routePoints.length >= 2) return;
+
+    final requestId = ++_routeRequestId;
+    try {
+      final details = await _locationService.getRouteDetails(start, end);
+      if (!mounted || requestId != _routeRequestId) return;
+      if (details != null && details.coordinates.length >= 2) {
+        setState(() {
+          _routePoints = details.coordinates;
+          _lastRouteKey = routeKey;
+        });
+      }
+    } catch (_) {
+      // Ignore transient routing errors; leave existing route state unchanged.
     }
   }
 
@@ -262,6 +287,13 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
     }
 
     _initLiveLocation();
+    if (_hasPickupLocation && _hasDropLocation) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _updateRoadRoute();
+        }
+      });
+    }
   }
 
   void _initLiveLocation() async {
