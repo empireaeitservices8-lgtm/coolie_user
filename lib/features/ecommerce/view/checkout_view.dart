@@ -947,7 +947,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                '${vm.totalCartItems} items',
+                '${vm.checkoutTotalItems} ${vm.checkoutTotalItems == 1 ? 'item' : 'items'}',
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -971,13 +971,13 @@ class _CheckoutViewState extends State<CheckoutView> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.all(14),
-            itemCount: vm.cartItems.length,
+            itemCount: vm.checkoutItems.length,
             separatorBuilder: (_, __) => const Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Divider(height: 1, color: Color(0xFFF1F5F9)),
             ),
             itemBuilder: (context, index) {
-              final item = vm.cartItems[index];
+              final item = vm.checkoutItems[index];
               final imgUrl = item.fullProductImageUrl;
               final hasNetworkImg = imgUrl != null &&
                   imgUrl.isNotEmpty &&
@@ -1079,7 +1079,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Subtotal (${vm.totalCartItems} items)',
+                    'Subtotal (${vm.checkoutTotalItems} ${vm.checkoutTotalItems == 1 ? 'item' : 'items'})',
                     style: const TextStyle(
                       fontSize: 13.5,
                       color: CooliColors.textMuted,
@@ -1087,7 +1087,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                     ),
                   ),
                   Text(
-                    '₹${vm.subtotal.toStringAsFixed(0)}',
+                    '₹${vm.checkoutSubtotal.toStringAsFixed(0)}',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -1109,7 +1109,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                     ),
                   ),
                   Text(
-                    '₹${vm.deliveryFee.toStringAsFixed(0)}',
+                    '₹${vm.checkoutDeliveryFee.toStringAsFixed(0)}',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -1134,7 +1134,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                     ),
                   ),
                   Text(
-                    '₹${vm.totalAmount.toStringAsFixed(0)}',
+                    '₹${vm.checkoutTotalAmount.toStringAsFixed(0)}',
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -1169,7 +1169,7 @@ class _CheckoutViewState extends State<CheckoutView> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${vm.totalCartItems} items • ${vm.deliveryAddressTitle ?? 'Delivery Address'}',
+                  '${vm.checkoutTotalItems} ${vm.checkoutTotalItems == 1 ? 'item' : 'items'} • ${vm.deliveryAddressTitle ?? 'Delivery Address'}',
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -1251,13 +1251,13 @@ class _CheckoutViewState extends State<CheckoutView> {
         Consumer<WalletViewModel>(
           builder: (context, walletVM, _) {
             final walletBalance = walletVM.balance;
-            final isSufficient = walletBalance >= vm.totalAmount;
+            final isSufficient = walletBalance >= vm.checkoutTotalAmount;
             final isSelected =
                 vm.selectedPaymentMethod.toLowerCase() == 'wallet';
 
             return _buildWalletPaymentTile(
               walletBalance: walletBalance,
-              orderAmount: vm.totalAmount,
+              orderAmount: vm.checkoutTotalAmount,
               isSufficient: isSufficient,
               isSelected: isSelected,
               onSelect: () => vm.setPaymentMethod('Wallet'),
@@ -1313,7 +1313,9 @@ class _CheckoutViewState extends State<CheckoutView> {
     return PopScope(
       canPop: _currentStep == 1,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _currentStep > 1) {
+        if (didPop) {
+          context.read<EcommerceViewModel>().clearBuyNow();
+        } else if (_currentStep > 1) {
           setState(() => _currentStep -= 1);
         }
       },
@@ -1439,7 +1441,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                                   fontSize: 12, color: CooliColors.textMuted),
                             ),
                             Text(
-                              '₹${vm.totalAmount.toStringAsFixed(0)}',
+                              '₹${vm.checkoutTotalAmount.toStringAsFixed(0)}',
                               style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
@@ -1491,8 +1493,10 @@ class _CheckoutViewState extends State<CheckoutView> {
                                         final walletVM =
                                             context.read<WalletViewModel>();
 
+                                        final orderTotal =
+                                            vm.checkoutTotalAmount;
                                         if (isWallet &&
-                                            walletVM.balance < vm.totalAmount) {
+                                            walletVM.balance < orderTotal) {
                                           showCooliToast(
                                             context,
                                             message:
@@ -1511,15 +1515,17 @@ class _CheckoutViewState extends State<CheckoutView> {
                                         if (success && context.mounted) {
                                           if (isWallet) {
                                             await walletVM.deductFunds(
-                                              amount: vm.totalAmount,
+                                              amount: orderTotal,
                                               title:
                                                   'E-Commerce Order Payment',
                                             );
                                           }
                                           if (context.mounted) {
-                                            Navigator.pushNamed(
-                                                context,
-                                                OrderConfirmedView.routeName);
+                                            Navigator.pushNamedAndRemoveUntil(
+                                              context,
+                                              OrderConfirmedView.routeName,
+                                              (route) => false,
+                                            );
                                           }
                                         }
                                       },

@@ -100,6 +100,16 @@ class EcommerceViewModel extends ViewModel {
   OrderModel? _currentOrder;
   OrderModel? get currentOrder => _currentOrder;
 
+  CartItemModel? _buyNowItem;
+  CartItemModel? get buyNowItem => _buyNowItem;
+  bool get isBuyNowMode => _buyNowItem != null;
+
+  List<CartItemModel> get checkoutItems =>
+      _buyNowItem != null ? [_buyNowItem!] : _cartItems;
+
+  int get checkoutTotalItems =>
+      _buyNowItem != null ? _buyNowItem!.quantity : totalCartItems;
+
   double get subtotal {
     if (_cartItems.isNotEmpty) {
       return _cartItems.fold(0.0, (sum, item) => sum + item.totalPrice);
@@ -109,6 +119,32 @@ class EcommerceViewModel extends ViewModel {
 
   double get deliveryFee => _cartItems.isEmpty ? 0.0 : 250.0;
   double get totalAmount => subtotal + deliveryFee;
+
+  double get checkoutSubtotal =>
+      _buyNowItem != null ? _buyNowItem!.totalPrice : subtotal;
+  double get checkoutDeliveryFee => checkoutItems.isEmpty ? 0.0 : 250.0;
+  double get checkoutTotalAmount => checkoutSubtotal + checkoutDeliveryFee;
+
+  void startBuyNow(ProductModel product, {int quantity = 1}) {
+    final prodId = int.tryParse(product.id);
+    _buyNowItem = CartItemModel(
+      productId: prodId,
+      productName: product.title,
+      productImage: product.imageUrl,
+      unitPrice: product.price,
+      quantity: quantity,
+      itemTotalPrice: product.price * quantity,
+      product: product,
+    );
+    notifyListeners();
+  }
+
+  void clearBuyNow() {
+    if (_buyNowItem != null) {
+      _buyNowItem = null;
+      notifyListeners();
+    }
+  }
 
   Future<void> loadCart({int? userId}) async {
     _isLoadingCart = true;
@@ -162,7 +198,6 @@ class EcommerceViewModel extends ViewModel {
     _isLoadingCategories = true;
     _allProducts = _repo.getProducts();
     _filteredProducts = List.from(_allProducts);
-    _currentOrder = _repo.getSampleOrder();
     _liveCategories = _repo.getDefaultCategories();
     if (_selectedCategoryId == null && _liveCategories.isNotEmpty) {
       _selectedCategory = _liveCategories.first.name;
@@ -561,17 +596,117 @@ class EcommerceViewModel extends ViewModel {
       final userId = await SessionManager().getUserId(fallback: 1);
       final effectiveAddressId = addressId ?? _deliveryAddressId ?? 1;
       final method = paymentMethod ?? _selectedPaymentMethod;
-      final success = await _repo.createOrder(
+
+      if (_buyNowItem != null) {
+        final buyNow = _buyNowItem!;
+        final buyNowProdId =
+            buyNow.productId ?? int.tryParse(buyNow.product.id);
+        if (buyNowProdId == null || buyNowProdId <= 0) {
+          return false;
+        }
+
+        await flushPendingQuantityUpdates();
+
+        // Snapshot existing server cart items so we can restore them after Buy Now
+        final existingCart = await _repo.fetchCart(userId: userId);
+        final savedCartItems = (existingCart?.items ?? const <CartItemModel>[])
+            .where((item) => item.quantity > 0)
+            .toList();
+
+        OrderModel? createdOrder;
+        try {
+          // Temporarily clear server cart so POST /orders/ only includes the Buy Now item
+          for (final item in savedCartItems) {
+            if (item.id != null && item.id! > 0) {
+              await _repo.removeCartItem(itemId: item.id!);
+            }
+          }
+
+          final addedBuyNow = await _repo.addToCart(
+            userId: userId,
+            productId: buyNowProdId,
+            quantity: buyNow.quantity,
+          );
+
+          if (addedBuyNow) {
+            createdOrder = await _repo.createOrder(
+              userId: userId,
+              addressId: effectiveAddressId,
+              paymentMethod: method,
+            );
+          }
+
+          // If order creation failed, remove the temporary Buy Now item before restoring cart
+          if (createdOrder == null) {
+            final tempCart = await _repo.fetchCart(userId: userId);
+            for (final item in tempCart?.items ?? const <CartItemModel>[]) {
+              if (item.id != null && item.id! > 0) {
+                await _repo.removeCartItem(itemId: item.id!);
+              }
+            }
+          }
+        } finally {
+          // Restore the user's original cart items
+          for (final item in savedCartItems) {
+            final prodId = item.productId ?? int.tryParse(item.product.id);
+            if (prodId != null && prodId > 0) {
+              await _repo.addToCart(
+                userId: userId,
+                productId: prodId,
+                quantity: item.quantity,
+              );
+            }
+          }
+          await loadCart(userId: userId);
+        }
+
+        if (createdOrder != null) {
+          _buyNowItem = null;
+          _currentOrder = createdOrder;
+          final fetchedOrders =
+              await fetchUserOrders(userId: userId, silent: true);
+          if (fetchedOrders.isNotEmpty) {
+            final matched = fetchedOrders.where((o) =>
+                (createdOrder!.numericId != null &&
+                    o.numericId == createdOrder.numericId) ||
+                o.orderId == createdOrder!.orderId);
+            _currentOrder = matched.isNotEmpty
+                ? matched.first
+                : (createdOrder.numericId == null
+                    ? fetchedOrders.first
+                    : createdOrder);
+          }
+          return true;
+        }
+        return false;
+      }
+
+      final createdOrder = await _repo.createOrder(
         userId: userId,
         addressId: effectiveAddressId,
         paymentMethod: method,
       );
-      if (success) {
+      if (createdOrder != null) {
+        _currentOrder = createdOrder;
         _cartItems.clear();
         _cartResponse = null;
+        final fetchedOrders =
+            await fetchUserOrders(userId: userId, silent: true);
+        if (fetchedOrders.isNotEmpty) {
+          final matched = fetchedOrders.where((o) =>
+              (createdOrder.numericId != null &&
+                  o.numericId == createdOrder.numericId) ||
+              o.orderId == createdOrder.orderId);
+          _currentOrder = matched.isNotEmpty
+              ? matched.first
+              : (createdOrder.numericId == null
+                  ? fetchedOrders.first
+                  : createdOrder);
+        }
         await loadCart();
+        return true;
       }
-      return success;
+      return false;
     } catch (e) {
       debugPrint('[EcommerceViewModel] placeOrder error: $e');
       return false;
@@ -635,20 +770,37 @@ class EcommerceViewModel extends ViewModel {
     notifyListeners();
   }
 
-  Future<List<OrderModel>> fetchUserOrders({int? userId}) async {
-    _isLoadingOrders = true;
-    notifyListeners();
+  Future<List<OrderModel>> fetchUserOrders({
+    int? userId,
+    bool silent = false,
+  }) async {
+    if (!silent) {
+      _isLoadingOrders = true;
+      notifyListeners();
+    }
 
     try {
-      final targetUserId = userId ?? await SessionManager().getLoggedInUserId() ?? 1;
+      final targetUserId =
+          userId ?? await SessionManager().getLoggedInUserId() ?? 1;
       final fetched = await _repo.fetchOrders(userId: targetUserId);
       _orders = fetched;
+      if (_currentOrder != null && fetched.isNotEmpty) {
+        final matched = fetched.where((o) =>
+            (_currentOrder!.numericId != null &&
+                o.numericId == _currentOrder!.numericId) ||
+            o.orderId == _currentOrder!.orderId);
+        if (matched.isNotEmpty) {
+          _currentOrder = matched.first;
+        }
+      }
       return fetched;
     } catch (e) {
       debugPrint('[EcommerceViewModel] fetchUserOrders error: $e');
       return [];
     } finally {
-      _isLoadingOrders = false;
+      if (!silent) {
+        _isLoadingOrders = false;
+      }
       notifyListeners();
     }
   }

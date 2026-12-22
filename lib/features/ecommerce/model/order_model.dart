@@ -144,7 +144,6 @@ class OrderModel {
   final String? _legacyAddress;
   final String? _legacyPaymentMethod;
   final String? _legacyEstimatedDelivery;
-  final List<OrderTimelineStep>? _legacySteps;
 
   String get id => _legacyId ?? orderId;
   double get deliveryFee => _legacyDeliveryFee ?? deliveryCharge;
@@ -156,33 +155,86 @@ class OrderModel {
   String get paymentMethod => _legacyPaymentMethod ?? paymentStatus.toUpperCase();
   String get estimatedDelivery => _legacyEstimatedDelivery ?? '1-2 Days';
 
-  List<OrderTimelineStep> get steps =>
-      _legacySteps ??
-      [
-        OrderTimelineStep(
-          title: 'Order Placed',
-          time: createdAt != null
-              ? '${createdAt!.day}/${createdAt!.month} ${createdAt!.hour}:${createdAt!.minute.toString().padLeft(2, '0')}'
-              : 'Placed',
-          isCompleted: true,
-        ),
-        OrderTimelineStep(
-          title: 'Payment Confirmed',
-          time: paymentStatus.toLowerCase() == 'paid' ? 'Paid' : 'Pending',
-          isCompleted: paymentStatus.toLowerCase() == 'paid',
-        ),
-        OrderTimelineStep(
-          title: 'Processing Order',
-          time: status.toLowerCase() == 'pending' ? 'Pending Confirmation' : 'In Progress',
-          isCompleted: status.toLowerCase() != 'pending',
-          isCurrent: status.toLowerCase() == 'pending',
-        ),
-        OrderTimelineStep(
-          title: 'Out for Delivery',
-          time: status.toLowerCase() == 'delivered' ? 'Completed' : 'Pending',
-          isCompleted: status.toLowerCase() == 'delivered',
-        ),
-      ];
+  int get trackingStage {
+    final normalized =
+        status.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
+    if (normalized == 'delivered' || normalized == 'completed') {
+      return 4;
+    }
+    if (normalized == 'out_for_delivery' ||
+        normalized == 'shipped' ||
+        normalized == 'dispatched' ||
+        normalized == 'in_transit') {
+      return 3;
+    }
+    if (normalized == 'processing' ||
+        normalized == 'confirmed' ||
+        normalized == 'packed' ||
+        normalized == 'in_progress' ||
+        normalized == 'accepted') {
+      return 2;
+    }
+    return 1;
+  }
+
+  String _formatStepTime(DateTime? dt, {required String fallback}) {
+    if (dt == null) return fallback;
+    final local = dt.toLocal();
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final amPm = local.hour >= 12 ? 'PM' : 'AM';
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '${local.day} ${months[local.month - 1]}, $hour12:$minute $amPm';
+  }
+
+  List<OrderTimelineStep> get steps {
+    final stage = trackingStage;
+    return [
+      OrderTimelineStep(
+        title: 'Order Placed',
+        time: _formatStepTime(createdAt, fallback: 'Placed'),
+        isCompleted: true,
+      ),
+      OrderTimelineStep(
+        title: 'Processing',
+        time: stage > 2
+            ? 'Completed'
+            : stage == 2
+                ? _formatStepTime(updatedAt, fallback: 'In Progress')
+                : 'Pending',
+        isCompleted: stage >= 2,
+      ),
+      OrderTimelineStep(
+        title: 'Out for Delivery',
+        time: stage > 3
+            ? 'Completed'
+            : stage == 3
+                ? _formatStepTime(updatedAt, fallback: 'On the way')
+                : 'Pending',
+        isCompleted: stage >= 3,
+      ),
+      OrderTimelineStep(
+        title: 'Delivered',
+        time: stage >= 4
+            ? _formatStepTime(updatedAt, fallback: 'Delivered')
+            : 'Pending',
+        isCompleted: stage >= 4,
+      ),
+    ];
+  }
 
   const OrderModel({
     this.numericId,
@@ -211,8 +263,7 @@ class OrderModel {
         _legacyDeliveryFee = deliveryFee,
         _legacyAddress = address,
         _legacyPaymentMethod = paymentMethod,
-        _legacyEstimatedDelivery = estimatedDelivery,
-        _legacySteps = steps;
+        _legacyEstimatedDelivery = estimatedDelivery;
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     final rawId = int.tryParse(json['id']?.toString() ?? '');

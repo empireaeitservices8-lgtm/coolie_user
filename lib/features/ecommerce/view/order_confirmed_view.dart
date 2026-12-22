@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:cooli/features/ecommerce/view/ecommerce_home_view.dart';
 import 'package:cooli/features/ecommerce/view/track_order_view.dart';
+import 'package:cooli/features/ecommerce/view_model/ecommerce_view_model.dart';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
@@ -9,9 +12,33 @@ class OrderConfirmedView extends StatelessWidget {
 
   const OrderConfirmedView({super.key});
 
+  void _navigateToStore(BuildContext context) {
+    final navigator = Navigator.of(context);
+    navigator.pushNamedAndRemoveUntil(
+      MainNavigationView.routeName,
+      (route) => false,
+    );
+    navigator.pushNamed(EcommerceHomeView.routeName);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final currentOrder = context.watch<EcommerceViewModel>().currentOrder;
+    final orderLabel = currentOrder == null
+        ? 'Order Placed'
+        : (currentOrder.orderId.startsWith('#') ||
+                currentOrder.orderId.startsWith('Order')
+            ? currentOrder.orderId
+            : 'Order #${currentOrder.orderId}');
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _navigateToStore(context);
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Padding(
@@ -96,9 +123,9 @@ class OrderConfirmedView extends StatelessWidget {
                   color: CooliColors.primarySoft,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
-                  'Order #CO12345',
-                  style: TextStyle(
+                child: Text(
+                  orderLabel,
+                  style: const TextStyle(
                     color: CooliColors.primary,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -113,7 +140,11 @@ class OrderConfirmedView extends StatelessWidget {
                 text: 'Track Order',
                 showForwardArrow: true,
                 onTap: () {
-                  Navigator.pushNamed(context, TrackOrderView.routeName);
+                  Navigator.pushNamed(
+                    context,
+                    TrackOrderView.routeName,
+                    arguments: currentOrder,
+                  );
                 },
               ),
 
@@ -121,19 +152,14 @@ class OrderConfirmedView extends StatelessWidget {
 
               CooliOutlineButton(
                 text: 'Continue Shopping',
-                onTap: () {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    MainNavigationView.routeName,
-                    (route) => false,
-                  );
-                },
+                onTap: () => _navigateToStore(context),
               ),
 
               const SizedBox(height: 16),
             ],
           ),
         ),
+      ),
       ),
     );
   }

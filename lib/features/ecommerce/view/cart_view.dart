@@ -485,6 +485,7 @@ class _CartViewState extends State<CartView> {
                           text: 'Proceed to Checkout',
                           showForwardArrow: true,
                           onTap: () async {
+                            vm.clearBuyNow();
                             await vm.flushPendingQuantityUpdates();
                             if (!context.mounted) return;
                             Navigator.pushNamed(
