@@ -55,6 +55,8 @@ class _BookPorterViewState extends State<BookPorterView> {
   bool _isLoadingRoute = false;
   bool _isLoadingLocation = false;
   String? _locationError;
+  final GlobalKey _dateTimeFieldKey = GlobalKey();
+  String? _dateTimeError;
 
   bool _didInit = false;
 
@@ -518,6 +520,7 @@ class _BookPorterViewState extends State<BookPorterView> {
     final formatted = '$dateStr, $hour:$minute $period';
     setState(() {
       _dateTimeCtrl.text = formatted;
+      _dateTimeError = null;
     });
     _viewModel.setDateTime(formatted);
   }
@@ -842,13 +845,16 @@ class _BookPorterViewState extends State<BookPorterView> {
 
                       // Date & Time Input with Native Picker
                       _buildCustomInputField(
-                        label: 'Date & Time',
+                        fieldKey: _dateTimeFieldKey,
+                        label: 'Date & Time *',
                         icon: Icons.calendar_month_rounded,
                         iconColor: const Color(0xFF0284C7),
                         iconBgColor: const Color(0xFFE0F2FE),
                         controller: _dateTimeCtrl,
                         isReadOnly: true,
                         onTap: _pickDateTime,
+                        hintText: 'Select date & time',
+                        errorText: _dateTimeError,
                         trailing: IconButton(
                           icon: const Icon(
                             Icons.access_time_rounded,
@@ -967,7 +973,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   // ─── Booking Sheet & Submission ─────────────────────────────────────────────
 
   void _showBookingSheet(BuildContext ctx, PorterViewModel vm) {
-    if (_pickupCtrl.text.isEmpty || _dropCtrl.text.isEmpty) {
+    if (_pickupCtrl.text.trim().isEmpty || _dropCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
       ScaffoldMessenger.of(ctx).showSnackBar(
         SnackBar(
@@ -977,6 +983,34 @@ class _BookPorterViewState extends State<BookPorterView> {
         ),
       );
       return;
+    }
+
+    if (_dateTimeCtrl.text.trim().isEmpty) {
+      setState(() {
+        _dateTimeError = 'Please select date and time.';
+      });
+      final targetContext = _dateTimeFieldKey.currentContext;
+      if (targetContext != null) {
+        Scrollable.ensureVisible(
+          targetContext,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: 0.3,
+        );
+      }
+      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(
+          content: Text('Please select date and time.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.fixed,
+        ),
+      );
+      return;
+    }
+
+    if (_dateTimeError != null) {
+      setState(() => _dateTimeError = null);
     }
 
     String? sheetError;
@@ -2189,6 +2223,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   }
 
   Widget _buildCustomInputField({
+    Key? fieldKey,
     required String label,
     required IconData icon,
     required Color iconColor,
@@ -2200,9 +2235,12 @@ class _BookPorterViewState extends State<BookPorterView> {
     VoidCallback? onGpsTap,
     bool isGpsLoading = false,
     String? hintText,
+    String? errorText,
     Widget? trailing,
   }) {
+    final hasError = errorText != null;
     return Column(
+      key: fieldKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
@@ -2210,10 +2248,12 @@ class _BookPorterViewState extends State<BookPorterView> {
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF334155),
+                color: hasError
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFF334155),
                 letterSpacing: -0.1,
               ),
             ),
@@ -2300,12 +2340,18 @@ class _BookPorterViewState extends State<BookPorterView> {
         const SizedBox(height: 8),
         GestureDetector(
           onTap: onTap,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
             height: 56,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: hasError ? const Color(0xFFFEF2F2) : Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+              border: Border.all(
+                color: hasError
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFFE2E8F0),
+                width: hasError ? 1.5 : 1.2,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.02),
@@ -2377,6 +2423,20 @@ class _BookPorterViewState extends State<BookPorterView> {
             ),
           ),
         ),
+        if (hasError) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              errorText,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFEF4444),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

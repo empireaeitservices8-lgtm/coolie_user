@@ -1,4 +1,5 @@
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
+import 'package:cooli/features/dashboard/view/service_sub_categories_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -240,6 +241,15 @@ class _TrackPorterViewState extends State<TrackPorterView> {
         return Scaffold(
           backgroundColor: CooliColors.background,
           appBar: AppBar(
+            leading: IconButton(
+                onPressed: () {
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    MainNavigationView.routeName,
+                    (route) => false,
+                  );
+                },
+                icon: Icon(Icons.arrow_back_ios)),
             backgroundColor: Colors.white,
             elevation: 0,
             automaticallyImplyLeading: false,

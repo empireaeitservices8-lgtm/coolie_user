@@ -321,8 +321,13 @@ class ServiceConfirmedView extends StatelessWidget {
                                               .contains('upi')
                                           ? const Color(0xFF2563EB)
                                               .withValues(alpha: 0.1)
-                                          : const Color(0xFF16A34A)
-                                              .withValues(alpha: 0.1)),
+                                          : (paymentMethod
+                                                  .toLowerCase()
+                                                  .contains('card')
+                                              ? const Color(0xFF7C3AED)
+                                                  .withValues(alpha: 0.1)
+                                              : const Color(0xFF16A34A)
+                                                  .withValues(alpha: 0.1))),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
@@ -332,7 +337,11 @@ class ServiceConfirmedView extends StatelessWidget {
                                               .toLowerCase()
                                               .contains('upi')
                                           ? Icons.account_balance_rounded
-                                          : Icons.payments_rounded),
+                                          : (paymentMethod
+                                                  .toLowerCase()
+                                                  .contains('card')
+                                              ? Icons.credit_card_rounded
+                                              : Icons.payments_rounded)),
                                   color: paymentMethod
                                           .toLowerCase()
                                           .contains('wallet')
@@ -341,7 +350,11 @@ class ServiceConfirmedView extends StatelessWidget {
                                               .toLowerCase()
                                               .contains('upi')
                                           ? const Color(0xFF2563EB)
-                                          : const Color(0xFF16A34A)),
+                                          : (paymentMethod
+                                                  .toLowerCase()
+                                                  .contains('card')
+                                              ? const Color(0xFF7C3AED)
+                                              : const Color(0xFF16A34A))),
                                   size: 20,
                                 ),
                               ),

@@ -46,6 +46,24 @@ class _ControlledPorterRepo extends PorterRepo {
       };
 }
 
+Future<void> _selectDateAndTime(WidgetTester tester) async {
+  final dateField = find.widgetWithText(TextField, 'Select date & time');
+  await tester.ensureVisible(dateField);
+  await tester.tap(dateField);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+
+  // Confirm date picker
+  await tester.tap(find.text('OK'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+
+  // Confirm time picker
+  await tester.tap(find.text('OK'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({'user_id': 73});
@@ -79,11 +97,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Enter pickup & drop text so Continue opens the booking details sheet.
+    // Enter pickup & drop text and select date & time so Continue opens the booking details sheet.
     final mainFields = find.byType(TextField);
     await tester.enterText(mainFields.at(0), 'Infopark Phase 2, Kochi');
     await tester.enterText(mainFields.at(1), 'MG Road, Kochi');
     await tester.pump();
+    await _selectDateAndTime(tester);
 
     await tester.tap(find.text('Continue'));
     await tester.pump();
@@ -200,6 +219,7 @@ void main() {
     await tester.enterText(mainFields.at(0), 'Infopark Phase 2, Kochi');
     await tester.enterText(mainFields.at(1), 'MG Road, Kochi');
     await tester.pump();
+    await _selectDateAndTime(tester);
 
     await tester.tap(find.text('Continue'));
     await tester.pump();
@@ -242,5 +262,48 @@ void main() {
     expect(repo.lastPayload?['loading_requirement'], isTrue);
     expect(repo.lastPayload?['unloading_requirement'], isTrue);
     expect(find.text('Home Page'), findsOneWidget);
+  });
+
+  testWidgets('BookPorterView requires picking date and time before Continue',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final completer = Completer<Map<String, dynamic>>();
+    final repo = _ControlledPorterRepo(completer);
+    final vm = PorterViewModel(repo: repo);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PorterViewModel>.value(
+        value: vm,
+        child: const MaterialApp(
+          home: BookPorterView(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final mainFields = find.byType(TextField);
+    await tester.enterText(mainFields.at(0), 'Infopark Phase 2, Kochi');
+    await tester.enterText(mainFields.at(1), 'MG Road, Kochi');
+    await tester.pump();
+
+    // Tapping Continue without picking Date & Time should be blocked.
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Booking Details'), findsNothing);
+    expect(find.text('Please select date and time.'), findsWidgets);
+
+    // After picking Date & Time, Continue should open the Booking Details sheet.
+    await _selectDateAndTime(tester);
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Booking Details'), findsOneWidget);
   });
 }

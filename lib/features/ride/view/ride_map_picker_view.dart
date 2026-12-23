@@ -663,8 +663,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
         if (selectingPickup) {
           _pickupTitle =
               prevTitle == 'Locating current spot...' ? '' : prevTitle;
-          _hasPickupLocation =
-              _pickupTitle.isEmpty ? false : prevHasLocation;
+          _hasPickupLocation = _pickupTitle.isEmpty ? false : prevHasLocation;
         } else {
           _dropTitle = prevTitle == 'Locating current spot...' ? '' : prevTitle;
           _hasDropLocation = _dropTitle.isEmpty ? false : prevHasLocation;
@@ -711,7 +710,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
   void _confirmSelection() {
     if (widget.singleLocationOnly) {
       if (!_hasPickupLocation || _pickupTitle.trim().isEmpty) {
-        _showLocationError('Unable to confirm location. Please select a valid spot.');
+        _showLocationError(
+            'Unable to confirm location. Please select a valid spot.');
         return;
       }
       final pickupResult = LocationResult(
@@ -949,8 +949,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                             children: [
                               Text(
                                 _isSelectingPickup
-                                    ? 'PICKUP (CURRENT SPOT)'
-                                    : 'DROP-OFF DESTINATION',
+                                    ? 'Loading Location'
+                                    : 'Unloading Location',
                                 style: TextStyle(
                                   color: activeColor,
                                   fontSize: 9,
@@ -964,7 +964,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                     : (_isSelectingPickup
                                         ? (_pickupTitle.isNotEmpty
                                             ? _pickupTitle
-                                            : 'Move map to set pickup')
+                                            : 'Move map to set loading')
                                         : (_dropTitle.isNotEmpty
                                             ? _dropTitle
                                             : 'Move map to set destination')),
@@ -1100,7 +1100,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  _isSelectingPickup ? 'PICKUP' : 'DROP',
+                                  _isSelectingPickup ? 'Loading' : 'Unloading',
                                   style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w800,
@@ -1124,8 +1124,8 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                   ),
                                   decoration: InputDecoration(
                                     hintText: _isSelectingPickup
-                                        ? 'Search pickup location...'
-                                        : 'Search drop location...',
+                                        ? 'Search loading location...'
+                                        : 'Search unloading location...',
                                     hintStyle: const TextStyle(
                                       fontSize: 13,
                                       color: Color(0xFF94A3B8),
@@ -1299,7 +1299,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                         Text(
                                           widget.singleLocationOnly
                                               ? 'PINNED LOCATION'
-                                              : 'PICKUP (CURRENT)',
+                                              : 'Loading Location',
                                           style: const TextStyle(
                                             fontSize: 9,
                                             fontWeight: FontWeight.w800,
@@ -1394,7 +1394,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           const Text(
-                                            'DROP-OFF',
+                                            'Unloading Location',
                                             style: TextStyle(
                                               fontSize: 9,
                                               fontWeight: FontWeight.w800,
@@ -1405,7 +1405,7 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                           Text(
                                             _dropTitle.isNotEmpty
                                                 ? _dropTitle
-                                                : 'Tap to set drop',
+                                                : 'Tap to set unload',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1594,9 +1594,9 @@ class _RideMapPickerViewState extends State<RideMapPickerView> {
                                       : (_isSelectingPickup
                                           ? (_hasDropLocation &&
                                                   _dropTitle.isNotEmpty
-                                              ? 'Confirm Pickup'
-                                              : 'Confirm Pickup & Choose Drop')
-                                          : 'Confirm Drop Location')),
+                                              ? 'Confirm Load'
+                                              : 'Confirm Load & Choose Unload')
+                                          : 'Confirm Unload Location')),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,

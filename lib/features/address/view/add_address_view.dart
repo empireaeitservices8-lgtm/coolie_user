@@ -120,8 +120,8 @@ class _AddAddressViewState extends State<AddAddressView> {
 
       // 1. Primary: Structured reverse geocoding via native Geocoder (exact city, state, PIN)
       try {
-        final placemarks =
-            await Geocoding().placemarkFromCoordinates(loc.latitude, loc.longitude);
+        final placemarks = await Geocoding()
+            .placemarkFromCoordinates(loc.latitude, loc.longitude);
         if (placemarks.isNotEmpty) {
           final p = placemarks.first;
           resolvedCity = (p.locality?.trim().isNotEmpty == true
@@ -199,10 +199,8 @@ class _AddAddressViewState extends State<AddAddressView> {
 
           if (resolvedState.isEmpty) {
             for (final seg in segments) {
-              final cleaned = seg
-                  .replaceAll(RegExp(r'\b\d{6}\b'), '')
-                  .trim()
-                  .toLowerCase();
+              final cleaned =
+                  seg.replaceAll(RegExp(r'\b\d{6}\b'), '').trim().toLowerCase();
               for (final entry in stateAliases.entries) {
                 if (cleaned == entry.key || cleaned.contains(entry.key)) {
                   resolvedState = entry.value;
@@ -470,8 +468,7 @@ class _AddAddressViewState extends State<AddAddressView> {
                   const SizedBox(width: 10),
                   _buildTypeChip('work', 'Work', Icons.work_rounded),
                   const SizedBox(width: 10),
-                  _buildTypeChip(
-                      'other', 'Other', Icons.location_on_rounded),
+                  _buildTypeChip('other', 'Other', Icons.location_on_rounded),
                 ],
               ),
 

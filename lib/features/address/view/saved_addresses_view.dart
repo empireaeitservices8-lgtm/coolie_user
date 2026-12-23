@@ -632,33 +632,33 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
           ),
 
           // Coordinates chip if available
-          if (item.latitude != null && item.longitude != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: CooliColors.borderLight),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.pin_drop_rounded,
-                      size: 12, color: Colors.purple),
-                  const SizedBox(width: 4),
-                  Text(
-                    'GPS: ${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: CooliColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          // if (item.latitude != null && item.longitude != null) ...[
+          //   const SizedBox(height: 10),
+          //   Container(
+          //     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          //     decoration: BoxDecoration(
+          //       color: const Color(0xFFF8FAFC),
+          //       borderRadius: BorderRadius.circular(8),
+          //       border: Border.all(color: CooliColors.borderLight),
+          //     ),
+          //     child: Row(
+          //       mainAxisSize: MainAxisSize.min,
+          //       children: [
+          //         const Icon(Icons.pin_drop_rounded,
+          //             size: 12, color: Colors.purple),
+          //         const SizedBox(width: 4),
+          //         Text(
+          //           'GPS: ${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
+          //           style: const TextStyle(
+          //             fontSize: 11,
+          //             fontWeight: FontWeight.w600,
+          //             color: CooliColors.textMuted,
+          //           ),
+          //         ),
+          //       ],
+          //     ),
+          //   ),
+          // ],
         ],
       ),
     );
@@ -833,9 +833,11 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
                   ),
                   title: const Text('Pick on Google Map',
                       style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Pin location visually on interactive map',
+                  subtitle: const Text(
+                      'Pin location visually on interactive map',
                       style: TextStyle(fontSize: 12)),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                  trailing:
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 15),
                   onTap: () {
                     Navigator.pop(ctx);
                     _navigateToAdd(openMap: true);
@@ -861,7 +863,8 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
                   subtitle: const Text(
                       'Fill address line, landmark, city, and pincode',
                       style: TextStyle(fontSize: 12)),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                  trailing:
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 15),
                   onTap: () {
                     Navigator.pop(ctx);
                     _navigateToAdd(openMap: false);
@@ -1180,14 +1183,12 @@ class _EditAddressSheetState extends State<_EditAddressSheet> {
     );
   }
 
-  Widget _buildTypeChip(
-      ({String value, String label, IconData icon}) option) {
+  Widget _buildTypeChip(({String value, String label, IconData icon}) option) {
     final isSelected = _selectedType == option.value;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: _isSaving
-          ? null
-          : () => setState(() => _selectedType = option.value),
+      onTap:
+          _isSaving ? null : () => setState(() => _selectedType = option.value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 11),
@@ -1214,8 +1215,7 @@ class _EditAddressSheetState extends State<_EditAddressSheet> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color:
-                    isSelected ? CooliColors.primary : CooliColors.textDark,
+                color: isSelected ? CooliColors.primary : CooliColors.textDark,
               ),
             ),
           ],

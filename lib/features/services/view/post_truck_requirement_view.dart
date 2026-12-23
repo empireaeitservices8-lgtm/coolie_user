@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/activity/view_model/activity_view_model.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
@@ -51,11 +52,16 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
   late final TextEditingController _materialController;
   late final TextEditingController _weightController;
   late final TextEditingController _budgetController;
+  final TextEditingController _cardHolderController = TextEditingController();
+  final TextEditingController _cardNumberController = TextEditingController();
+  final TextEditingController _cardExpiryController = TextEditingController();
+  final TextEditingController _cardCvvController = TextEditingController();
+  bool _obscureCardCvv = true;
   late String _truckType;
-  late String _pickupDateTime;
-  late String _pickupDateApi;
-  String _pickupTimeApi = '10:00:00';
-  String _paymentMethod = 'Cash on Delivery';
+  String _pickupDateTime = '';
+  String _pickupDateApi = '';
+  String _pickupTimeApi = '';
+  String _paymentMethod = '';
   bool _isFavorite = false;
   bool _isSubmitting = false;
   bool _submittedOnce = false;
@@ -114,29 +120,10 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
     _dropLat = widget.dropLat ?? 12.9716;
     _dropLng = widget.dropLng ?? 77.5946;
     _truckType = widget.initialTruckType ?? 'Open Body (20-30T)';
-    final defaultDate = DateTime.now().add(const Duration(days: 1));
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    _pickupDateTime =
-        '${defaultDate.day} ${months[defaultDate.month - 1]} ${defaultDate.year}, 10:00 AM';
-    _pickupDateApi =
-        '${defaultDate.year}-${defaultDate.month.toString().padLeft(2, '0')}-${defaultDate.day.toString().padLeft(2, '0')}';
     final initialBudget =
         (widget.initialFare != null && widget.initialFare!.trim().isNotEmpty)
             ? widget.initialFare!.trim()
-            : '20,000';
+            : '';
 
     _pickupController = TextEditingController(text: initialPickup);
     _dropController = TextEditingController(text: initialDrop);
@@ -165,6 +152,10 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
     _materialController.dispose();
     _weightController.dispose();
     _budgetController.dispose();
+    _cardHolderController.dispose();
+    _cardNumberController.dispose();
+    _cardExpiryController.dispose();
+    _cardCvvController.dispose();
     super.dispose();
   }
 
@@ -177,7 +168,8 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
       if (location != null &&
           location.latitude != 0 &&
           location.longitude != 0 &&
-          (forceUpdate || (!_userEditedPickup && _pickupController.text.trim().isEmpty))) {
+          (forceUpdate ||
+              (!_userEditedPickup && _pickupController.text.trim().isEmpty))) {
         final formatted = _cleanDisplayAddress(
           location.fullAddress,
           fallback: location.title,
@@ -239,9 +231,8 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
       );
 
       if (!mounted) return;
-      final latestText = (isPickup ? _pickupController : _dropController)
-          .text
-          .trim();
+      final latestText =
+          (isPickup ? _pickupController : _dropController).text.trim();
       if (latestText != trimmed) return;
 
       setState(() {
@@ -443,6 +434,14 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                       subtitle: 'Google Pay, PhonePe, Paytm, BHIM',
                       icon: Icons.account_balance_rounded,
                       color: const Color(0xFF2563EB),
+                    ),
+
+                    // 3. Card Option
+                    _buildPaymentSelectorTile(
+                      title: 'Card',
+                      subtitle: 'Credit / Debit Card',
+                      icon: Icons.credit_card_rounded,
+                      color: const Color(0xFF7C3AED),
                     ),
 
                     // 3. Coolie Wallet Option
@@ -806,87 +805,410 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
     );
   }
 
+  Widget _buildCardDetailsForm() {
+    InputDecoration fieldDecoration({
+      required String label,
+      required String hint,
+      required IconData icon,
+      Widget? suffixIcon,
+    }) {
+      return InputDecoration(
+        labelText: label,
+        hintText: hint,
+        labelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF64748B),
+        ),
+        hintStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w400,
+          color: Color(0xFF94A3B8),
+        ),
+        prefixIcon: Icon(icon, size: 19, color: const Color(0xFF7C3AED)),
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: const Color(0xFFF8FAFC),
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF7C3AED), width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFEF4444)),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+        ),
+        errorStyle: const TextStyle(
+          fontSize: 11,
+          color: Color(0xFFEF4444),
+          fontWeight: FontWeight.w600,
+        ),
+      );
+    }
+
+    final autovalidate = _submittedOnce
+        ? AutovalidateMode.onUserInteraction
+        : AutovalidateMode.disabled;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDDD6FE)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF7C3AED).withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F3FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.credit_card_rounded,
+                  color: Color(0xFF7C3AED),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Card Details',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      'Enter your credit or debit card information',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _cardHolderController,
+            textCapitalization: TextCapitalization.words,
+            autovalidateMode: autovalidate,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0F172A),
+            ),
+            decoration: fieldDecoration(
+              label: 'Cardholder Name *',
+              hint: 'Name as on card',
+              icon: Icons.person_outline_rounded,
+            ),
+            validator: (val) {
+              if ((val ?? '').trim().isEmpty) {
+                return 'Cardholder name is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _cardNumberController,
+            keyboardType: TextInputType.number,
+            autovalidateMode: autovalidate,
+            inputFormatters: [
+              _CardNumberInputFormatter(),
+            ],
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0F172A),
+              letterSpacing: 1.0,
+            ),
+            decoration: fieldDecoration(
+              label: 'Card Number *',
+              hint: '1234 5678 9012 3456',
+              icon: Icons.credit_card_outlined,
+            ),
+            validator: (val) {
+              final digits = (val ?? '').replaceAll(RegExp(r'\D'), '');
+              if (digits.isEmpty) {
+                return 'Card number is required';
+              }
+              if (digits.length != 16) {
+                return 'Enter a valid 16-digit card number';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _cardExpiryController,
+                  keyboardType: TextInputType.number,
+                  autovalidateMode: autovalidate,
+                  inputFormatters: [
+                    _CardExpiryInputFormatter(),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F172A),
+                  ),
+                  decoration: fieldDecoration(
+                    label: 'Expiry (MM/YY) *',
+                    hint: 'MM/YY',
+                    icon: Icons.date_range_outlined,
+                  ),
+                  validator: (val) {
+                    final trimmed = (val ?? '').trim();
+                    if (trimmed.isEmpty) {
+                      return 'Expiry is required';
+                    }
+                    final match = RegExp(r'^(0[1-9]|1[0-2])/(\d{2})$')
+                        .firstMatch(trimmed);
+                    if (match == null) {
+                      return 'Use MM/YY format';
+                    }
+                    final month = int.parse(match.group(1)!);
+                    final year = 2000 + int.parse(match.group(2)!);
+                    final now = DateTime.now();
+                    if (year < now.year ||
+                        (year == now.year && month < now.month)) {
+                      return 'Card has expired';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: _cardCvvController,
+                  keyboardType: TextInputType.number,
+                  obscureText: _obscureCardCvv,
+                  autovalidateMode: autovalidate,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F172A),
+                    letterSpacing: 1.5,
+                  ),
+                  decoration: fieldDecoration(
+                    label: 'CVV *',
+                    hint: '•••',
+                    icon: Icons.lock_outline_rounded,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureCardCvv
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 18,
+                        color: const Color(0xFF94A3B8),
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscureCardCvv = !_obscureCardCvv),
+                    ),
+                  ),
+                  validator: (val) {
+                    final digits = (val ?? '').replaceAll(RegExp(r'\D'), '');
+                    if (digits.isEmpty) {
+                      return 'CVV is required';
+                    }
+                    if (digits.length < 3 || digits.length > 4) {
+                      return 'Enter 3 or 4 digits';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Row(
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: 13,
+                color: Color(0xFF64748B),
+              ),
+              SizedBox(width: 5),
+              Text(
+                'Card details are encrypted and secured.',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRequirementCard({
     required IconData icon,
     required String label,
     required String value,
+    String? hintText,
+    String? errorText,
     required VoidCallback onTap,
   }) {
+    final isEmpty = value.trim().isEmpty;
+    final hasError = errorText != null && errorText.trim().isNotEmpty;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Left Icon Box
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: const Color(0xFF4F46E5),
-                    size: 22,
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: hasError
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFFE2E8F0),
+                width: hasError ? 1.4 : 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.02),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
                 ),
-                const SizedBox(width: 14),
-                // Middle Labels
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF64748B),
-                          fontWeight: FontWeight.w600,
+                      // Left Icon Box
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: hasError
+                              ? const Color(0xFFFEF2F2)
+                              : const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          icon,
+                          color: hasError
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFF4F46E5),
+                          size: 22,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        value,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
-                          height: 1.3,
+                      const SizedBox(width: 14),
+                      // Middle Labels
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: hasError
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF64748B),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              isEmpty ? (hintText ?? '') : value,
+                              style: TextStyle(
+                                fontSize: isEmpty ? 13.5 : 14,
+                                fontWeight:
+                                    isEmpty ? FontWeight.w500 : FontWeight.w700,
+                                color: isEmpty
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF0F172A),
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                      // Right Chevron
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Color(0xFF94A3B8),
+                        size: 22,
                       ),
                     ],
                   ),
                 ),
-                // Right Chevron
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: Color(0xFF94A3B8),
-                  size: 22,
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+          if (hasError) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Text(
+                errorText,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1029,7 +1351,8 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                           _buildTextFieldCard(
                             icon: Icons.inventory_2_outlined,
                             label: 'Material Type *',
-                            hintText: 'e.g. Construction Material, Cement, Steel',
+                            hintText:
+                                'e.g. Construction Material, Cement, Steel',
                             controller: _materialController,
                           ),
 
@@ -1058,106 +1381,125 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                           ),
 
                           // 5. Pickup Date & Time
-                        _buildRequirementCard(
-                          icon: Icons.calendar_today_outlined,
-                          label: 'Pickup Date & Time *',
-                          value: _pickupDateTime,
-                          onTap: () async {
-                            final now = DateTime.now();
-                            final pickedDate = await showDatePicker(
-                              context: context,
-                              initialDate: now,
-                              firstDate: now,
-                              lastDate: now.add(const Duration(days: 90)),
-                            );
-                            if (pickedDate == null) return;
-                            if (!context.mounted) return;
-                            final pickedTime = await showTimePicker(
-                              context: context,
-                              initialTime: const TimeOfDay(hour: 10, minute: 0),
-                            );
-                            if (pickedTime == null) return;
-                            if (!mounted) return;
-                            setState(() {
-                              final months = [
-                                'Jan',
-                                'Feb',
-                                'Mar',
-                                'Apr',
-                                'May',
-                                'Jun',
-                                'Jul',
-                                'Aug',
-                                'Sep',
-                                'Oct',
-                                'Nov',
-                                'Dec'
-                              ];
-                              final period = pickedTime.period == DayPeriod.am
-                                  ? 'AM'
-                                  : 'PM';
-                              final hour = pickedTime.hourOfPeriod == 0
-                                  ? 12
-                                  : pickedTime.hourOfPeriod;
-                              final minute =
-                                  pickedTime.minute.toString().padLeft(2, '0');
-                              _pickupDateTime =
-                                  '${pickedDate.day} ${months[pickedDate.month - 1]} ${pickedDate.year}, $hour:$minute $period';
-                              _pickupDateApi =
-                                  '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
-                              _pickupTimeApi =
-                                  '${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}:00';
-                            });
-                          },
-                        ),
+                          _buildRequirementCard(
+                            icon: Icons.calendar_today_outlined,
+                            label: 'Pickup Date & Time *',
+                            value: _pickupDateTime,
+                            hintText: 'Select pickup date & time',
+                            errorText: _submittedOnce &&
+                                    (_pickupDateTime.trim().isEmpty ||
+                                        _pickupDateApi.trim().isEmpty ||
+                                        _pickupTimeApi.trim().isEmpty)
+                                ? 'Pickup Date & Time is required'
+                                : null,
+                            onTap: () async {
+                              final now = DateTime.now();
+                              final pickedDate = await showDatePicker(
+                                context: context,
+                                initialDate: now,
+                                firstDate: now,
+                                lastDate: now.add(const Duration(days: 90)),
+                              );
+                              if (pickedDate == null) return;
+                              if (!context.mounted) return;
+                              final pickedTime = await showTimePicker(
+                                context: context,
+                                initialTime:
+                                    const TimeOfDay(hour: 10, minute: 0),
+                              );
+                              if (pickedTime == null) return;
+                              if (!mounted) return;
+                              setState(() {
+                                final months = [
+                                  'Jan',
+                                  'Feb',
+                                  'Mar',
+                                  'Apr',
+                                  'May',
+                                  'Jun',
+                                  'Jul',
+                                  'Aug',
+                                  'Sep',
+                                  'Oct',
+                                  'Nov',
+                                  'Dec'
+                                ];
+                                final period = pickedTime.period == DayPeriod.am
+                                    ? 'AM'
+                                    : 'PM';
+                                final hour = pickedTime.hourOfPeriod == 0
+                                    ? 12
+                                    : pickedTime.hourOfPeriod;
+                                final minute = pickedTime.minute
+                                    .toString()
+                                    .padLeft(2, '0');
+                                _pickupDateTime =
+                                    '${pickedDate.day} ${months[pickedDate.month - 1]} ${pickedDate.year}, $hour:$minute $period';
+                                _pickupDateApi =
+                                    '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                                _pickupTimeApi =
+                                    '${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}:00';
+                              });
+                            },
+                          ),
 
-                        // 6. Expected Fare / Budget
-                        _buildTextFieldCard(
-                          icon: Icons.currency_rupee_rounded,
-                          label: 'Expected Fare / Budget *',
-                          hintText: 'e.g. 20,000',
-                          keyboardType: TextInputType.number,
-                          controller: _budgetController,
-                          validator: (val) {
-                            final trimmed = (val ?? '').trim();
-                            if (trimmed.isEmpty) {
-                              return 'Expected Fare / Budget is required';
-                            }
-                            if (trimmed.contains('-') || trimmed.contains('–')) {
-                              return 'Enter a single budget amount (e.g. 20,000)';
-                            }
-                            final cleaned =
-                                trimmed.replaceAll(RegExp(r'[^0-9]'), '');
-                            final parsed = int.tryParse(cleaned);
-                            if (parsed == null || parsed <= 0) {
-                              return 'Enter a valid budget amount (e.g. 20,000)';
-                            }
-                            return null;
-                          },
-                        ),
+                          // 6. Expected Fare / Budget
+                          _buildTextFieldCard(
+                            icon: Icons.currency_rupee_rounded,
+                            label: 'Expected Fare / Budget *',
+                            hintText: 'e.g. 20,000',
+                            keyboardType: TextInputType.number,
+                            controller: _budgetController,
+                            validator: (val) {
+                              final trimmed = (val ?? '').trim();
+                              if (trimmed.isEmpty) {
+                                return 'Expected Fare / Budget is required';
+                              }
+                              if (trimmed.contains('-') ||
+                                  trimmed.contains('–')) {
+                                return 'Enter a single budget amount (e.g. 20,000)';
+                              }
+                              final cleaned =
+                                  trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+                              final parsed = int.tryParse(cleaned);
+                              if (parsed == null || parsed <= 0) {
+                                return 'Enter a valid budget amount (e.g. 20,000)';
+                              }
+                              return null;
+                            },
+                          ),
 
-                        // 8. Payment Method (Cash, UPI, Wallet)
-                        Consumer<WalletViewModel>(
-                          builder: (context, walletVM, _) {
-                            //final balance = walletVM.balance;
-                            //final isWallet = _paymentMethod == 'Coolie Wallet';
-                            return _buildRequirementCard(
-                              icon: _paymentMethod == 'UPI'
-                                  ? Icons.account_balance_rounded
-                                  : Icons.payments_rounded,
-                              label: 'Payment Method *',
-                              value: _paymentMethod,
-                              onTap: _showPaymentSelector,
-                            );
-                          },
-                        ),
+                          // 8. Payment Method (Cash, UPI, Wallet)
+                          Consumer<WalletViewModel>(
+                            builder: (context, walletVM, _) {
+                              //final balance = walletVM.balance;
+                              //final isWallet = _paymentMethod == 'Coolie Wallet';
+                              return _buildRequirementCard(
+                                icon: _paymentMethod == 'UPI'
+                                    ? Icons.account_balance_rounded
+                                    : (_paymentMethod == 'Card'
+                                        ? Icons.credit_card_rounded
+                                        : Icons.payments_rounded),
+                                label: 'Payment Method *',
+                                value: _paymentMethod,
+                                hintText: 'Select payment method',
+                                errorText: _submittedOnce &&
+                                        _paymentMethod.trim().isEmpty
+                                    ? 'Payment Method is required'
+                                    : null,
+                                onTap: _showPaymentSelector,
+                              );
+                            },
+                          ),
 
-                        const SizedBox(height: 80),
-                      ],
+                          if (_paymentMethod == 'Card') _buildCardDetailsForm(),
+
+                          const SizedBox(height: 80),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
 
                 // Bottom Action CTA Button
                 Container(
@@ -1193,6 +1535,7 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                   _truckType.trim().isEmpty ||
                                   _pickupDateTime.trim().isEmpty ||
                                   _pickupDateApi.trim().isEmpty ||
+                                  _pickupTimeApi.trim().isEmpty ||
                                   _paymentMethod.trim().isEmpty) {
                                 showCooliToast(
                                   context,
@@ -1483,6 +1826,14 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                   iconColor: const Color(0xFF10B981),
                                 );
 
+                                final cardDigits = _cardNumberController.text
+                                    .replaceAll(RegExp(r'\D'), '');
+                                final displayPaymentMethod = _paymentMethod ==
+                                            'Card' &&
+                                        cardDigits.length >= 4
+                                    ? 'Card (•••• ${cardDigits.substring(cardDigits.length - 4)})'
+                                    : _paymentMethod;
+
                                 Navigator.pushReplacement(
                                   context,
                                   MaterialPageRoute(
@@ -1496,7 +1847,7 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                           result.load?.phoneNumber ?? '',
                                       pickupTime: _pickupDateTime,
                                       truckType: _truckType,
-                                      paymentMethod: _paymentMethod,
+                                      paymentMethod: displayPaymentMethod,
                                       load: result.load,
                                     ),
                                   ),
@@ -1561,6 +1912,45 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CardNumberInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final capped = digits.length > 16 ? digits.substring(0, 16) : digits;
+    final buffer = StringBuffer();
+    for (int i = 0; i < capped.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write(' ');
+      buffer.write(capped[i]);
+    }
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _CardExpiryInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final capped = digits.length > 4 ? digits.substring(0, 4) : digits;
+    final formatted = capped.length > 2
+        ? '${capped.substring(0, 2)}/${capped.substring(2)}'
+        : capped;
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
