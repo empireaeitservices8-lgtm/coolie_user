@@ -324,6 +324,32 @@ class EcommerceRepo {
     return [];
   }
 
+  /// Track Order: GET /orders/track?order_id={orderId}
+  Future<OrderTrackingModel?> trackOrder({required String orderId}) async {
+    try {
+      final trimmed = orderId.trim();
+      if (trimmed.isEmpty) return null;
+      log('[EcommerceRepo] Tracking order from: $urlOrdersTrack?order_id=$trimmed');
+      final response = await _dio.get(
+        urlOrdersTrack,
+        queryParameters: {'order_id': trimmed},
+        options: Options(
+          headers: {'Accept': 'application/json'},
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      if (response.data is Map) {
+        return OrderTrackingModel.fromJson(
+          Map<String, dynamic>.from(response.data as Map),
+        );
+      }
+    } catch (e) {
+      log('[EcommerceRepo] trackOrder error: $e');
+    }
+    return null;
+  }
+
   /// Create Address: POST /addresses/
   Future<int?> createAddress({
     required int userId,

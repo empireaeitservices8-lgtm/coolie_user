@@ -192,12 +192,7 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
         ),
         title: const Text(
           'My Consignment Bookings',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
         actions: [

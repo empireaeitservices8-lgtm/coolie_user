@@ -130,7 +130,8 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
 
     String? pickNonEmpty(String? primary, String? fallback) {
       if (primary != null && primary.trim().isNotEmpty) return primary.trim();
-      if (fallback != null && fallback.trim().isNotEmpty) return fallback.trim();
+      if (fallback != null && fallback.trim().isNotEmpty)
+        return fallback.trim();
       return null;
     }
 
@@ -243,8 +244,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       unloadingPoint:
           pickNonEmpty(parsed?.unloadingPoint, base.unloadingPoint) ??
               base.unloadingPoint,
-      distance:
-          pickNonEmpty(parsed?.distance, base.distance) ?? base.distance,
+      distance: pickNonEmpty(parsed?.distance, base.distance) ?? base.distance,
       materialTypeDisplay: pickNonEmpty(
         data['material_type_display']?.toString() ??
             loadMap['material_type_display']?.toString() ??
@@ -363,8 +363,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
             steps.add(
               _WorkflowStepItem(
                 stepNumber: int.tryParse(map['step_number']?.toString() ?? ''),
-                title: _formatLabel(
-                    (map['title'] ?? entry.key).toString()),
+                title: _formatLabel((map['title'] ?? entry.key).toString()),
                 subtitle: (map['subtitle'] ??
                         map['description'] ??
                         map['message'] ??
@@ -382,7 +381,9 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                 subtitle: val?.toString() ?? '',
                 timestamp: '',
                 isCompleted: val == true ||
-                    (val is String && val.trim().isNotEmpty && val != 'pending'),
+                    (val is String &&
+                        val.trim().isNotEmpty &&
+                        val != 'pending'),
                 isActive: false,
               ),
             );
@@ -553,8 +554,8 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     if (cleaned.isEmpty) return raw;
     return cleaned
         .split(RegExp(r'\s+'))
-        .map((w) =>
-            w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+        .map(
+            (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
         .join(' ');
   }
 
@@ -577,8 +578,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
         'Nov',
         'Dec',
       ];
-      final hour =
-          dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+      final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
       final minute = dt.minute.toString().padLeft(2, '0');
       final period = dt.hour >= 12 ? 'PM' : 'AM';
       return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hour:$minute $period';
@@ -604,9 +604,8 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
   @override
   Widget build(BuildContext context) {
     final load = _effectiveLoad;
-    final displayId = load.bookingId?.isNotEmpty == true
-        ? load.bookingId!
-        : load.id;
+    final displayId =
+        load.bookingId?.isNotEmpty == true ? load.bookingId! : load.id;
     final steps = _extractWorkflowSteps();
     final extras = _extractExtraWorkflowFields();
     final rawBids = (_workflowData?['bids'] is List)
@@ -631,32 +630,19 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Text(
               'Consignment Details',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
-              ),
+              style: CooliTextStyles.pageTitle,
             ),
-            if (displayId.isNotEmpty)
-              Text(
-                displayId,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: CooliColors.textMuted,
-                ),
-              ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh Workflow',
-            icon: const Icon(Icons.refresh_rounded, color: CooliColors.textDark),
+            icon:
+                const Icon(Icons.refresh_rounded, color: CooliColors.textDark),
             onPressed: _fetchWorkflow,
           ),
         ],
@@ -794,18 +780,18 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                         color: CooliColors.textDark,
                       ),
                     ),
-                    if (load.bookingId != null &&
-                        load.bookingId!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'Booking ID: ${load.bookingId}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: CooliColors.textMuted,
-                        ),
-                      ),
-                    ],
+                    // if (load.bookingId != null &&
+                    //     load.bookingId!.isNotEmpty) ...[
+                    //   const SizedBox(height: 2),
+                    //   Text(
+                    //     'Booking ID: ${load.bookingId}',
+                    //     style: const TextStyle(
+                    //       fontSize: 12,
+                    //       fontWeight: FontWeight.w600,
+                    //       color: CooliColors.textMuted,
+                    //     ),
+                    //   ),
+                    // ],
                   ],
                 ),
               ),
@@ -1018,18 +1004,18 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                   color: CooliColors.textDark,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                [
-                  if (truckNo.isNotEmpty) truckNo,
-                  if (driverName.isNotEmpty) 'Driver: $driverName',
-                  if (eta != null) 'ETA: ${eta}h',
-                ].join(' • '),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: CooliColors.textMuted,
-                ),
-              ),
+              // const SizedBox(height: 3),
+              // Text(
+              //   [
+              //     if (truckNo.isNotEmpty) truckNo,
+              //     if (driverName.isNotEmpty) 'Driver: $driverName',
+              //     if (eta != null) 'ETA: ${eta}h',
+              //   ].join(' • '),
+              //   style: const TextStyle(
+              //     fontSize: 12,
+              //     color: CooliColors.textMuted,
+              //   ),
+              // ),
             ],
           ),
         ),
@@ -1337,11 +1323,11 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
             'Truck Type',
             load.truckTypeDisplay ?? load.truckType,
           ),
-          _buildInfoRow('Agreed / Est. Fare', _formatFare(load)),
-          _buildInfoRow('Payment Terms', load.paymentTerms),
-          if (load.specialRequirements != null &&
-              load.specialRequirements!.trim().isNotEmpty)
-            _buildInfoRow('Special Notes', load.specialRequirements!.trim()),
+          // _buildInfoRow('Agreed / Est. Fare', _formatFare(load)),
+          // _buildInfoRow('Payment Terms', load.paymentTerms),
+          // if (load.specialRequirements != null &&
+          //     load.specialRequirements!.trim().isNotEmpty)
+          //   _buildInfoRow('Special Notes', load.specialRequirements!.trim()),
         ],
       ),
     );

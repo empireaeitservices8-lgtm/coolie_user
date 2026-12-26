@@ -335,3 +335,119 @@ class OrderModel {
     );
   }
 }
+
+class OrderTrackingStepModel {
+  final String key;
+  final String status;
+  final String date;
+  final String time;
+  final bool completed;
+
+  const OrderTrackingStepModel({
+    required this.key,
+    required this.status,
+    required this.date,
+    required this.time,
+    required this.completed,
+  });
+
+  factory OrderTrackingStepModel.fromJson(Map<String, dynamic> json) {
+    return OrderTrackingStepModel(
+      key: json['key']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      date: json['date']?.toString() ?? '',
+      time: json['time']?.toString() ?? '',
+      completed: json['completed'] == true,
+    );
+  }
+
+  String get formattedDateTime {
+    final d = date.trim();
+    final t = time.trim();
+    if (d.isNotEmpty && t.isNotEmpty) return '$d, $t';
+    if (d.isNotEmpty) return d;
+    if (t.isNotEmpty) return t;
+    return 'Pending';
+  }
+}
+
+class OrderTrackingModel {
+  final String orderId;
+  final int? id;
+  final String currentStatus;
+  final String status;
+  final String statusDisplay;
+  final String paymentStatus;
+  final String paymentStatusDisplay;
+  final List<OrderTrackingStepModel> statusHistory;
+  final String expectedDelivery;
+  final String expectedDeliveryTime;
+  final double totalAmount;
+
+  const OrderTrackingModel({
+    required this.orderId,
+    this.id,
+    required this.currentStatus,
+    required this.status,
+    required this.statusDisplay,
+    required this.paymentStatus,
+    required this.paymentStatusDisplay,
+    required this.statusHistory,
+    required this.expectedDelivery,
+    required this.expectedDeliveryTime,
+    required this.totalAmount,
+  });
+
+  factory OrderTrackingModel.fromJson(Map<String, dynamic> json) {
+    final history = <OrderTrackingStepModel>[];
+    if (json['status_history'] is List) {
+      for (final item in json['status_history'] as List) {
+        if (item is Map) {
+          history.add(
+            OrderTrackingStepModel.fromJson(Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+    }
+
+    return OrderTrackingModel(
+      orderId: json['order_id']?.toString() ?? '',
+      id: int.tryParse(json['id']?.toString() ?? ''),
+      currentStatus: (json['current_status'] ?? json['status'] ?? '')
+          .toString()
+          .toLowerCase(),
+      status: json['status']?.toString().toLowerCase() ?? '',
+      statusDisplay: json['status_display']?.toString() ?? '',
+      paymentStatus: json['payment_status']?.toString().toLowerCase() ?? '',
+      paymentStatusDisplay: json['payment_status_display']?.toString() ?? '',
+      statusHistory: history,
+      expectedDelivery: json['expected_delivery']?.toString() ?? '',
+      expectedDeliveryTime: json['expected_delivery_time']?.toString() ?? '',
+      totalAmount:
+          double.tryParse(json['total_amount']?.toString() ?? '') ?? 0.0,
+    );
+  }
+
+  List<OrderTimelineStep> toTimelineSteps() {
+    final normalizedCurrent = currentStatus.trim().toLowerCase();
+    return statusHistory.map((item) {
+      final isCurrent = !item.completed &&
+          item.key.trim().toLowerCase() == normalizedCurrent;
+      return OrderTimelineStep(
+        title: item.status,
+        time: item.formattedDateTime,
+        isCompleted: item.completed,
+        isCurrent: isCurrent,
+      );
+    }).toList();
+  }
+
+  String get formattedEstimatedDelivery {
+    final d = expectedDelivery.trim();
+    final t = expectedDeliveryTime.trim();
+    if (d.isNotEmpty && t.isNotEmpty) return '$d, $t';
+    if (d.isNotEmpty) return d;
+    if (t.isNotEmpty) return t;
+    return '1-2 Days';
+  }
+}

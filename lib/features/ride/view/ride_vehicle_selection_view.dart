@@ -499,122 +499,45 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
 
   Widget _buildHeader(Color primaryBlue, String title) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Back Button to return to Coolie Home Screen
-            Material(
-              color: _appColors.colorWhite,
-              shape: const CircleBorder(),
-              child: InkWell(
-                onTap: () => Navigator.maybePop(context),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: CooliColors.border),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+        // Back Button to return to Coolie Home Screen
+        Material(
+          color: _appColors.colorWhite,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: () => Navigator.maybePop(context),
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: CooliColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
-                  child: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: CooliColors.textDark,
-                    size: 18,
-                  ),
-                ),
+                ],
+              ),
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: CooliColors.textDark,
+                size: 18,
               ),
             ),
-            const SizedBox(width: 12),
-
-            // Coolie Logo & App Name
-            // ClipRRect(
-            //   borderRadius: BorderRadius.circular(11),
-            //   child: Image.asset(
-            //     'assets/images/cooli_logo.png',
-            //     width: 38,
-            //     height: 38,
-            //     fit: BoxFit.cover,
-            //     filterQuality: FilterQuality.high,
-            //     errorBuilder: (_, __, ___) => Container(
-            //       width: 38,
-            //       height: 38,
-            //       decoration: BoxDecoration(
-            //         color: primaryBlue,
-            //         borderRadius: BorderRadius.circular(11),
-            //       ),
-            //       child: const Icon(
-            //         Icons.directions_car_filled_rounded,
-            //         color: Colors.white,
-            //         size: 20,
-            //       ),
-            //     ),
-            //   ),
-            // ),
-            const SizedBox(width: 9),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: primaryBlue,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
+          ),
         ),
-
-        // Notification Bell Icon (no Wallet)
-        // Material(
-        //   color: _appColors.colorWhite,
-        //   shape: const CircleBorder(),
-        //   child: InkWell(
-        //     onTap: () {
-        //       ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        //       ScaffoldMessenger.of(context).showSnackBar(
-        //         SnackBar(
-        //           content: const Text('No new ride notifications'),
-        //           backgroundColor: CooliColors.textDark,
-        //           behavior: SnackBarBehavior.floating,
-        //           duration: const Duration(seconds: 2),
-        //           shape: RoundedRectangleBorder(
-        //             borderRadius: BorderRadius.circular(12),
-        //           ),
-        //         ),
-        //       );
-        //     },
-        //     customBorder: const CircleBorder(),
-        //     child: Container(
-        //       width: 42,
-        //       height: 42,
-        //       decoration: BoxDecoration(
-        //         shape: BoxShape.circle,
-        //         border: Border.all(color: CooliColors.border),
-        //         boxShadow: [
-        //           BoxShadow(
-        //             color: Colors.black.withValues(alpha: 0.04),
-        //             blurRadius: 8,
-        //             offset: const Offset(0, 2),
-        //           ),
-        //         ],
-        //       ),
-        //       child: Icon(
-        //         Icons.notifications_none_rounded,
-        //         color: primaryBlue,
-        //         size: 22,
-        //       ),
-        //     ),
-        //   ),
-        // ),
+        Expanded(
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: CooliTextStyles.pageTitle,
+          ),
+        ),
+        const SizedBox(width: 40),
       ],
     );
   }

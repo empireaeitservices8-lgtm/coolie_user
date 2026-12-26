@@ -53,35 +53,11 @@ class _MyRidesViewState extends State<MyRidesView> {
               color: CooliColors.textDark, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            const Text(
-              'My Rides',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
-              ),
-            ),
-            // const SizedBox(width: 8),
-            // Container(
-            //   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            //   decoration: BoxDecoration(
-            //     color: CooliColors.rideBlue.withValues(alpha: 0.1),
-            //     borderRadius: BorderRadius.circular(12),
-            //   ),
-            //   child: Text(
-            //     '${_rides.length}',
-            //     style: const TextStyle(
-            //       fontSize: 12,
-            //       fontWeight: FontWeight.w700,
-            //       color: CooliColors.rideBlue,
-            //     ),
-            //   ),
-            // ),
-          ],
+        title: const Text(
+          'My Rides',
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Refresh Rides',

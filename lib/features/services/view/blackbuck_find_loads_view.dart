@@ -460,16 +460,11 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: const [
             Text(
               'Find Truck Loads',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
-              ),
+              style: CooliTextStyles.pageTitle,
             ),
             Text(
               'Full Truckload (FTL) Freight',
@@ -481,6 +476,7 @@ class _BlackbuckFindLoadsViewState extends State<BlackbuckFindLoadsView> {
             ),
           ],
         ),
+        centerTitle: true,
         actions: [
           // Premium Button with Cooli aesthetic
           GestureDetector(

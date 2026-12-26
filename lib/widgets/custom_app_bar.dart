@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import '/providers/language_provider.dart';
 import '/utils/colors.dart';
+import '/utils/cooli_theme.dart';
 import '/utils/extensions.dart';
-import '/utils/styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -57,23 +57,17 @@ class CustomAppBar extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title ?? "",
-                maxLines: 2,
-                style: textStyle ??
-                    tsS22W600.copyWith(
-                      color: AppColors().primaryButtonColor,
-                    ),
-              ),
-              Row(
-                children: trailing != null ? trailing! : [],
-              )
-            ],
+          child: Text(
+            title ?? "",
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            style: textStyle ?? CooliTextStyles.pageTitle,
           ),
         ),
+        if (trailing != null && trailing!.isNotEmpty)
+          Row(children: trailing!)
+        else if (!ishideBackButton!)
+          const SizedBox(width: 51),
       ]),
     );
   }
@@ -92,9 +86,10 @@ AppBar buildAppBar(
     ),
     title: Text(
       title,
-      style: tsS16W600.copyWith(color: AppColors().colorBlack),
-      textAlign: TextAlign.start,
+      style: CooliTextStyles.pageTitle,
+      textAlign: TextAlign.center,
     ),
+    centerTitle: true,
     leading: showBack!
         ? IconButton(
             icon: Icon(

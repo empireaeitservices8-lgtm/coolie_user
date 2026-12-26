@@ -40,11 +40,7 @@ class _PorterHomeViewState extends State<PorterHomeView> {
           ),
           title: const Text(
             'Truck & Courier',
-            style: TextStyle(
-              color: CooliColors.textDark,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+            style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
         ),

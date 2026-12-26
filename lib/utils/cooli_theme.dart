@@ -99,3 +99,12 @@ class CooliShadows {
     ),
   ];
 }
+
+class CooliTextStyles {
+  static const TextStyle pageTitle = TextStyle(
+    color: CooliColors.textDark,
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+  );
+}

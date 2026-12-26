@@ -1,3 +1,4 @@
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_bid_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
@@ -417,6 +418,11 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
               color: Color(0xFF0F172A), size: 24),
           onPressed: () => Navigator.maybePop(context),
         ),
+        title: const Text(
+          'Bids Received',
+          style: CooliTextStyles.pageTitle,
+        ),
+        centerTitle: true,
       ),
       body: SafeArea(
         child: Column(
@@ -425,30 +431,18 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
             // Header Section
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Bids Received',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                      letterSpacing: -0.5,
-                    ),
+              child: Center(
+                child: Text(
+                  _isLoading
+                      ? 'Loading bids for your requirement...'
+                      : 'You have ${_bids.length} bid${_bids.length == 1 ? '' : 's'} for your requirement',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _isLoading
-                        ? 'Loading bids for your requirement...'
-                        : 'You have ${_bids.length} bid${_bids.length == 1 ? '' : 's'} for your requirement',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
 

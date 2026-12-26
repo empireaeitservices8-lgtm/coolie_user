@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
@@ -128,13 +129,9 @@ class _BlackbuckTrackTruckViewState extends State<BlackbuckTrackTruckView>
         ),
         title: const Text(
           'Track Truck',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
       ),
       body: SafeArea(
         child: Column(

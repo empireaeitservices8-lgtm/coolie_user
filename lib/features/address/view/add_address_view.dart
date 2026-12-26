@@ -341,13 +341,9 @@ class _AddAddressViewState extends State<AddAddressView> {
         ),
         title: Text(
           widget.initialAddress == null ? 'Add New Address' : 'Edit Address',
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            color: CooliColors.textDark,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),

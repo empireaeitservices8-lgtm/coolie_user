@@ -2486,12 +2486,7 @@ class _RideBookingViewState extends State<RideBookingView> {
           ),
           title: Text(
             screenTitle,
-            style: const TextStyle(
-              color: Color(0xFF0F172A),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
+            style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
           bottom: PreferredSize(

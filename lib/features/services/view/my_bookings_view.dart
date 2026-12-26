@@ -57,15 +57,11 @@ class _MyBookingsViewState extends State<MyBookingsView> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
               'My Bookings',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
-              ),
+              style: CooliTextStyles.pageTitle,
             ),
             const SizedBox(width: 8),
             Container(
@@ -85,6 +81,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
             ),
           ],
         ),
+        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Refresh Bookings',
@@ -356,7 +353,8 @@ class _MyBookingsViewState extends State<MyBookingsView> {
 
   // Booking Card Widget
   Widget _buildBookingCard(BlackbuckLoadModel item) {
-    final bookingId = item.bookingId ?? item.id;
+    final loadNumber =
+        item.id.trim().isNotEmpty ? item.id : (item.bookingId ?? '');
     final status = (item.bookingStatus ?? item.status).toLowerCase();
     final bool isConfirmed = status == 'confirmed' ||
         status == 'bid_accepted' ||
@@ -391,11 +389,16 @@ class _MyBookingsViewState extends State<MyBookingsView> {
       statusText = 'CONFIRMED';
     }
 
-    final String fareText = item.finalFare != null && item.finalFare!.isNotEmpty
-        ? '₹ ${_formatAmount(item.finalFare!)}'
-        : (item.bidAmount != null && item.bidAmount!.isNotEmpty
-            ? '₹ ${_formatAmount(item.bidAmount!)}'
-            : item.totalEarnings);
+    final bool hasAgreedFare = isBidAcceptedOrBooked &&
+        ((item.finalFare != null && item.finalFare!.trim().isNotEmpty) ||
+            (item.bidAmount != null && item.bidAmount!.trim().isNotEmpty));
+
+    final String fareLabel = hasAgreedFare ? 'Agreed Amount' : 'Your Budget';
+    final String fareText = hasAgreedFare
+        ? (item.finalFare != null && item.finalFare!.trim().isNotEmpty
+            ? '₹ ${_formatAmount(item.finalFare!)}'
+            : '₹ ${_formatAmount(item.bidAmount!)}')
+        : item.totalEarnings;
 
     final String pickupCity =
         item.pickupCity ?? item.loadingPoint.split(',').first.trim();
@@ -457,7 +460,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            bookingId,
+                            loadNumber,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -659,9 +662,9 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Agreed Amount',
-                              style: TextStyle(
+                            Text(
+                              fareLabel,
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: CooliColors.textMuted,

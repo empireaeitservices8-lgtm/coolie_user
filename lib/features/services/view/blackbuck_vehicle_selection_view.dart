@@ -1,3 +1,4 @@
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
@@ -397,12 +398,7 @@ class _BlackbuckVehicleSelectionViewState
           ),
           title: const Text(
             'Select Vehicle',
-            style: TextStyle(
-              color: Color(0xFF0F172A),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
+            style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
         ),
@@ -425,12 +421,7 @@ class _BlackbuckVehicleSelectionViewState
           ),
           title: const Text(
             'Select Vehicle',
-            style: TextStyle(
-              color: Color(0xFF0F172A),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
+            style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
         ),
@@ -478,13 +469,8 @@ class _BlackbuckVehicleSelectionViewState
           onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text(
-          'Select  Vehicle',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          'Select Vehicle',
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
         // actions: [
@@ -1087,7 +1073,9 @@ class _BlackbuckVehicleSelectionViewState
                                 Text(
                                   item.totalEarnings.isNotEmpty
                                       ? item.totalEarnings
-                                      : (item.bookingId ?? item.id),
+                                      : (item.id.trim().isNotEmpty
+                                          ? item.id
+                                          : (item.bookingId ?? '')),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
@@ -1136,9 +1124,14 @@ class _BlackbuckVehicleSelectionViewState
                                     ),
                                   ),
                                 ),
-                                if ((item.bookingId ?? item.id).isNotEmpty)
+                                if ((item.id.trim().isNotEmpty
+                                        ? item.id
+                                        : (item.bookingId ?? ''))
+                                    .isNotEmpty)
                                   Text(
-                                    item.bookingId ?? item.id,
+                                    item.id.trim().isNotEmpty
+                                        ? item.id
+                                        : (item.bookingId ?? ''),
                                     style: const TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w700,

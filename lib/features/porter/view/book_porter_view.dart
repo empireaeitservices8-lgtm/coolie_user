@@ -1,3 +1,4 @@
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   final TextEditingController _pickupCtrl = TextEditingController(text: '');
   final TextEditingController _dropCtrl = TextEditingController();
   final TextEditingController _itemsCtrl = TextEditingController(text: '');
-  final TextEditingController _dateTimeCtrl = TextEditingController(text: '');
+  // final TextEditingController _dateTimeCtrl = TextEditingController(text: '');
 
   // Booking detail form controllers
   final TextEditingController _pickupContactCtrl = TextEditingController();
@@ -55,8 +56,8 @@ class _BookPorterViewState extends State<BookPorterView> {
   bool _isLoadingRoute = false;
   bool _isLoadingLocation = false;
   String? _locationError;
-  final GlobalKey _dateTimeFieldKey = GlobalKey();
-  String? _dateTimeError;
+  // final GlobalKey _dateTimeFieldKey = GlobalKey();
+  // String? _dateTimeError;
 
   bool _didInit = false;
 
@@ -445,92 +446,92 @@ class _BookPorterViewState extends State<BookPorterView> {
     }
   }
 
-  Future<void> _pickDateTime() async {
-    final now = DateTime.now();
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 90)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF4F46E5),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF0F172A),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (pickedDate == null || !mounted) return;
+  // Future<void> _pickDateTime() async {
+  //   final now = DateTime.now();
+  //   final pickedDate = await showDatePicker(
+  //     context: context,
+  //     initialDate: now,
+  //     firstDate: now,
+  //     lastDate: now.add(const Duration(days: 90)),
+  //     builder: (context, child) {
+  //       return Theme(
+  //         data: Theme.of(context).copyWith(
+  //           colorScheme: const ColorScheme.light(
+  //             primary: Color(0xFF4F46E5),
+  //             onPrimary: Colors.white,
+  //             onSurface: Color(0xFF0F172A),
+  //           ),
+  //         ),
+  //         child: child!,
+  //       );
+  //     },
+  //   );
+  //   if (pickedDate == null || !mounted) return;
 
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF4F46E5),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF0F172A),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (pickedTime == null || !mounted) return;
+  //   final pickedTime = await showTimePicker(
+  //     context: context,
+  //     initialTime: TimeOfDay.now(),
+  //     builder: (context, child) {
+  //       return Theme(
+  //         data: Theme.of(context).copyWith(
+  //           colorScheme: const ColorScheme.light(
+  //             primary: Color(0xFF4F46E5),
+  //             onPrimary: Colors.white,
+  //             onSurface: Color(0xFF0F172A),
+  //           ),
+  //         ),
+  //         child: child!,
+  //       );
+  //     },
+  //   );
+  //   if (pickedTime == null || !mounted) return;
 
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    final period = pickedTime.period == DayPeriod.am ? 'AM' : 'PM';
-    final hour = pickedTime.hourOfPeriod == 0 ? 12 : pickedTime.hourOfPeriod;
-    final minute = pickedTime.minute.toString().padLeft(2, '0');
+  //   final months = [
+  //     'Jan',
+  //     'Feb',
+  //     'Mar',
+  //     'Apr',
+  //     'May',
+  //     'Jun',
+  //     'Jul',
+  //     'Aug',
+  //     'Sep',
+  //     'Oct',
+  //     'Nov',
+  //     'Dec'
+  //   ];
+  //   final period = pickedTime.period == DayPeriod.am ? 'AM' : 'PM';
+  //   final hour = pickedTime.hourOfPeriod == 0 ? 12 : pickedTime.hourOfPeriod;
+  //   final minute = pickedTime.minute.toString().padLeft(2, '0');
 
-    final isToday = pickedDate.year == now.year &&
-        pickedDate.month == now.month &&
-        pickedDate.day == now.day;
-    final tomorrow = now.add(const Duration(days: 1));
-    final isTomorrow = pickedDate.year == tomorrow.year &&
-        pickedDate.month == tomorrow.month &&
-        pickedDate.day == tomorrow.day;
+  //   final isToday = pickedDate.year == now.year &&
+  //       pickedDate.month == now.month &&
+  //       pickedDate.day == now.day;
+  //   final tomorrow = now.add(const Duration(days: 1));
+  //   final isTomorrow = pickedDate.year == tomorrow.year &&
+  //       pickedDate.month == tomorrow.month &&
+  //       pickedDate.day == tomorrow.day;
 
-    final dateStr = isToday
-        ? 'Today'
-        : isTomorrow
-            ? 'Tomorrow'
-            : '${pickedDate.day} ${months[pickedDate.month - 1]} ${pickedDate.year}';
+  //   final dateStr = isToday
+  //       ? 'Today'
+  //       : isTomorrow
+  //           ? 'Tomorrow'
+  //           : '${pickedDate.day} ${months[pickedDate.month - 1]} ${pickedDate.year}';
 
-    final formatted = '$dateStr, $hour:$minute $period';
-    setState(() {
-      _dateTimeCtrl.text = formatted;
-      _dateTimeError = null;
-    });
-    _viewModel.setDateTime(formatted);
-  }
+  //   final formatted = '$dateStr, $hour:$minute $period';
+  //   setState(() {
+  //     _dateTimeCtrl.text = formatted;
+  //     _dateTimeError = null;
+  //   });
+  //   _viewModel.setDateTime(formatted);
+  // }
 
   @override
   void dispose() {
     _pickupCtrl.dispose();
     _dropCtrl.dispose();
     _itemsCtrl.dispose();
-    _dateTimeCtrl.dispose();
+    // _dateTimeCtrl.dispose();
     _pickupContactCtrl.dispose();
     _pickupMobileCtrl.dispose();
     _pickupInstructionsCtrl.dispose();
@@ -560,12 +561,7 @@ class _BookPorterViewState extends State<BookPorterView> {
         ),
         title: const Text(
           'Book Porter',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
         // actions: [
@@ -844,29 +840,29 @@ class _BookPorterViewState extends State<BookPorterView> {
                       const SizedBox(height: 16),
 
                       // Date & Time Input with Native Picker
-                      _buildCustomInputField(
-                        fieldKey: _dateTimeFieldKey,
-                        label: 'Date & Time *',
-                        icon: Icons.calendar_month_rounded,
-                        iconColor: const Color(0xFF0284C7),
-                        iconBgColor: const Color(0xFFE0F2FE),
-                        controller: _dateTimeCtrl,
-                        isReadOnly: true,
-                        onTap: _pickDateTime,
-                        hintText: 'Select date & time',
-                        errorText: _dateTimeError,
-                        trailing: IconButton(
-                          icon: const Icon(
-                            Icons.access_time_rounded,
-                            color: Color(0xFF0284C7),
-                            size: 22,
-                          ),
-                          onPressed: _pickDateTime,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          tooltip: 'Select date & time',
-                        ),
-                      ),
+                      // _buildCustomInputField(
+                      //   fieldKey: _dateTimeFieldKey,
+                      //   label: 'Date & Time *',
+                      //   icon: Icons.calendar_month_rounded,
+                      //   iconColor: const Color(0xFF0284C7),
+                      //   iconBgColor: const Color(0xFFE0F2FE),
+                      //   controller: _dateTimeCtrl,
+                      //   isReadOnly: true,
+                      //   onTap: _pickDateTime,
+                      //   hintText: 'Select date & time',
+                      //   errorText: _dateTimeError,
+                      //   trailing: IconButton(
+                      //     icon: const Icon(
+                      //       Icons.access_time_rounded,
+                      //       color: Color(0xFF0284C7),
+                      //       size: 22,
+                      //     ),
+                      //     onPressed: _pickDateTime,
+                      //     padding: EdgeInsets.zero,
+                      //     constraints: const BoxConstraints(),
+                      //     tooltip: 'Select date & time',
+                      //   ),
+                      // ),
 
                       const SizedBox(height: 24),
                     ],
@@ -985,33 +981,33 @@ class _BookPorterViewState extends State<BookPorterView> {
       return;
     }
 
-    if (_dateTimeCtrl.text.trim().isEmpty) {
-      setState(() {
-        _dateTimeError = 'Please select date and time.';
-      });
-      final targetContext = _dateTimeFieldKey.currentContext;
-      if (targetContext != null) {
-        Scrollable.ensureVisible(
-          targetContext,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          alignment: 0.3,
-        );
-      }
-      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        const SnackBar(
-          content: Text('Please select date and time.'),
-          backgroundColor: Color(0xFFEF4444),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
-      return;
-    }
+    // if (_dateTimeCtrl.text.trim().isEmpty) {
+    //   setState(() {
+    //     _dateTimeError = 'Please select date and time.';
+    //   });
+    //   final targetContext = _dateTimeFieldKey.currentContext;
+    //   if (targetContext != null) {
+    //     Scrollable.ensureVisible(
+    //       targetContext,
+    //       duration: const Duration(milliseconds: 300),
+    //       curve: Curves.easeOutCubic,
+    //       alignment: 0.3,
+    //     );
+    //   }
+    //   ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+    //   ScaffoldMessenger.of(ctx).showSnackBar(
+    //     const SnackBar(
+    //       content: Text('Please select date and time.'),
+    //       backgroundColor: Color(0xFFEF4444),
+    //       behavior: SnackBarBehavior.fixed,
+    //     ),
+    //   );
+    //   return;
+    // }
 
-    if (_dateTimeError != null) {
-      setState(() => _dateTimeError = null);
-    }
+    // if (_dateTimeError != null) {
+    //   setState(() => _dateTimeError = null);
+    // }
 
     String? sheetError;
     Map<String, String> fieldErrors = {};
@@ -2033,8 +2029,9 @@ class _BookPorterViewState extends State<BookPorterView> {
               Container(
                 width: 1,
                 height: 22,
-                color:
-                    hasError ? const Color(0xFFFECACA) : const Color(0xFFDDE3ED),
+                color: hasError
+                    ? const Color(0xFFFECACA)
+                    : const Color(0xFFDDE3ED),
               ),
               const SizedBox(width: 10),
               // 10-digit Phone number text field
@@ -2076,8 +2073,9 @@ class _BookPorterViewState extends State<BookPorterView> {
               Icon(
                 Icons.phone_rounded,
                 size: 17,
-                color:
-                    hasError ? const Color(0xFFEF4444) : const Color(0xFFCBD5E1),
+                color: hasError
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFFCBD5E1),
               ),
               const SizedBox(width: 10),
             ],
@@ -2169,8 +2167,9 @@ class _BookPorterViewState extends State<BookPorterView> {
               Icon(
                 icon,
                 size: 17,
-                color:
-                    hasError ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
+                color: hasError
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFF94A3B8),
               ),
               const SizedBox(width: 10),
               Expanded(

@@ -409,12 +409,7 @@ class _RideSelectionViewState extends State<RideSelectionView> {
         ),
         title: const Text(
           'Select Vehicle',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
         bottom: PreferredSize(

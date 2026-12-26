@@ -414,14 +414,9 @@ class _BlackbuckBiddingViewState extends State<BlackbuckBiddingView> {
         ),
         title: const Text(
           'Place Freight Bid',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
-        centerTitle: false,
+        centerTitle: true,
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 16),

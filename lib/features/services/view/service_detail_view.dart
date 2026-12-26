@@ -61,11 +61,7 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
                   ),
                   const Text(
                     'Service Details',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: CooliColors.textDark,
-                    ),
+                    style: CooliTextStyles.pageTitle,
                   ),
                   const SizedBox(width: 40),
                 ],

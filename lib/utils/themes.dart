@@ -1,5 +1,6 @@
 import 'package:cooli/utils/app_palette.dart';
 import 'package:cooli/utils/brand_colors.dart';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 
 // Central seed color for the app's ColorScheme (brand primary blue)
@@ -44,13 +45,12 @@ ThemeData _buildTheme({required Brightness brightness}) {
 
     appBarTheme: AppBarTheme(
       elevation: 0,
-      centerTitle: false,
+      centerTitle: true,
       backgroundColor: colorScheme.surface,
       surfaceTintColor: colorScheme.surfaceTint,
       foregroundColor: colorScheme.onSurface,
-      titleTextStyle: base.textTheme.titleLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: colorScheme.onSurface,
+      titleTextStyle: CooliTextStyles.pageTitle.copyWith(
+        color: isDark ? colorScheme.onSurface : CooliColors.textDark,
       ),
       iconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
     ),

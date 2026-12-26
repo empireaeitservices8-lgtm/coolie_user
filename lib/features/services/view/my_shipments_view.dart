@@ -94,15 +94,11 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
               'My Consignment',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
-              ),
+              style: CooliTextStyles.pageTitle,
             ),
             const SizedBox(width: 8),
             Container(
@@ -122,6 +118,7 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
             ),
           ],
         ),
+        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Refresh Shipments',

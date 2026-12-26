@@ -296,11 +296,7 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         title: const Text(
           'Settings',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
       ),

@@ -42,11 +42,7 @@ class _BookServiceViewState extends State<BookServiceView> {
         ),
         title: const Text(
           'Book Service',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
       ),

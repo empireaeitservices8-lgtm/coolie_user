@@ -58,11 +58,7 @@ class _ProfileViewState extends State<ProfileView> {
         elevation: 0,
         title: const Text(
           'My Profile',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
       ),

@@ -1,4 +1,5 @@
 import 'package:cooli/features/services/view/my_bookings_view.dart';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
@@ -40,12 +41,7 @@ class ServiceConfirmedView extends StatelessWidget {
         centerTitle: true,
         title: const Text(
           'Booking Confirmed',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
       ),
       body: SafeArea(

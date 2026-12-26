@@ -1,5 +1,5 @@
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
-import 'package:cooli/features/dashboard/view/service_sub_categories_view.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -191,6 +191,45 @@ class _TrackPorterViewState extends State<TrackPorterView> {
           bookingData['otp'],
         ]);
         final hasDeliveryOtp = deliveryOtp != null;
+        final driverMap = bookingData['driver'] is Map
+            ? Map<String, dynamic>.from(bookingData['driver'] as Map)
+            : (bookingData['driver_details'] is Map
+                ? Map<String, dynamic>.from(
+                    bookingData['driver_details'] as Map)
+                : (bookingData['assigned_driver'] is Map
+                    ? Map<String, dynamic>.from(
+                        bookingData['assigned_driver'] as Map)
+                    : null));
+        final vehicleMap = bookingData['vehicle'] is Map
+            ? Map<String, dynamic>.from(bookingData['vehicle'] as Map)
+            : null;
+
+        final driverName = firstNonEmpty([
+          bookingData['driver_name'],
+          bookingData['driverName'],
+          bookingData['assigned_driver_name'],
+          bookingData['porter_name'],
+          driverMap?['driver_name'],
+          driverMap?['full_name'],
+          driverMap?['name'],
+          driverMap?['username'],
+        ]);
+
+        final vehicleNumber = firstNonEmpty([
+          bookingData['vehicle_number'],
+          bookingData['vehicleNumber'],
+          bookingData['vehicle_no'],
+          bookingData['truck_number'],
+          bookingData['registration_number'],
+          driverMap?['vehicle_number'],
+          driverMap?['vehicle_no'],
+          driverMap?['truck_number'],
+          driverMap?['registration_number'],
+          vehicleMap?['vehicle_number'],
+          vehicleMap?['registration_number'],
+          vehicleMap?['number'],
+        ]);
+
         final statusLower = status.toLowerCase();
 
         final steps = [
@@ -257,11 +296,7 @@ class _TrackPorterViewState extends State<TrackPorterView> {
               children: [
                 const Text(
                   'Track Booking',
-                  style: TextStyle(
-                    color: CooliColors.textDark,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: CooliTextStyles.pageTitle,
                 ),
                 Text(
                   'Booking #$bookingId',
@@ -402,195 +437,194 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                       ],
                     ),
                   ),
-                  // if (hasDeliveryOtp && statusLower != 'cancelled') ...[
-                  //   const SizedBox(height: 12),
-                  //   Container(
-                  //     width: double.infinity,
-                  //     padding: const EdgeInsets.symmetric(
-                  //         horizontal: 16, vertical: 14),
-                  //     decoration: BoxDecoration(
-                  //       gradient: const LinearGradient(
-                  //         colors: [Color(0xFF059669), Color(0xFF10B981)],
-                  //         begin: Alignment.centerLeft,
-                  //         end: Alignment.centerRight,
-                  //       ),
-                  //       borderRadius: BorderRadius.circular(18),
-                  //       boxShadow: [
-                  //         BoxShadow(
-                  //           color: const Color(0xFF059669)
-                  //               .withValues(alpha: 0.25),
-                  //           blurRadius: 14,
-                  //           offset: const Offset(0, 4),
-                  //         ),
-                  //       ],
-                  //     ),
-                  //     child: Row(
-                  //       children: [
-                  //         Container(
-                  //           padding: const EdgeInsets.all(10),
-                  //           decoration: BoxDecoration(
-                  //             color: Colors.white.withValues(alpha: 0.2),
-                  //             borderRadius: BorderRadius.circular(12),
-                  //           ),
-                  //           child: const Icon(
-                  //             Icons.verified_user_rounded,
-                  //             color: Colors.white,
-                  //             size: 22,
-                  //           ),
-                  //         ),
-                  //         const SizedBox(width: 12),
-                  //         Expanded(
-                  //           child: Column(
-                  //             crossAxisAlignment: CrossAxisAlignment.start,
-                  //             children: [
-                  //               const Text(
-                  //                 'Delivery OTP',
-                  //                 style: TextStyle(
-                  //                   color: Colors.white,
-                  //                   fontSize: 15,
-                  //                   fontWeight: FontWeight.w800,
-                  //                 ),
-                  //               ),
-                  //               const SizedBox(height: 2),
-                  //               Text(
-                  //                 statusLower == 'delivered'
-                  //                     ? 'Verified at delivery'
-                  //                     : 'Share with driver at delivery',
-                  //                 style: TextStyle(
-                  //                   color:
-                  //                       Colors.white.withValues(alpha: 0.9),
-                  //                   fontSize: 12,
-                  //                   fontWeight: FontWeight.w500,
-                  //                 ),
-                  //               ),
-                  //             ],
-                  //           ),
-                  //         ),
-                  //         GestureDetector(
-                  //           onTap: () {
-                  //             Clipboard.setData(
-                  //                 ClipboardData(text: deliveryOtp));
-                  //             ScaffoldMessenger.of(context)
-                  //               ..hideCurrentSnackBar()
-                  //               ..showSnackBar(
-                  //                 const SnackBar(
-                  //                   content: Text('Delivery OTP copied'),
-                  //                   duration: Duration(seconds: 2),
-                  //                   behavior: SnackBarBehavior.floating,
-                  //                 ),
-                  //               );
-                  //           },
-                  //           child: Container(
-                  //             padding: const EdgeInsets.symmetric(
-                  //                 horizontal: 12, vertical: 8),
-                  //             decoration: BoxDecoration(
-                  //               color: Colors.white,
-                  //               borderRadius: BorderRadius.circular(12),
-                  //             ),
-                  //             child: Row(
-                  //               mainAxisSize: MainAxisSize.min,
-                  //               children: [
-                  //                 Text(
-                  //                   deliveryOtp,
-                  //                   style: const TextStyle(
-                  //                     color: Color(0xFF065F46),
-                  //                     fontSize: 16,
-                  //                     fontWeight: FontWeight.w900,
-                  //                     letterSpacing: 2.5,
-                  //                   ),
-                  //                 ),
-                  //                 const SizedBox(width: 6),
-                  //                 const Icon(
-                  //                   Icons.copy_rounded,
-                  //                   size: 14,
-                  //                   color: Color(0xFF059669),
-                  //                 ),
-                  //               ],
-                  //             ),
-                  //           ),
-                  //         ),
-                  //       ],
-                  //     ),
-                  //   ),
-                  // ] else if (statusLower != 'cancelled' &&
-                  //     statusLower != 'delivered') ...[
-                  //   const SizedBox(height: 12),
-                  //   Container(
-                  //     width: double.infinity,
-                  //     padding: const EdgeInsets.symmetric(
-                  //         horizontal: 16, vertical: 12),
-                  //     decoration: BoxDecoration(
-                  //       color: const Color(0xFFECFDF5),
-                  //       borderRadius: BorderRadius.circular(16),
-                  //       border: Border.all(
-                  //         color: const Color(0xFFA7F3D0),
-                  //       ),
-                  //     ),
-                  //     child: Row(
-                  //       children: [
-                  //         Container(
-                  //           padding: const EdgeInsets.all(8),
-                  //           decoration: BoxDecoration(
-                  //             color: const Color(0xFFD1FAE5),
-                  //             borderRadius: BorderRadius.circular(10),
-                  //           ),
-                  //           child: const Icon(
-                  //             Icons.verified_user_outlined,
-                  //             color: Color(0xFF059669),
-                  //             size: 20,
-                  //           ),
-                  //         ),
-                  //         const SizedBox(width: 12),
-                  //         Expanded(
-                  //           child: Column(
-                  //             crossAxisAlignment: CrossAxisAlignment.start,
-                  //             children: [
-                  //               const Text(
-                  //                 'Delivery OTP',
-                  //                 style: TextStyle(
-                  //                   color: Color(0xFF065F46),
-                  //                   fontSize: 14,
-                  //                   fontWeight: FontWeight.w800,
-                  //                 ),
-                  //               ),
-                  //               const SizedBox(height: 2),
-                  //               Text(
-                  //                 isLoading
-                  //                     ? 'Fetching OTP from server...'
-                  //                     : 'OTP will appear once generated',
-                  //                 style: const TextStyle(
-                  //                   color: Color(0xFF047857),
-                  //                   fontSize: 11.5,
-                  //                   fontWeight: FontWeight.w500,
-                  //                 ),
-                  //               ),
-                  //             ],
-                  //           ),
-                  //         ),
-                  //         Container(
-                  //           padding: const EdgeInsets.symmetric(
-                  //               horizontal: 10, vertical: 5),
-                  //           decoration: BoxDecoration(
-                  //             color: Colors.white,
-                  //             borderRadius: BorderRadius.circular(10),
-                  //             border: Border.all(
-                  //               color: const Color(0xFFA7F3D0),
-                  //             ),
-                  //           ),
-                  //           child: Text(
-                  //             isLoading ? '...' : 'PENDING',
-                  //             style: const TextStyle(
-                  //               color: Color(0xFF059669),
-                  //               fontSize: 11,
-                  //               fontWeight: FontWeight.w800,
-                  //               letterSpacing: 0.6,
-                  //             ),
-                  //           ),
-                  //         ),
-                  //       ],
-                  //     ),
-                  //   ),
-                  // ],
+                  if (hasDeliveryOtp && statusLower != 'cancelled') ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF059669), Color(0xFF10B981)],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                const Color(0xFF059669).withValues(alpha: 0.25),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.verified_user_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Delivery OTP',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  statusLower == 'delivered'
+                                      ? 'Verified at delivery'
+                                      : 'Share with driver at delivery',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(
+                                  ClipboardData(text: deliveryOtp));
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Delivery OTP copied'),
+                                    duration: Duration(seconds: 2),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    deliveryOtp,
+                                    style: const TextStyle(
+                                      color: Color(0xFF065F46),
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 2.5,
+                                    ),
+                                  ),
+                                  // const SizedBox(width: 6),
+                                  // const Icon(
+                                  //   Icons.copy_rounded,
+                                  //   size: 14,
+                                  //   color: Color(0xFF059669),
+                                  // ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (statusLower != 'cancelled' &&
+                      statusLower != 'delivered') ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFA7F3D0),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD1FAE5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.verified_user_outlined,
+                              color: Color(0xFF059669),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Delivery OTP',
+                                  style: TextStyle(
+                                    color: Color(0xFF065F46),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  isLoading
+                                      ? 'Fetching OTP from server...'
+                                      : 'OTP will appear once generated',
+                                  style: const TextStyle(
+                                    color: Color(0xFF047857),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFA7F3D0),
+                              ),
+                            ),
+                            child: Text(
+                              isLoading ? '...' : 'PENDING',
+                              style: const TextStyle(
+                                color: Color(0xFF059669),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   const SizedBox(height: 16),
 
@@ -696,94 +730,189 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                                 (index == 0 ||
                                     (steps[index - 1]['done'] as bool));
 
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Column(
-                                  children: [
-                                    Container(
-                                      width: 32,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: isDone
-                                            ? const Color(0xFF4F46E5)
-                                            : isActive
-                                                ? const Color(0xFFEEF2FF)
-                                                : CooliColors.surfaceAlt,
-                                        border: Border.all(
+                            return IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Column(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
                                           color: isDone
                                               ? const Color(0xFF4F46E5)
                                               : isActive
-                                                  ? const Color(0xFF4F46E5)
-                                                  : CooliColors.border,
-                                          width: isActive ? 2 : 1.5,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: isDone
-                                            ? const Icon(Icons.check_rounded,
-                                                size: 16, color: Colors.white)
-                                            : isActive
-                                                ? Container(
-                                                    width: 10,
-                                                    height: 10,
-                                                    decoration:
-                                                        const BoxDecoration(
-                                                      shape: BoxShape.circle,
-                                                      color: Color(0xFF4F46E5),
-                                                    ),
-                                                  )
-                                                : null,
-                                      ),
-                                    ),
-                                    if (!isLast)
-                                      Container(
-                                        width: 2,
-                                        height: 52,
-                                        color: isDone
-                                            ? const Color(0xFF4F46E5)
-                                            : CooliColors.border,
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 5),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          step['title'] as String,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: isDone || isActive
-                                                ? CooliColors.textDark
-                                                : CooliColors.textMuted,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          step['subtitle'] as String,
-                                          style: TextStyle(
-                                            fontSize: 11,
+                                                  ? const Color(0xFFEEF2FF)
+                                                  : CooliColors.surfaceAlt,
+                                          border: Border.all(
                                             color: isDone
                                                 ? const Color(0xFF4F46E5)
-                                                : CooliColors.textMuted,
-                                            fontWeight: isDone
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
+                                                : isActive
+                                                    ? const Color(0xFF4F46E5)
+                                                    : CooliColors.border,
+                                            width: isActive ? 2 : 1.5,
                                           ),
                                         ),
-                                        if (!isLast) const SizedBox(height: 28),
-                                      ],
+                                        child: Center(
+                                          child: isDone
+                                              ? const Icon(Icons.check_rounded,
+                                                  size: 16, color: Colors.white)
+                                              : isActive
+                                                  ? Container(
+                                                      width: 10,
+                                                      height: 10,
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color:
+                                                            Color(0xFF4F46E5),
+                                                      ),
+                                                    )
+                                                  : null,
+                                        ),
+                                      ),
+                                      if (!isLast)
+                                        Expanded(
+                                          child: Container(
+                                            width: 2,
+                                            color: isDone
+                                                ? const Color(0xFF4F46E5)
+                                                : CooliColors.border,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 5),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            step['title'] as String,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDone || isActive
+                                                  ? CooliColors.textDark
+                                                  : CooliColors.textMuted,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            step['subtitle'] as String,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isDone
+                                                  ? const Color(0xFF4F46E5)
+                                                  : CooliColors.textMuted,
+                                              fontWeight: isDone
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                            ),
+                                          ),
+                                          if (index == 0 &&
+                                              (driverName != null ||
+                                                  vehicleNumber != null)) ...[
+                                            const SizedBox(height: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 6,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFEEF2FF),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                border: Border.all(
+                                                  color:
+                                                      const Color(0xFFC7D2FE),
+                                                ),
+                                              ),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  if (driverName != null)
+                                                    Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(
+                                                          Icons.person_rounded,
+                                                          size: 13,
+                                                          color:
+                                                              Color(0xFF4F46E5),
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 5),
+                                                        Flexible(
+                                                          child: Text(
+                                                            'Driver: $driverName',
+                                                            style:
+                                                                const TextStyle(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: CooliColors
+                                                                  .textDark,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  if (driverName != null &&
+                                                      vehicleNumber != null)
+                                                    const SizedBox(height: 3),
+                                                  if (vehicleNumber != null)
+                                                    Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(
+                                                          Icons
+                                                              .local_shipping_rounded,
+                                                          size: 13,
+                                                          color:
+                                                              Color(0xFF4F46E5),
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 5),
+                                                        Flexible(
+                                                          child: Text(
+                                                            'Vehicle: $vehicleNumber',
+                                                            style:
+                                                                const TextStyle(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: CooliColors
+                                                                  .textDark,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                          if (!isLast)
+                                            const SizedBox(height: 28),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             );
                           },
                         ),

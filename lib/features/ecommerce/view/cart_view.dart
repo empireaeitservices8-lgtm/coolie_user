@@ -69,11 +69,7 @@ class _CartViewState extends State<CartView> {
         ),
         title: const Text(
           'My Cart',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
         actions: [

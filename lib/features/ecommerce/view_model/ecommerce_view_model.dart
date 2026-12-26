@@ -804,4 +804,35 @@ class EcommerceViewModel extends ViewModel {
       notifyListeners();
     }
   }
+
+  OrderTrackingModel? _trackedOrder;
+  OrderTrackingModel? get trackedOrder => _trackedOrder;
+
+  bool _isLoadingTracking = false;
+  bool get isLoadingTracking => _isLoadingTracking;
+
+  Future<OrderTrackingModel?> trackOrder({
+    required String orderId,
+    bool silent = false,
+  }) async {
+    if (!silent) {
+      _isLoadingTracking = true;
+      notifyListeners();
+    }
+    try {
+      final result = await _repo.trackOrder(orderId: orderId);
+      if (result != null) {
+        _trackedOrder = result;
+      }
+      return result;
+    } catch (e) {
+      debugPrint('[EcommerceViewModel] trackOrder error: $e');
+      return null;
+    } finally {
+      if (!silent) {
+        _isLoadingTracking = false;
+      }
+      notifyListeners();
+    }
+  }
 }

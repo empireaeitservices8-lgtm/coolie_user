@@ -279,16 +279,31 @@ class BlackbuckLoadModel {
       unloadingPoint = '$unloadingPoint, $dropState';
     }
 
-    final minFare = json['expected_fare_min']?.toString();
-    final maxFare = json['expected_fare_max']?.toString();
+    final minFare = json['expected_fare_min']?.toString().trim();
+    final maxFare = json['expected_fare_max']?.toString().trim();
+    final hasMin = minFare != null &&
+        minFare.isNotEmpty &&
+        minFare.toLowerCase() != 'null';
+    final hasMax = maxFare != null &&
+        maxFare.isNotEmpty &&
+        maxFare.toLowerCase() != 'null';
 
     String priceText = 'Will be shared on call';
-    if (minFare != null && maxFare != null) {
+    if (hasMin && hasMax) {
+      final minVal = double.tryParse(minFare);
+      final maxVal = double.tryParse(maxFare);
       final formattedMin = _formatRupees(minFare);
       final formattedMax = _formatRupees(maxFare);
-      priceText = '$formattedMin - $formattedMax';
-    } else if (minFare != null) {
+      if ((minVal != null && maxVal != null && minVal == maxVal) ||
+          formattedMin == formattedMax) {
+        priceText = formattedMin;
+      } else {
+        priceText = '$formattedMin - $formattedMax';
+      }
+    } else if (hasMin) {
       priceText = _formatRupees(minFare);
+    } else if (hasMax) {
+      priceText = _formatRupees(maxFare);
     }
 
     final rawTruck = json['truck_type']?.toString() ?? 'open_body_10_20t';

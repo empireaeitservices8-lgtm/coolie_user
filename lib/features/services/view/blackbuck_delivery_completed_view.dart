@@ -1,3 +1,4 @@
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 
@@ -139,13 +140,9 @@ class _BlackbuckDeliveryCompletedViewState
         ),
         title: const Text(
           'Delivery Completed',
-          style: TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
       ),
       body: SafeArea(
         child: Column(

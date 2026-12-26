@@ -125,35 +125,11 @@ class _SavedAddressesViewState extends State<SavedAddressesView> {
               color: CooliColors.textDark, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            const Text(
-              'Saved Address',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: CooliColors.textDark,
-                letterSpacing: -0.3,
-              ),
-            ),
-            // const SizedBox(width: 8),
-            // Container(
-            //   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            //   decoration: BoxDecoration(
-            //     color: Colors.purple.withValues(alpha: 0.12),
-            //     borderRadius: BorderRadius.circular(12),
-            //   ),
-            //   child: Text(
-            //     '${addresses.length}',
-            //     style: const TextStyle(
-            //       fontSize: 12,
-            //       fontWeight: FontWeight.w700,
-            //       color: Colors.purple,
-            //     ),
-            //   ),
-            // ),
-          ],
+        title: const Text(
+          'Saved Address',
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
         // actions: [
         //   IconButton(
         //     tooltip: 'Refresh Addresses',

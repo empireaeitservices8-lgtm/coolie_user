@@ -1,3 +1,4 @@
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cooli/features/ecommerce/view_model/ecommerce_view_model.dart';
@@ -61,13 +62,9 @@ class _EcommerceHomeViewState extends State<EcommerceHomeView> {
         ),
         title: const Text(
           'Store',
-          style: TextStyle(
-            color: Color(0xFF111827),
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
         actions: [
           Consumer<EcommerceViewModel>(
             builder: (context, vm, child) {

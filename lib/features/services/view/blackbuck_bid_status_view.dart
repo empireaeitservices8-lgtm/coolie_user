@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
@@ -196,12 +197,7 @@ class _BlackbuckBidStatusViewState extends State<BlackbuckBidStatusView>
         ),
         title: const Text(
           'Bid Status',
-          style: TextStyle(
-            color: _navy,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
         actions: [

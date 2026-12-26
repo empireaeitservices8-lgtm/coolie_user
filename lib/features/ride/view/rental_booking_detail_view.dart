@@ -191,12 +191,9 @@ class _RentalBookingDetailViewState extends State<RentalBookingDetailView> {
           ),
           title: Text(
             'Rental #${widget.bookingId}',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: CooliColors.textDark,
-            ),
+            style: CooliTextStyles.pageTitle,
           ),
+          centerTitle: true,
           actions: [
             IconButton(
               tooltip: 'Refresh',

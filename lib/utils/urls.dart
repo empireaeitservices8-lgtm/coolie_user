@@ -69,6 +69,7 @@ String urlCartUpdateItem(int itemId) => "${urlBase}cart/update/$itemId/";
 String urlCartRemoveItem(int itemId) => "${urlBase}cart/remove/$itemId/";
 String urlOrders = "${urlBase}orders/";
 String urlOrdersList = "${urlBase}orders/list/";
+String urlOrdersTrack = "${urlBase}orders/track";
 String trackItem(int orderId) =>
     "${urlBase}api/orders/summary?order_id={$orderId}}";
 

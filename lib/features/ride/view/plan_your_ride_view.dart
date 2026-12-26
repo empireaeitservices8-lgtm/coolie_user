@@ -1291,12 +1291,7 @@ class _PlanYourRideViewState extends State<PlanYourRideView> {
                         child: Text(
                           'Plan Your Ride',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: CooliColors.textDark,
-                            letterSpacing: -0.3,
-                          ),
+                          style: CooliTextStyles.pageTitle,
                         ),
                       ),
                       const SizedBox(width: 48),

@@ -1333,11 +1333,7 @@ class _CheckoutViewState extends State<CheckoutView> {
             _currentStep == 1
                 ? 'Select Address'
                 : (_currentStep == 2 ? 'Order Summary' : 'Payment'),
-            style: const TextStyle(
-              color: CooliColors.textDark,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+            style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
         ),

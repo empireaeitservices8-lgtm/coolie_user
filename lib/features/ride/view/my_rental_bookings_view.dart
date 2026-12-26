@@ -120,12 +120,9 @@ class _MyRentalBookingsViewState extends State<MyRentalBookingsView> {
         ),
         title: const Text(
           'My Rental Bookings',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: CooliColors.textDark,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Refresh',

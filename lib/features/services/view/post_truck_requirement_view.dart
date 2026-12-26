@@ -11,6 +11,7 @@ import 'package:cooli/features/services/view/service_confirmed_view.dart';
 import 'package:cooli/features/services/view_model/services_view_model.dart';
 import 'package:cooli/features/wallet/view_model/wallet_view_model.dart';
 import 'package:cooli/services/session_manager.dart';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:cooli/widgets/cooli_widgets.dart';
 
 class PostTruckRequirementView extends StatefulWidget {
@@ -1220,6 +1221,11 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
+        title: const Text(
+          'Post Truck Requirement',
+          style: CooliTextStyles.pageTitle,
+        ),
+        centerTitle: true,
         // leading: IconButton(
         //   icon: const Icon(Icons.arrow_back_rounded,
         //       color: Color(0xFF0F172A), size: 24),
@@ -1288,24 +1294,17 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Screen Title & Subtitle
-                          const Text(
-                            'Post Truck Requirement',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Tell us what you need. Transporters will bid on your requirement.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w500,
-                              height: 1.35,
+                          // Subtitle
+                          const Center(
+                            child: Text(
+                              'Tell us what you need. Transporters will bid on your requirement.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w500,
+                                height: 1.35,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 20),

@@ -166,11 +166,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         ),
         title: const Text(
           'Edit Profile',
-          style: TextStyle(
-            color: CooliColors.textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
       ),

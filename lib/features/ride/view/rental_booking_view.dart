@@ -7,6 +7,7 @@ import 'package:cooli/features/ride/view/rental_booking_detail_view.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/services/session_manager.dart';
 import 'package:cooli/utils/colors.dart';
+import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -667,12 +668,9 @@ class _RentalBookingViewState extends State<RentalBookingView> {
               ),
               title: Text(
                 appBarTitle,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: CooliTextStyles.pageTitle,
               ),
+              centerTitle: true,
             )
           : null,
       body: SafeArea(
