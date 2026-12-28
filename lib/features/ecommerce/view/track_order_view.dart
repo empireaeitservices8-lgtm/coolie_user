@@ -135,14 +135,14 @@ class _TrackOrderViewState extends State<TrackOrderView> {
               'Track Order',
               style: CooliTextStyles.pageTitle,
             ),
-            Text(
-              orderSubtitle,
-              style: const TextStyle(
-                color: CooliColors.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            // Text(
+            //   orderSubtitle,
+            //   style: const TextStyle(
+            //     color: CooliColors.textMuted,
+            //     fontSize: 12,
+            //     fontWeight: FontWeight.w500,
+            //   ),
+            // ),
           ],
         ),
         centerTitle: true,
@@ -172,60 +172,60 @@ class _TrackOrderViewState extends State<TrackOrderView> {
                 padding: const EdgeInsets.all(20.0),
                 child: Column(
                   children: [
-                    if (tracking != null &&
-                        (tracking.statusDisplay.isNotEmpty ||
-                            tracking.paymentStatusDisplay.isNotEmpty))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12.0),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              if (tracking.statusDisplay.isNotEmpty)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: CooliColors.primarySoft,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    'Status: ${tracking.statusDisplay}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: CooliColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              if (tracking.paymentStatusDisplay.isNotEmpty)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: tracking.paymentStatus == 'paid'
-                                        ? CooliColors.success
-                                            .withValues(alpha: 0.12)
-                                        : CooliColors.surfaceAlt,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    'Payment: ${tracking.paymentStatusDisplay}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: tracking.paymentStatus == 'paid'
-                                          ? CooliColors.success
-                                          : CooliColors.textMuted,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    // if (tracking != null &&
+                    //     (tracking.statusDisplay.isNotEmpty ||
+                    //         tracking.paymentStatusDisplay.isNotEmpty))
+                    //   Padding(
+                    //     padding: const EdgeInsets.only(bottom: 12.0),
+                    //     child: Align(
+                    //       alignment: Alignment.centerLeft,
+                    //       child: Wrap(
+                    //         spacing: 8,
+                    //         runSpacing: 8,
+                    //         children: [
+                    //           if (tracking.statusDisplay.isNotEmpty)
+                    //             Container(
+                    //               padding: const EdgeInsets.symmetric(
+                    //                   horizontal: 12, vertical: 6),
+                    //               decoration: BoxDecoration(
+                    //                 color: CooliColors.primarySoft,
+                    //                 borderRadius: BorderRadius.circular(20),
+                    //               ),
+                    //               child: Text(
+                    //                 'Status: ${tracking.statusDisplay}',
+                    //                 style: const TextStyle(
+                    //                   fontSize: 12,
+                    //                   fontWeight: FontWeight.w700,
+                    //                   color: CooliColors.primary,
+                    //                 ),
+                    //               ),
+                    //             ),
+                    //           if (tracking.paymentStatusDisplay.isNotEmpty)
+                    //             Container(
+                    //               padding: const EdgeInsets.symmetric(
+                    //                   horizontal: 12, vertical: 6),
+                    //               decoration: BoxDecoration(
+                    //                 color: tracking.paymentStatus == 'paid'
+                    //                     ? CooliColors.success
+                    //                         .withValues(alpha: 0.12)
+                    //                     : CooliColors.surfaceAlt,
+                    //                 borderRadius: BorderRadius.circular(20),
+                    //               ),
+                    //               child: Text(
+                    //                 'Payment: ${tracking.paymentStatusDisplay}',
+                    //                 style: TextStyle(
+                    //                   fontSize: 12,
+                    //                   fontWeight: FontWeight.w700,
+                    //                   color: tracking.paymentStatus == 'paid'
+                    //                       ? CooliColors.success
+                    //                       : CooliColors.textMuted,
+                    //                 ),
+                    //               ),
+                    //             ),
+                    //         ],
+                    //       ),
+                    //     ),
+                    //   ),
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.all(20),
@@ -297,10 +297,10 @@ class _TrackOrderViewState extends State<TrackOrderView> {
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
-                                          color: step.isCompleted ||
-                                                  step.isCurrent
-                                              ? CooliColors.textDark
-                                              : CooliColors.textMuted,
+                                          color:
+                                              step.isCompleted || step.isCurrent
+                                                  ? CooliColors.textDark
+                                                  : CooliColors.textMuted,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -325,54 +325,54 @@ class _TrackOrderViewState extends State<TrackOrderView> {
                     const SizedBox(height: 16),
 
                     // Estimated Delivery Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: CooliShadows.card,
-                        border: Border.all(color: CooliColors.border),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: CooliColors.primarySoft,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.access_time_filled_rounded,
-                              color: CooliColors.primary,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Estimated Delivery',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: CooliColors.textMuted,
-                                  ),
-                                ),
-                                Text(
-                                  estimatedDelivery,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: CooliColors.textDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    // Container(
+                    //   padding: const EdgeInsets.all(16),
+                    //   decoration: BoxDecoration(
+                    //     color: Colors.white,
+                    //     borderRadius: BorderRadius.circular(16),
+                    //     boxShadow: CooliShadows.card,
+                    //     border: Border.all(color: CooliColors.border),
+                    //   ),
+                    //   child: Row(
+                    //     children: [
+                    //       Container(
+                    //         padding: const EdgeInsets.all(10),
+                    //         decoration: BoxDecoration(
+                    //           color: CooliColors.primarySoft,
+                    //           borderRadius: BorderRadius.circular(12),
+                    //         ),
+                    //         child: const Icon(
+                    //           Icons.access_time_filled_rounded,
+                    //           color: CooliColors.primary,
+                    //           size: 22,
+                    //         ),
+                    //       ),
+                    //       const SizedBox(width: 14),
+                    //       // Expanded(
+                    //       //   child: Column(
+                    //       //     crossAxisAlignment: CrossAxisAlignment.start,
+                    //       //     children: [
+                    //       //       const Text(
+                    //       //         'Estimated Delivery',
+                    //       //         style: TextStyle(
+                    //       //           fontSize: 12,
+                    //       //           color: CooliColors.textMuted,
+                    //       //         ),
+                    //       //       ),
+                    //       //       Text(
+                    //       //         estimatedDelivery,
+                    //       //         style: const TextStyle(
+                    //       //           fontSize: 15,
+                    //       //           fontWeight: FontWeight.w700,
+                    //       //           color: CooliColors.textDark,
+                    //       //         ),
+                    //       //       ),
+                    //       //     ],
+                    //       //   ),
+                    //       // ),
+                    //     ],
+                    //   ),
+                    // ),
                   ],
                 ),
               ),

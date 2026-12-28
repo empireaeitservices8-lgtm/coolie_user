@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
-import 'package:cooli/features/services/view/bids_received_view.dart';
 import 'package:cooli/utils/cooli_theme.dart';
-import 'package:cooli/widgets/cooli_widgets.dart';
 
 class ConsignmentWorkflowView extends StatefulWidget {
   final BlackbuckLoadModel load;
@@ -128,108 +125,175 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       parsed = BlackbuckLoadModel.fromJson(mergedMap);
     }
 
-    String? pickNonEmpty(String? primary, String? fallback) {
-      if (primary != null && primary.trim().isNotEmpty) return primary.trim();
-      if (fallback != null && fallback.trim().isNotEmpty)
-        return fallback.trim();
+    String? pickNonEmpty(List<dynamic> candidates) {
+      for (final c in candidates) {
+        final s = c?.toString().trim();
+        if (s != null && s.isNotEmpty && s.toLowerCase() != 'null') return s;
+      }
       return null;
     }
 
-    final driverName = pickNonEmpty(
-      driverMap['name']?.toString() ??
-          driverMap['driver_name']?.toString() ??
-          data['driver_name']?.toString() ??
-          trackingMap['driver_name']?.toString() ??
-          bookingMap['driver_name']?.toString() ??
-          parsed?.driverName,
+    final driverName = pickNonEmpty([
+      driverMap['name'],
+      driverMap['driver_name'],
+      data['driver_name'],
+      trackingMap['driver_name'],
+      bookingMap['driver_name'],
+      parsed?.driverName,
       base.driverName,
-    );
-    final driverPhone = pickNonEmpty(
-      driverMap['mobile']?.toString() ??
-          driverMap['phone']?.toString() ??
-          driverMap['driver_mobile_number']?.toString() ??
-          data['driver_mobile_number']?.toString() ??
-          trackingMap['driver_mobile_number']?.toString() ??
-          bookingMap['driver_mobile_number']?.toString() ??
-          parsed?.driverMobileNumber,
+    ]);
+    final driverPhone = pickNonEmpty([
+      driverMap['mobile'],
+      driverMap['phone'],
+      driverMap['driver_mobile_number'],
+      data['driver_mobile_number'],
+      trackingMap['driver_mobile_number'],
+      bookingMap['driver_mobile_number'],
+      parsed?.driverMobileNumber,
       base.driverMobileNumber,
-    );
-    final truckNumber = pickNonEmpty(
-      driverMap['truck_number']?.toString() ??
-          driverMap['vehicle_number']?.toString() ??
-          data['truck_number']?.toString() ??
-          trackingMap['truck_number']?.toString() ??
-          bookingMap['truck_number']?.toString() ??
-          parsed?.truckNumber,
+    ]);
+    final truckNumber = pickNonEmpty([
+      driverMap['truck_number'],
+      driverMap['vehicle_number'],
+      data['truck_number'],
+      trackingMap['truck_number'],
+      bookingMap['truck_number'],
+      parsed?.truckNumber,
       base.truckNumber,
-    );
-    final podOtp = pickNonEmpty(
-      data['POD_otp']?.toString() ??
-          data['pod_otp']?.toString() ??
-          bookingMap['POD_otp']?.toString() ??
-          bookingMap['pod_otp']?.toString() ??
-          parsed?.podOtp,
+    ]);
+    final podOtp = pickNonEmpty([
+      data['POD_otp'],
+      data['pod_otp'],
+      bookingMap['POD_otp'],
+      bookingMap['pod_otp'],
+      parsed?.podOtp,
       base.podOtp,
-    );
+    ]);
 
-    final status = pickNonEmpty(
-          data['consignment_status']?.toString() ??
-              data['effective_status']?.toString() ??
-              data['workflow_stage']?.toString() ??
-              data['current_stage']?.toString() ??
-              data['stage']?.toString() ??
-              data['status']?.toString() ??
-              trackingMap['consignment_status']?.toString() ??
-              loadMap['status']?.toString() ??
-              parsed?.status,
+    final status = pickNonEmpty([
+          data['consignment_status'],
+          data['effective_status'],
+          data['workflow_stage'],
+          data['current_stage'],
+          data['stage'],
+          data['status'],
+          trackingMap['consignment_status'],
+          loadMap['status'],
+          parsed?.status,
           base.status,
-        ) ??
+        ]) ??
         base.status;
 
-    final bookingStatus = pickNonEmpty(
-      bookingMap['status']?.toString() ??
-          data['booking_status']?.toString() ??
-          parsed?.bookingStatus,
+    final bookingStatus = pickNonEmpty([
+      bookingMap['status'],
+      data['booking_status'],
+      parsed?.bookingStatus,
       base.bookingStatus,
-    );
+    ]);
 
-    final finalFare = pickNonEmpty(
-      data['final_fare']?.toString() ??
-          bookingMap['final_fare']?.toString() ??
-          bidMap['bid_amount']?.toString() ??
-          parsed?.finalFare,
+    final finalFare = pickNonEmpty([
+      data['final_fare'],
+      bookingMap['final_fare'],
+      bidMap['bid_amount'],
+      parsed?.finalFare,
       base.finalFare,
-    );
+    ]);
 
-    final rawTransporter = pickNonEmpty(
-      bidMap['transporter_name']?.toString() ??
-          data['transporter_name']?.toString() ??
-          trackingMap['transporter_name']?.toString(),
-      null,
-    );
+    final rawTransporter = pickNonEmpty([
+      bidMap['transporter_name'],
+      data['transporter_name'],
+      trackingMap['transporter_name'],
+    ]);
+
+    final rawLoadId = pickNonEmpty([
+      loadMap['load_id'],
+      data['load_id'],
+      base.id.startsWith('LOAD-') ? base.id : null,
+      parsed?.id,
+      base.id,
+    ]);
+    final displayLoadId = (base.id.startsWith('LOAD-') &&
+            (rawLoadId == null || !rawLoadId.startsWith('LOAD-')))
+        ? base.id
+        : (rawLoadId ?? base.id);
+
+    final resolvedMaterialDisplay = pickNonEmpty([
+      loadMap['material_type_display'],
+      data['material_type_display'],
+      parsed?.materialTypeDisplay,
+      base.materialTypeDisplay,
+    ]);
+    final resolvedMaterialRaw = pickNonEmpty([
+      loadMap['material_type'],
+      data['material_type'],
+    ]);
+    final resolvedProduct = resolvedMaterialDisplay ??
+        (resolvedMaterialRaw != null
+            ? BlackbuckLoadModel.formatMaterialType(resolvedMaterialRaw)
+            : (pickNonEmpty([parsed?.product, base.product]) ?? base.product));
+
+    final resolvedTruckDisplay = pickNonEmpty([
+      loadMap['truck_type_display'],
+      data['truck_type_display'],
+      parsed?.truckTypeDisplay,
+      base.truckTypeDisplay,
+    ]);
+    final resolvedTruckRaw = pickNonEmpty([
+      loadMap['truck_type'],
+      data['truck_type'],
+    ]);
+    final resolvedTruckType = resolvedTruckDisplay ??
+        (resolvedTruckRaw != null
+            ? BlackbuckLoadModel.formatTruckType(resolvedTruckRaw)
+            : (pickNonEmpty([parsed?.truckType, base.truckType]) ??
+                base.truckType));
+
+    final resolvedPaymentTerms = pickNonEmpty([
+          data['payment_terms'],
+          bookingMap['payment_terms'],
+          loadMap['payment_terms'],
+          bidMap['payment_terms'],
+          parsed?.paymentTerms,
+          base.paymentTerms,
+        ]) ??
+        '';
 
     return base.copyWith(
+      id: displayLoadId,
       status: status,
-      statusDisplay: pickNonEmpty(
-        data['consignment_status_display']?.toString() ??
-            data['status_display']?.toString() ??
-            trackingMap['consignment_status_display']?.toString() ??
-            loadMap['status_display']?.toString() ??
-            parsed?.statusDisplay,
+      statusDisplay: pickNonEmpty([
+        data['consignment_status_display'],
+        data['status_display'],
+        trackingMap['consignment_status_display'],
+        loadMap['status_display'],
+        parsed?.statusDisplay,
         base.statusDisplay,
-      ),
-      bookingId: pickNonEmpty(
-        data['booking_id']?.toString() ??
-            bookingMap['booking_id']?.toString() ??
-            parsed?.bookingId,
+      ]),
+      bookingId: pickNonEmpty([
+        data['booking_id'],
+        bookingMap['booking_id'],
+        parsed?.bookingId,
         base.bookingId,
-      ),
+      ]),
       bookingStatus: bookingStatus,
       finalFare: finalFare,
-      bidAmount: pickNonEmpty(
-        bidMap['bid_amount']?.toString() ?? parsed?.bidAmount,
+      expectedFareMin: pickNonEmpty([
+        loadMap['expected_fare_min'],
+        data['expected_fare_min'],
+        parsed?.expectedFareMin,
+        base.expectedFareMin,
+      ]),
+      expectedFareMax: pickNonEmpty([
+        loadMap['expected_fare_max'],
+        data['expected_fare_max'],
+        parsed?.expectedFareMax,
+        base.expectedFareMax,
+      ]),
+      bidAmount: pickNonEmpty([
+        bidMap['bid_amount'],
+        parsed?.bidAmount,
         base.bidAmount,
-      ),
+      ]),
       transporterName: rawTransporter ??
           (bookingMap.isEmpty && data['booking_id'] == null
               ? 'Pending Bid Acceptance'
@@ -239,29 +303,31 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       truckNumber: truckNumber,
       podOtp: podOtp,
       etaHours: parsed?.etaHours ?? base.etaHours,
-      loadingPoint: pickNonEmpty(parsed?.loadingPoint, base.loadingPoint) ??
+      loadingPoint: pickNonEmpty([parsed?.loadingPoint, base.loadingPoint]) ??
           base.loadingPoint,
       unloadingPoint:
-          pickNonEmpty(parsed?.unloadingPoint, base.unloadingPoint) ??
+          pickNonEmpty([parsed?.unloadingPoint, base.unloadingPoint]) ??
               base.unloadingPoint,
-      distance: pickNonEmpty(parsed?.distance, base.distance) ?? base.distance,
-      materialTypeDisplay: pickNonEmpty(
-        data['material_type_display']?.toString() ??
-            loadMap['material_type_display']?.toString() ??
-            parsed?.materialTypeDisplay,
-        base.materialTypeDisplay,
-      ),
-      truckTypeDisplay: pickNonEmpty(
-        data['truck_type_display']?.toString() ??
-            loadMap['truck_type_display']?.toString() ??
-            parsed?.truckTypeDisplay,
-        base.truckTypeDisplay,
-      ),
-      specialRequirements: pickNonEmpty(
-        data['special_requirements']?.toString() ?? parsed?.specialRequirements,
+      distance: pickNonEmpty([parsed?.distance, base.distance]) ?? base.distance,
+      product: resolvedProduct,
+      materialTypeDisplay: resolvedMaterialDisplay,
+      truckType: resolvedTruckType,
+      truckTypeDisplay: resolvedTruckDisplay,
+      paymentTerms: resolvedPaymentTerms,
+      specialRequirements: pickNonEmpty([
+        data['special_requirements'],
+        parsed?.specialRequirements,
         base.specialRequirements,
-      ),
+      ]),
     );
+  }
+
+  bool _isRedundantStepSubtitle(String title) {
+    final lower = title.toLowerCase();
+    return lower.contains('goods loaded') ||
+        lower.contains('loaded & secured') ||
+        lower.contains('loaded and secured') ||
+        lower.contains('delivery handover');
   }
 
   List<_WorkflowStepItem> _extractWorkflowSteps() {
@@ -320,11 +386,15 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                 statusStr == 'active' ||
                 statusStr == 'current';
 
+            final formattedTitle = _formatLabel(title);
+            final cleanedSubtitle =
+                _isRedundantStepSubtitle(formattedTitle) ? '' : subtitle;
+
             steps.add(
               _WorkflowStepItem(
                 stepNumber: int.tryParse(map['step_number']?.toString() ?? ''),
-                title: _formatLabel(title),
-                subtitle: subtitle,
+                title: formattedTitle,
+                subtitle: cleanedSubtitle,
                 timestamp: _formatTimestamp(timestamp),
                 isCompleted: isCompleted,
                 isActive: isActive,
@@ -360,15 +430,18 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                 map['is_completed'] == true ||
                 map['done'] == true ||
                 timestamp.isNotEmpty;
+            final formattedTitle = _formatLabel((map['title'] ?? entry.key).toString());
+            final rawSubtitle = (map['subtitle'] ??
+                    map['description'] ??
+                    map['message'] ??
+                    '')
+                .toString();
             steps.add(
               _WorkflowStepItem(
                 stepNumber: int.tryParse(map['step_number']?.toString() ?? ''),
-                title: _formatLabel((map['title'] ?? entry.key).toString()),
-                subtitle: (map['subtitle'] ??
-                        map['description'] ??
-                        map['message'] ??
-                        '')
-                    .toString(),
+                title: formattedTitle,
+                subtitle:
+                    _isRedundantStepSubtitle(formattedTitle) ? '' : rawSubtitle,
                 timestamp: _formatTimestamp(timestamp),
                 isCompleted: isCompleted,
                 isActive: map['current'] == true || map['is_current'] == true,
@@ -502,6 +575,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       'final_fare',
       'expected_fare_min',
       'expected_fare_max',
+      'payment_terms',
       'special_requirements',
       'material_type',
       'material_type_display',
@@ -587,13 +661,11 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     }
   }
 
-  String _formatFare(BlackbuckLoadModel item) {
-    final raw = item.finalFare?.isNotEmpty == true
-        ? item.finalFare!
-        : (item.bidAmount?.isNotEmpty == true ? item.bidAmount! : '');
-    if (raw.isEmpty) return item.totalEarnings;
-    final d = double.tryParse(raw);
-    if (d == null) return '₹ $raw';
+  String _formatRupeeAmount(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return '';
+    final d = double.tryParse(trimmed);
+    if (d == null) return '₹ $trimmed';
     final formatted = d.round().toString().replaceAllMapped(
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
           (Match m) => '${m[1]},',
@@ -601,19 +673,47 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     return '₹ $formatted';
   }
 
+  String _formatEstimatedFare(BlackbuckLoadModel item) {
+    final minRaw = item.expectedFareMin?.trim() ?? '';
+    final maxRaw = item.expectedFareMax?.trim() ?? '';
+    final hasMin = minRaw.isNotEmpty && minRaw.toLowerCase() != 'null';
+    final hasMax = maxRaw.isNotEmpty && maxRaw.toLowerCase() != 'null';
+
+    if (hasMin && hasMax) {
+      final minVal = double.tryParse(minRaw);
+      final maxVal = double.tryParse(maxRaw);
+      final formattedMin = _formatRupeeAmount(minRaw);
+      final formattedMax = _formatRupeeAmount(maxRaw);
+      if ((minVal != null && maxVal != null && minVal == maxVal) ||
+          formattedMin == formattedMax) {
+        return formattedMin;
+      }
+      return '$formattedMin - $formattedMax';
+    }
+    if (hasMin) return _formatRupeeAmount(minRaw);
+    if (hasMax) return _formatRupeeAmount(maxRaw);
+    return '';
+  }
+
+  String _formatAgreedFare(BlackbuckLoadModel item) {
+    final raw = (item.finalFare?.trim().isNotEmpty == true &&
+            item.finalFare!.trim().toLowerCase() != 'null')
+        ? item.finalFare!.trim()
+        : (item.bidAmount?.trim().isNotEmpty == true &&
+                item.bidAmount!.trim().toLowerCase() != 'null'
+            ? item.bidAmount!.trim()
+            : '');
+    if (raw.isEmpty) return '';
+    final d = double.tryParse(raw);
+    if (d != null && d <= 0) return '';
+    return _formatRupeeAmount(raw);
+  }
+
   @override
   Widget build(BuildContext context) {
     final load = _effectiveLoad;
-    final displayId =
-        load.bookingId?.isNotEmpty == true ? load.bookingId! : load.id;
     final steps = _extractWorkflowSteps();
     final extras = _extractExtraWorkflowFields();
-    final rawBids = (_workflowData?['bids'] is List)
-        ? (_workflowData!['bids'] as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
-        : <Map<String, dynamic>>[];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -629,15 +729,11 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const Text(
-              'Consignment Details',
-              style: CooliTextStyles.pageTitle,
-            ),
-          ],
+        title: const Text(
+          'Consignment Details',
+          style: CooliTextStyles.pageTitle,
         ),
+        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Refresh Workflow',
@@ -705,17 +801,12 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                   ],
 
                   // 1. Status Overview Card
-                  _buildStatusHeaderCard(load, displayId),
+                  _buildStatusHeaderCard(load),
                   const SizedBox(height: 16),
 
                   // 2. Consignment Workflow Timeline Card
                   _buildWorkflowTimelineCard(steps),
                   const SizedBox(height: 16),
-
-                  if (rawBids.isNotEmpty) ...[
-                    _buildBidsSummaryCard(load, rawBids),
-                    const SizedBox(height: 16),
-                  ],
 
                   // 3. Route & Schedule Card
                   _buildRouteCard(load),
@@ -725,7 +816,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                   _buildFreightAndFareCard(load),
                   const SizedBox(height: 16),
 
-                  // 5. Transporter & Driver Card
+                  // 5. Driver Details Card
                   _buildTransporterDriverCard(load),
 
                   if (extras.isNotEmpty) ...[
@@ -741,7 +832,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     );
   }
 
-  Widget _buildStatusHeaderCard(BlackbuckLoadModel load, String displayId) {
+  Widget _buildStatusHeaderCard(BlackbuckLoadModel load) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -769,30 +860,13 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Load ID: ${load.id}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: CooliColors.textDark,
-                      ),
-                    ),
-                    // if (load.bookingId != null &&
-                    //     load.bookingId!.isNotEmpty) ...[
-                    //   const SizedBox(height: 2),
-                    //   Text(
-                    //     'Booking ID: ${load.bookingId}',
-                    //     style: const TextStyle(
-                    //       fontSize: 12,
-                    //       fontWeight: FontWeight.w600,
-                    //       color: CooliColors.textMuted,
-                    //     ),
-                    //   ),
-                    // ],
-                  ],
+                child: Text(
+                  'Load ID: ${load.id}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: CooliColors.textDark,
+                  ),
                 ),
               ),
               Container(
@@ -904,152 +978,6 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
             _buildWorkflowStepRow(steps[i], isLast: i == steps.length - 1),
         ],
       ),
-    );
-  }
-
-  Widget _buildBidsSummaryCard(
-    BlackbuckLoadModel load,
-    List<Map<String, dynamic>> bids,
-  ) {
-    final isBooked = load.isBidAccepted ||
-        load.isConfirmedBooking ||
-        (load.bookingId != null && load.bookingId!.trim().isNotEmpty);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: CooliColors.borderLight),
-        boxShadow: CooliShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.gavel_rounded, color: tealAccent, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Transporter Bids (${bids.length})',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: CooliColors.textDark,
-                  ),
-                ),
-              ),
-              if (!isBooked)
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => BidsReceivedView(
-                          loadId: _primaryLoadId,
-                          pickupLocation: load.loadingPoint,
-                          dropLocation: load.unloadingPoint,
-                          materialType:
-                              load.materialTypeDisplay ?? load.product,
-                          truckType: load.truckTypeDisplay ?? load.truckType,
-                        ),
-                      ),
-                    ).then((_) => _fetchWorkflow());
-                  },
-                  child: const Text(
-                    'Manage Bids',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: tealAccent,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (int i = 0; i < bids.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 16, color: CooliColors.borderLight),
-            _buildBidTile(bids[i]),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBidTile(Map<String, dynamic> bid) {
-    final name = (bid['transporter_name'] ?? 'Transporter').toString().trim();
-    final amountRaw = bid['bid_amount']?.toString() ?? '';
-    final amount = double.tryParse(amountRaw);
-    final amountText = amount != null ? '₹ ${amount.round()}' : amountRaw;
-    final truckNo = bid['truck_number']?.toString() ?? '';
-    final driverName = bid['driver_name']?.toString() ?? '';
-    final eta = bid['eta_hours'];
-    final bidStatus = (bid['status'] ?? 'pending').toString().toUpperCase();
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name.isNotEmpty ? name : 'Transporter',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: CooliColors.textDark,
-                ),
-              ),
-              // const SizedBox(height: 3),
-              // Text(
-              //   [
-              //     if (truckNo.isNotEmpty) truckNo,
-              //     if (driverName.isNotEmpty) 'Driver: $driverName',
-              //     if (eta != null) 'ETA: ${eta}h',
-              //   ].join(' • '),
-              //   style: const TextStyle(
-              //     fontSize: 12,
-              //     color: CooliColors.textMuted,
-              //   ),
-              // ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              amountText,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: tealAccent,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                bidStatus,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: CooliColors.textMuted,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -1291,6 +1219,20 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
   }
 
   Widget _buildFreightAndFareCard(BlackbuckLoadModel load) {
+    final materialText = (load.materialTypeDisplay?.trim().isNotEmpty == true &&
+            load.materialTypeDisplay!.trim().toLowerCase() != 'null')
+        ? load.materialTypeDisplay!.trim()
+        : load.product;
+    final truckText = (load.truckTypeDisplay?.trim().isNotEmpty == true &&
+            load.truckTypeDisplay!.trim().toLowerCase() != 'null')
+        ? load.truckTypeDisplay!.trim()
+        : load.truckType;
+    final estimatedFare = _formatEstimatedFare(load);
+    final agreedFare = _formatAgreedFare(load);
+    final paymentTerms = load.paymentTerms.trim();
+    final hasPaymentTerms =
+        paymentTerms.isNotEmpty && paymentTerms.toLowerCase() != 'null';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1311,30 +1253,22 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
             ),
           ),
           const SizedBox(height: 10),
-          _buildInfoRow(
-            'Material Type',
-            load.materialTypeDisplay ?? load.product,
-          ),
+          _buildInfoRow('Material Type', materialText),
           _buildInfoRow(
             'Weight',
             load.capacity.isNotEmpty ? load.capacity : '${load.totalLoad} Ton',
           ),
-          _buildInfoRow(
-            'Truck Type',
-            load.truckTypeDisplay ?? load.truckType,
-          ),
-          // _buildInfoRow('Agreed / Est. Fare', _formatFare(load)),
-          // _buildInfoRow('Payment Terms', load.paymentTerms),
-          // if (load.specialRequirements != null &&
-          //     load.specialRequirements!.trim().isNotEmpty)
-          //   _buildInfoRow('Special Notes', load.specialRequirements!.trim()),
+          _buildInfoRow('Truck Type', truckText),
+          if (estimatedFare.isNotEmpty)
+            _buildInfoRow('Estimated Fare', estimatedFare),
+          if (agreedFare.isNotEmpty) _buildInfoRow('Agreed Fare', agreedFare),
+          if (hasPaymentTerms) _buildInfoRow('Payment Terms', paymentTerms),
         ],
       ),
     );
   }
 
   Widget _buildTransporterDriverCard(BlackbuckLoadModel load) {
-    final driverPhone = load.driverMobileNumber?.trim() ?? '';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1347,7 +1281,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Transporter & Driver',
+            'Driver Details',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
@@ -1355,7 +1289,6 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
             ),
           ),
           const SizedBox(height: 10),
-          _buildInfoRow('Transporter', load.transporterName),
           _buildInfoRow(
             'Driver Name',
             load.driverName?.isNotEmpty == true
@@ -1368,53 +1301,6 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                 ? load.truckNumber!
                 : 'Pending Assignment',
           ),
-          if (driverPhone.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  const SizedBox(
-                    width: 130,
-                    child: Text(
-                      'Driver Contact',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: CooliColors.textMuted,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      driverPhone,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: CooliColors.textDark,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.copy_rounded,
-                      size: 17,
-                      color: tealAccent,
-                    ),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: driverPhone));
-                      showCooliToast(
-                        context,
-                        message: 'Driver phone copied',
-                        icon: Icons.copy_rounded,
-                        iconColor: tealAccent,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          if (load.etaHours != null)
-            _buildInfoRow('Estimated Transit', '${load.etaHours} Hours'),
         ],
       ),
     );

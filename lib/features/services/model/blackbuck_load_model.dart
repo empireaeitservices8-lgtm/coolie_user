@@ -83,7 +83,7 @@ class BlackbuckLoadModel {
     required this.capacity,
     required this.wheelers,
     required this.product,
-    this.paymentTerms = 'Advance 80% / To Pay',
+    this.paymentTerms = '',
     required this.totalLoad,
     this.pricingTitle = 'Pricing and Payment Details (Negotiable)',
     this.totalEarnings = 'Will be shared on call',
@@ -306,8 +306,9 @@ class BlackbuckLoadModel {
       priceText = _formatRupees(maxFare);
     }
 
-    final rawTruck = json['truck_type']?.toString() ?? 'open_body_10_20t';
-    final truckName = _formatTruckType(rawTruck);
+    final rawTruck = _cleanStr(json['truck_type']) ?? 'open_body_10_20t';
+    final rawTruckDisplay = _cleanStr(json['truck_type_display']);
+    final truckName = rawTruckDisplay ?? _formatTruckType(rawTruck);
     String category = 'Open';
     final lowerTruck = rawTruck.toLowerCase();
     if (lowerTruck.contains('container')) {
@@ -332,8 +333,9 @@ class BlackbuckLoadModel {
         double.tryParse(rawWeight)?.toStringAsFixed(0) ?? rawWeight;
 
     final rawMaterial =
-        json['material_type']?.toString() ?? 'construction_material';
-    final product = _formatMaterial(rawMaterial);
+        _cleanStr(json['material_type']) ?? 'construction_material';
+    final rawMaterialDisplay = _cleanStr(json['material_type_display']);
+    final product = rawMaterialDisplay ?? _formatMaterial(rawMaterial);
 
     // Calculate distance strictly from pickup latitude & longitude and drop latitude & longitude
     final pLat = double.tryParse(json['pickup_latitude']?.toString() ?? '');
@@ -404,8 +406,7 @@ class BlackbuckLoadModel {
       capacity: '$weightTon TON',
       wheelers: json['wheelers']?.toString() ?? '10-12 Wheeler',
       product: product,
-      paymentTerms:
-          json['payment_terms']?.toString() ?? 'Advance 80% / To Pay',
+      paymentTerms: _cleanStr(json['payment_terms']) ?? '',
       totalLoad: '$weightTon ton',
       pricingTitle: 'Pricing and Payment Details (Negotiable)',
       totalEarnings: priceText,
@@ -435,6 +436,8 @@ class BlackbuckLoadModel {
       bookingId: json['booking_id']?.toString(),
       bookingStatus: json['booking_status']?.toString(),
       finalFare: json['final_fare']?.toString(),
+      materialTypeDisplay: rawMaterialDisplay,
+      truckTypeDisplay: rawTruckDisplay,
     );
   }
 
@@ -578,22 +581,32 @@ class BlackbuckLoadModel {
     final bookingCreatedAt = json['created_at']?.toString();
     final bookingUpdatedAt = json['updated_at']?.toString();
 
-    final loadMap = (json['load_details'] is Map<String, dynamic>)
-        ? json['load_details'] as Map<String, dynamic>
-        : (json['load'] is Map<String, dynamic>
-            ? json['load'] as Map<String, dynamic>
+    final loadMap = json['load_details'] is Map
+        ? Map<String, dynamic>.from(json['load_details'] as Map)
+        : (json['load'] is Map
+            ? Map<String, dynamic>.from(json['load'] as Map)
             : <String, dynamic>{});
 
-    final bidMap = (json['bid_details'] is Map<String, dynamic>)
-        ? json['bid_details'] as Map<String, dynamic>
-        : (json['bid'] is Map<String, dynamic>
-            ? json['bid'] as Map<String, dynamic>
+    final bidMap = json['bid_details'] is Map
+        ? Map<String, dynamic>.from(json['bid_details'] as Map)
+        : (json['bid'] is Map
+            ? Map<String, dynamic>.from(json['bid'] as Map)
             : <String, dynamic>{});
 
     // Parse base load from load_details if available, else json
     final baseLoad = loadMap.isNotEmpty
         ? BlackbuckLoadModel.fromJson(loadMap)
         : BlackbuckLoadModel.fromJson(json);
+
+    final resolvedLoadId = _cleanStr(loadMap['load_id']) ??
+        _cleanStr(json['load_id']) ??
+        (baseLoad.id.startsWith('LOAD-') ? baseLoad.id : null) ??
+        _cleanStr(baseLoad.id) ??
+        '';
+    final resolvedNumericId = baseLoad.numericId ??
+        int.tryParse(loadMap['id']?.toString() ?? '') ??
+        int.tryParse(json['load']?.toString() ?? '') ??
+        int.tryParse(json['load_numeric_id']?.toString() ?? '');
 
     // Bid details extraction
     final transporterName = bidMap['transporter_name']?.toString().trim();
@@ -616,6 +629,8 @@ class BlackbuckLoadModel {
     }
 
     return baseLoad.copyWith(
+      id: resolvedLoadId.isNotEmpty ? resolvedLoadId : baseLoad.id,
+      numericId: resolvedNumericId,
       bookingId: bookingId,
       bookingStatus: bookingStatus,
       finalFare: finalFare,
@@ -636,9 +651,11 @@ class BlackbuckLoadModel {
       transporterName: (transporterName != null && transporterName.isNotEmpty)
           ? transporterName
           : baseLoad.transporterName,
-      truckType: (bidTruckType != null && bidTruckType.isNotEmpty)
-          ? bidTruckType
-          : baseLoad.truckType,
+      truckType: baseLoad.truckType.trim().isNotEmpty
+          ? baseLoad.truckType
+          : ((bidTruckType != null && bidTruckType.isNotEmpty)
+              ? _formatTruckType(bidTruckType)
+              : baseLoad.truckType),
       totalEarnings: fareDisplay,
       status: baseLoad.status.isNotEmpty ? baseLoad.status : 'bid_accepted',
       createdAt: bookingCreatedAt ?? baseLoad.createdAt,
@@ -646,16 +663,32 @@ class BlackbuckLoadModel {
       userMobile: loadMap['user_mobile']?.toString() ?? baseLoad.userMobile,
       statusDisplay:
           loadMap['status_display']?.toString() ?? baseLoad.statusDisplay,
-      materialTypeDisplay: loadMap['material_type_display']?.toString() ??
+      materialTypeDisplay: _cleanStr(loadMap['material_type_display']) ??
+          _cleanStr(json['material_type_display']) ??
           baseLoad.materialTypeDisplay,
-      truckTypeDisplay: loadMap['truck_type_display']?.toString() ??
+      truckTypeDisplay: _cleanStr(loadMap['truck_type_display']) ??
+          _cleanStr(json['truck_type_display']) ??
           baseLoad.truckTypeDisplay,
+      paymentTerms: _cleanStr(json['payment_terms']) ??
+          _cleanStr(loadMap['payment_terms']) ??
+          _cleanStr(bidMap['payment_terms']) ??
+          baseLoad.paymentTerms,
       podPhoto: json['POD_photo']?.toString(),
       podSignature: json['POD_signature']?.toString(),
       driverAssignedTime: json['driver_assigned_time']?.toString(),
       deliveryTime: json['delivery_time']?.toString(),
     );
   }
+
+  static String? _cleanStr(dynamic value) {
+    final s = value?.toString().trim();
+    if (s == null || s.isEmpty || s.toLowerCase() == 'null') return null;
+    return s;
+  }
+
+  static String formatTruckType(String raw) => _formatTruckType(raw);
+
+  static String formatMaterialType(String raw) => _formatMaterial(raw);
 
   static String _formatRupees(String amountStr) {
     final d = double.tryParse(amountStr);

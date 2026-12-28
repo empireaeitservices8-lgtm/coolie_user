@@ -290,12 +290,80 @@ class ServicesRepo {
           }
         }
         if (loadsRaw != null) {
-          final bookedLoadIds = bookings.map((b) => b.id).toSet();
-          for (final item in loadsRaw.whereType<Map<String, dynamic>>()) {
-            final loadModel = BlackbuckLoadModel.fromJson(item);
-            if (!bookedLoadIds.contains(loadModel.id)) {
+          final parsedLoads = loadsRaw
+              .whereType<Map>()
+              .map((item) => BlackbuckLoadModel.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ))
+              .toList();
+
+          final loadsById = <String, BlackbuckLoadModel>{};
+          final loadsByNumericId = <int, BlackbuckLoadModel>{};
+          final loadsByBookingId = <String, BlackbuckLoadModel>{};
+          for (final l in parsedLoads) {
+            if (l.id.trim().isNotEmpty) {
+              loadsById[l.id.trim()] = l;
+            }
+            if (l.numericId != null) {
+              loadsByNumericId[l.numericId!] = l;
+            }
+            if (l.bookingId != null && l.bookingId!.trim().isNotEmpty) {
+              loadsByBookingId[l.bookingId!.trim()] = l;
+            }
+          }
+
+          final bookedLoadIds = <String>{};
+          final bookedNumericIds = <int>{};
+          for (int i = 0; i < bookings.length; i++) {
+            var b = bookings[i];
+            final matchingLoad = loadsById[b.id.trim()] ??
+                (b.numericId != null ? loadsByNumericId[b.numericId!] : null) ??
+                ((b.bookingId != null && b.bookingId!.trim().isNotEmpty)
+                    ? loadsByBookingId[b.bookingId!.trim()]
+                    : null);
+            if (matchingLoad != null) {
+              final preferredId = matchingLoad.id.startsWith('LOAD-')
+                  ? matchingLoad.id
+                  : (b.id.startsWith('LOAD-') ? b.id : matchingLoad.id);
+              b = b.copyWith(
+                id: preferredId,
+                numericId: b.numericId ?? matchingLoad.numericId,
+                product: matchingLoad.product.trim().isNotEmpty
+                    ? matchingLoad.product
+                    : b.product,
+                materialTypeDisplay: b.materialTypeDisplay ??
+                    matchingLoad.materialTypeDisplay,
+                truckType: matchingLoad.truckType.trim().isNotEmpty
+                    ? matchingLoad.truckType
+                    : b.truckType,
+                truckTypeDisplay:
+                    b.truckTypeDisplay ?? matchingLoad.truckTypeDisplay,
+                expectedFareMin:
+                    b.expectedFareMin ?? matchingLoad.expectedFareMin,
+                expectedFareMax:
+                    b.expectedFareMax ?? matchingLoad.expectedFareMax,
+              );
+              bookings[i] = b;
+            }
+            if (b.id.trim().isNotEmpty) {
+              bookedLoadIds.add(b.id.trim());
+            }
+            if (b.numericId != null) {
+              bookedNumericIds.add(b.numericId!);
+            }
+          }
+
+          for (final loadModel in parsedLoads) {
+            final alreadyIncluded =
+                bookedLoadIds.contains(loadModel.id.trim()) ||
+                    (loadModel.numericId != null &&
+                        bookedNumericIds.contains(loadModel.numericId!));
+            if (!alreadyIncluded) {
               bookings.add(loadModel);
-              bookedLoadIds.add(loadModel.id);
+              bookedLoadIds.add(loadModel.id.trim());
+              if (loadModel.numericId != null) {
+                bookedNumericIds.add(loadModel.numericId!);
+              }
             }
           }
         }

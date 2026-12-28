@@ -7,6 +7,7 @@ import 'package:cooli/features/dashboard/view/main_navigation_view.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/view/ride_rating_view.dart';
+import 'package:cooli/features/ride/view/ride_vehicle_selection_view.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 
 import 'package:cooli/features/ride/service/ride_location_service.dart';
@@ -200,6 +201,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
     );
 
     if (!mounted) return;
+    RideViewModel.setCachedActiveRide(null);
     Navigator.pushNamedAndRemoveUntil(
       context,
       MainNavigationView.routeName,
@@ -271,6 +273,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
     );
 
     if (!mounted) return;
+    RideViewModel.setCachedActiveRide(null);
     final effectiveUserId = latest.user > 0 ? latest.user : _viewModel.userId;
     Navigator.pushAndRemoveUntil(
       context,
@@ -731,9 +734,31 @@ class _RideTrackingViewState extends State<RideTrackingView>
         : '₹${fare.toStringAsFixed(2)}';
   }
 
+  void _navigateToRideHome() {
+    if (!mounted) return;
+    _bookingPollTimer?.cancel();
+    if (_carAnimController.isAnimating) {
+      _carAnimController.stop();
+    }
+    RideViewModel.setCachedActiveRide(_bookingData);
+    final navigator = Navigator.of(context);
+    navigator.pushNamedAndRemoveUntil(
+      MainNavigationView.routeName,
+      (route) => false,
+    );
+    navigator.pushNamed(RideVehicleSelectionView.routeName);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _navigateToRideHome();
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFF090F1D),
       body: Column(
         children: [
@@ -776,118 +801,124 @@ class _RideTrackingViewState extends State<RideTrackingView>
                 ),
 
                 // Top Floating Header: Back Button + "On the way" + Recenter Action
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0, vertical: 10.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Back Button Pill
-                        GestureDetector(
-                          onTap: () => Navigator.maybePop(context),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1E293B)
-                                  .withValues(alpha: 0.9),
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white24, width: 1.2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.4),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.arrow_back_rounded,
-                                size: 20,
-                                color: Colors.white,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0, vertical: 10.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Back Button Pill
+                          GestureDetector(
+                            onTap: _navigateToRideHome,
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E293B)
+                                    .withValues(alpha: 0.9),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: Colors.white24, width: 1.2),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.4),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ),
-                        ),
-
-                        // "On the way" Green Status Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF064E3B).withValues(alpha: 0.95),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                                color: const Color(0xFF10B981), width: 1.3),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF10B981)
-                                    .withValues(alpha: 0.35),
-                                blurRadius: 12,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF34D399),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _resolvedStatusLabel(),
-                                style: const TextStyle(
+                              child: const Center(
+                                child: Icon(
+                                  Icons.arrow_back_rounded,
+                                  size: 20,
                                   color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.2,
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                        ),
 
-                        // Map Center on Driver Action Button
-                        GestureDetector(
-                          onTap: _recenterOnDriver,
-                          child: Container(
-                            width: 40,
-                            height: 40,
+                          // "On the way" Green Status Badge
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1E293B)
-                                  .withValues(alpha: 0.9),
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white24, width: 1.2),
+                              color: const Color(0xFF064E3B)
+                                  .withValues(alpha: 0.95),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                  color: const Color(0xFF10B981), width: 1.3),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.4),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
+                                  color: const Color(0xFF10B981)
+                                      .withValues(alpha: 0.35),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.my_location_rounded,
-                                size: 20,
-                                color: Colors.white,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF34D399),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _resolvedStatusLabel(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // Map Center on Driver Action Button
+                          GestureDetector(
+                            onTap: _recenterOnDriver,
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E293B)
+                                    .withValues(alpha: 0.9),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: Colors.white24, width: 1.2),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.4),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.my_location_rounded,
+                                  size: 20,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1278,6 +1309,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
           ),
         ],
       ),
+    ),
     );
   }
 

@@ -379,7 +379,8 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
 
   // Shipment Card
   Widget _buildShipmentCard(BlackbuckLoadModel item) {
-    final bookingId = item.bookingId ?? item.id;
+    final bookingId =
+        item.id.trim().isNotEmpty ? item.id : (item.bookingId ?? '');
     final status = (item.bookingStatus ?? item.status).toLowerCase();
     final bool isConfirmed = status == 'confirmed' ||
         status == 'bid_accepted' ||
@@ -978,7 +979,7 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Booking ID: ${item.bookingId ?? item.id}',
+                        'Load ID: ${item.id.trim().isNotEmpty ? item.id : (item.bookingId ?? '')}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: CooliColors.textMuted,
@@ -1201,7 +1202,7 @@ class _MyShipmentsViewState extends State<MyShipmentsView> {
                       onPressed: () {
                         Clipboard.setData(ClipboardData(
                           text:
-                              'Shipment Booking ${item.bookingId ?? item.id}: ${item.loadingPoint} to ${item.unloadingPoint}. Transporter: ${item.transporterName}.',
+                              'Shipment ${item.id.trim().isNotEmpty ? item.id : (item.bookingId ?? '')}: ${item.loadingPoint} to ${item.unloadingPoint}. Transporter: ${item.transporterName}.',
                         ));
                         showCooliToast(
                           context,

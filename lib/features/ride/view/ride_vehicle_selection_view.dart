@@ -5,9 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cooli/features/address/view_model/address_view_model.dart';
 import 'package:cooli/features/dashboard/model/dashboard_model.dart';
 import 'package:cooli/features/dashboard/view_model/dashboard_view_model.dart';
+import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/view/plan_your_ride_view.dart';
 import 'package:cooli/features/ride/view/ride_booking_view.dart';
 import 'package:cooli/features/ride/view/rental_booking_view.dart';
+import 'package:cooli/features/ride/view/ride_searching_driver_view.dart';
+import 'package:cooli/features/ride/view/ride_tracking_view.dart';
 import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 import 'package:cooli/utils/app_palette.dart';
 import 'package:cooli/utils/colors.dart';
@@ -64,6 +67,7 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
 
   DateTime? _scheduledDateTime;
   _SavedRideLocation? _prefSavedLocation;
+  RideBookingData? _activeRide;
 
   _RideVehicleCategory _mapHomeVehicle(HomeVehicleTypeItem item) {
     final lowerName = item.name.toLowerCase();
@@ -129,6 +133,7 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
   @override
   void initState() {
     super.initState();
+    _activeRide = RideViewModel.cachedActiveRide;
     _loadSavedLocationFromPrefs();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -138,6 +143,91 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
           rideVm.loadRideOptions();
         }
       } catch (_) {}
+      _loadActiveRide();
+    });
+  }
+
+  static const Set<String> _terminalRideStatuses = {
+    'completed',
+    'cancelled',
+    'canceled',
+    'rejected',
+    'failed',
+    'expired',
+    'delivered',
+  };
+
+  Future<void> _loadActiveRide() async {
+    try {
+      final rideVm = context.read<RideViewModel>();
+      final bookings = await rideVm.fetchUserRideBookings();
+      if (!mounted) return;
+      final active = bookings.where((b) {
+        final st = b.status.toLowerCase().trim();
+        return !_terminalRideStatuses.contains(st);
+      }).toList()
+        ..sort((a, b) => b.id.compareTo(a.id));
+      setState(() {
+        _activeRide = active.isNotEmpty ? active.first : null;
+      });
+      RideViewModel.setCachedActiveRide(_activeRide);
+    } catch (_) {}
+  }
+
+  void _openActiveRide(RideBookingData booking) {
+    if (booking.hasDriverAccepted) {
+      Navigator.pushNamed(
+        context,
+        RideTrackingView.routeName,
+        arguments: {
+          'pickup': booking.pickupAddress,
+          'drop': booking.dropAddress,
+          'pickupLat': booking.pickupLatitude != 0.0
+              ? booking.pickupLatitude
+              : null,
+          'pickupLng': booking.pickupLongitude != 0.0
+              ? booking.pickupLongitude
+              : null,
+          'dropLat':
+              booking.dropLatitude != 0.0 ? booking.dropLatitude : null,
+          'dropLng':
+              booking.dropLongitude != 0.0 ? booking.dropLongitude : null,
+          'fare': booking.finalFare ?? booking.estimatedFare,
+          'bookingId': booking.id,
+          'bookingData': booking,
+          'driverPhone': booking.driverMobile,
+          'paymentMethod': 'Cash',
+        },
+      ).then((_) {
+        if (mounted) _loadActiveRide();
+      });
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RideSearchingDriverView(
+          bookingData: booking,
+          bookingId: booking.id,
+          pickupLocation: booking.pickupAddress,
+          dropLocation: booking.dropAddress,
+          pickupLat: booking.pickupLatitude != 0.0
+              ? booking.pickupLatitude
+              : null,
+          pickupLng: booking.pickupLongitude != 0.0
+              ? booking.pickupLongitude
+              : null,
+          dropLat:
+              booking.dropLatitude != 0.0 ? booking.dropLatitude : null,
+          dropLng:
+              booking.dropLongitude != 0.0 ? booking.dropLongitude : null,
+          fare: booking.estimatedFare,
+          paymentMethod: 'Cash',
+        ),
+      ),
+    ).then((_) {
+      if (mounted) _loadActiveRide();
     });
   }
 
@@ -537,7 +627,60 @@ class _RideVehicleSelectionViewState extends State<RideVehicleSelectionView> {
             style: CooliTextStyles.pageTitle,
           ),
         ),
-        const SizedBox(width: 40),
+        if (_activeRide != null)
+          Tooltip(
+            message: 'Active Ride',
+            child: Material(
+              color: const Color(0xFFEFF6FF),
+              shape: const CircleBorder(),
+              child: InkWell(
+                onTap: () => _openActiveRide(_activeRide!),
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: CooliColors.rideBlue.withValues(alpha: 0.35),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: CooliColors.rideBlue.withValues(alpha: 0.14),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const Icon(
+                        Icons.directions_car_rounded,
+                        color: CooliColors.rideBlue,
+                        size: 20,
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          )
+        else
+          const SizedBox(width: 40),
       ],
     );
   }

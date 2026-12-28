@@ -407,6 +407,7 @@ class RideViewModel extends ViewModel {
       final response = await _repo.createRideBooking(payload);
       if (response != null && response.booking != null) {
         _latestBooking = response.booking;
+        setCachedActiveRide(response.booking);
         debugPrint(
             '[RideViewModel] Booking created successfully: ID=${response.booking!.id}');
         return response;
@@ -423,6 +424,28 @@ class RideViewModel extends ViewModel {
       _isCreatingBooking = false;
       notifyListeners();
     }
+  }
+
+  static const Set<String> _terminalRideStatuses = {
+    'completed',
+    'cancelled',
+    'canceled',
+    'rejected',
+    'failed',
+    'expired',
+    'delivered',
+  };
+
+  static RideBookingData? _cachedActiveRide;
+  static RideBookingData? get cachedActiveRide => _cachedActiveRide;
+
+  static void setCachedActiveRide(RideBookingData? booking) {
+    if (booking == null) {
+      _cachedActiveRide = null;
+      return;
+    }
+    final st = booking.status.toLowerCase().trim();
+    _cachedActiveRide = _terminalRideStatuses.contains(st) ? null : booking;
   }
 
   List<RideBookingData> _rideBookings = [];
@@ -483,6 +506,12 @@ class RideViewModel extends ViewModel {
       _userId = targetUserId;
       final list = await _repo.fetchRideBookings(userId: targetUserId);
       _rideBookings = list;
+      final active = list.where((b) {
+        final st = b.status.toLowerCase().trim();
+        return !_terminalRideStatuses.contains(st);
+      }).toList()
+        ..sort((a, b) => b.id.compareTo(a.id));
+      _cachedActiveRide = active.isNotEmpty ? active.first : null;
       return list;
     } catch (e) {
       debugPrint('[RideViewModel] fetchUserRideBookings error: $e');

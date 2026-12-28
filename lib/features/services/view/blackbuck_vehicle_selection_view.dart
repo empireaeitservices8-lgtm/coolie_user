@@ -397,7 +397,7 @@ class _BlackbuckVehicleSelectionViewState
             onPressed: () => Navigator.maybePop(context),
           ),
           title: const Text(
-            'Select Vehicle',
+            'Transport',
             style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
@@ -420,7 +420,7 @@ class _BlackbuckVehicleSelectionViewState
             onPressed: () => Navigator.maybePop(context),
           ),
           title: const Text(
-            'Select Vehicle',
+            'Transport',
             style: CooliTextStyles.pageTitle,
           ),
           centerTitle: true,
@@ -469,7 +469,7 @@ class _BlackbuckVehicleSelectionViewState
           onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text(
-          'Select Vehicle',
+          'Transport',
           style: CooliTextStyles.pageTitle,
         ),
         centerTitle: true,
@@ -570,7 +570,7 @@ class _BlackbuckVehicleSelectionViewState
                       //             ),
                       //             const SizedBox(height: 4),
                       //             const Text(
-                      //               'Select vehicle capacity matching your cargo shipment',
+                      //               'Transport capacity matching your cargo shipment',
                       //               style: TextStyle(
                       //                 color: Color(0xFFE0E7FF),
                       //                 fontSize: 11.5,

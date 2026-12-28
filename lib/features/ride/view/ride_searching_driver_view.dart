@@ -7,6 +7,8 @@ import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/features/ride/repo/ride_repo.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
 import 'package:cooli/features/ride/view/ride_tracking_view.dart';
+import 'package:cooli/features/ride/view/ride_vehicle_selection_view.dart';
+import 'package:cooli/features/ride/view_model/ride_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -418,11 +420,28 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
     _hasNavigated = true;
     _pollTimer?.cancel();
     _stepTimer1?.cancel();
+    if (_isCancelled) {
+      RideViewModel.setCachedActiveRide(null);
+    }
     Navigator.pushNamedAndRemoveUntil(
       context,
       MainNavigationView.routeName,
       (route) => false,
     );
+  }
+
+  void _navigateToRideHome() {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    _pollTimer?.cancel();
+    _stepTimer1?.cancel();
+    RideViewModel.setCachedActiveRide(_latestBooking ?? widget.bookingData);
+    final navigator = Navigator.of(context);
+    navigator.pushNamedAndRemoveUntil(
+      MainNavigationView.routeName,
+      (route) => false,
+    );
+    navigator.pushNamed(RideVehicleSelectionView.routeName);
   }
 
   Future<void> _pollBookingStatus() async {
@@ -611,7 +630,14 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _navigateToRideHome();
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
@@ -696,7 +722,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
                         elevation: 3,
                         shadowColor: Colors.black.withValues(alpha: 0.18),
                         child: InkWell(
-                          onTap: () => Navigator.maybePop(context),
+                          onTap: _navigateToRideHome,
                           customBorder: const CircleBorder(),
                           child: const SizedBox(
                             width: 38,
@@ -855,6 +881,7 @@ class _RideSearchingDriverViewState extends State<RideSearchingDriverView>
           ),
         ],
       ),
+    ),
     );
   }
 

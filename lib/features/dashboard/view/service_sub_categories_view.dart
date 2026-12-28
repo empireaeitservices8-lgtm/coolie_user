@@ -1,8 +1,11 @@
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:cooli/features/dashboard/model/dashboard_model.dart';
 import 'package:cooli/features/porter/view/book_porter_view.dart';
 import 'package:cooli/features/porter/view/my_porter_bookings_view.dart';
+import 'package:cooli/features/porter/view/track_porter_view.dart';
+import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/features/ride/view/plan_your_ride_view.dart';
 import 'package:cooli/features/services/view/blackbuck_find_loads_view.dart';
 import 'package:cooli/features/services/view/my_shipments_view.dart';
@@ -47,16 +50,7 @@ class ServiceSubCategoriesView extends StatelessWidget {
         centerTitle: true,
         actions: [
           if (lowerName == 'goods')
-            IconButton(
-              icon: Icon(
-                Icons.receipt_long_rounded,
-                color: theme.accentColor,
-                size: 22,
-              ),
-              tooltip: 'My Bookings',
-              onPressed: () =>
-                  Navigator.pushNamed(context, MyPorterBookingsView.routeName),
-            )
+            _ConsignmentTrackingActionButton(color: theme.accentColor)
           else if (lowerName == 'transport')
             IconButton(
               icon: Icon(
@@ -530,6 +524,116 @@ class _SubCategoryCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ConsignmentTrackingActionButton extends StatefulWidget {
+  final Color color;
+
+  const _ConsignmentTrackingActionButton({required this.color});
+
+  @override
+  State<_ConsignmentTrackingActionButton> createState() =>
+      _ConsignmentTrackingActionButtonState();
+}
+
+class _ConsignmentTrackingActionButtonState
+    extends State<_ConsignmentTrackingActionButton> {
+  static const Set<String> _terminalStatuses = {
+    'delivered',
+    'cancelled',
+    'canceled',
+    'completed',
+    'failed',
+    'rejected',
+    'expired',
+  };
+
+  bool _isLoading = false;
+
+  Future<void> _openLatestActiveConsignment() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+
+    try {
+      final vm = context.read<PorterViewModel>();
+      await vm.fetchMyBookings();
+      if (!mounted) return;
+
+      final activeBookings = vm.myBookings.where((b) {
+        final st = (b['status'] ?? '').toString().toLowerCase().trim();
+        return !_terminalStatuses.contains(st);
+      }).toList();
+
+      activeBookings.sort((a, b) {
+        final dtA = DateTime.tryParse(a['created_at']?.toString() ?? '');
+        final dtB = DateTime.tryParse(b['created_at']?.toString() ?? '');
+        if (dtA != null && dtB != null) {
+          return dtB.compareTo(dtA);
+        }
+        final idA = int.tryParse(a['id']?.toString() ?? '') ?? 0;
+        final idB = int.tryParse(b['id']?.toString() ?? '') ?? 0;
+        return idB.compareTo(idA);
+      });
+
+      if (activeBookings.isEmpty) {
+        Navigator.pushNamed(context, MyPorterBookingsView.routeName);
+        return;
+      }
+
+      final latest = Map<String, dynamic>.from(activeBookings.first);
+      if (latest['vehicle_name'] == null) {
+        latest['vehicle_name'] = vm.getVehicleName(latest['vehicle_type']);
+      }
+      if (latest['estimated_fare'] == null && latest['final_fare'] == null) {
+        final distRaw = latest['distance_km'];
+        final dist = distRaw is num
+            ? distRaw.toDouble()
+            : (double.tryParse(distRaw?.toString() ?? '') ?? 5.0);
+        final vId = latest['vehicle_type']?.toString();
+        final vMatch = vm.vehicles.where((v) => v.id == vId).firstOrNull;
+        final base = vMatch?.basePrice ?? 300.0;
+        final perKm = vMatch?.perKmRate ?? 15.0;
+        latest['estimated_fare'] = base + (dist * perKm);
+      }
+
+      vm.setActiveBooking(latest);
+      Navigator.pushNamed(
+        context,
+        TrackPorterView.routeName,
+        arguments: latest,
+      );
+    } catch (_) {
+      if (mounted) {
+        Navigator.pushNamed(context, MyPorterBookingsView.routeName);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Track Active Consignment',
+      onPressed: _isLoading ? null : _openLatestActiveConsignment,
+      icon: _isLoading
+          ? SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(widget.color),
+              ),
+            )
+          : Icon(
+              Icons.receipt_long_rounded,
+              color: widget.color,
+              size: 22,
+            ),
     );
   }
 }

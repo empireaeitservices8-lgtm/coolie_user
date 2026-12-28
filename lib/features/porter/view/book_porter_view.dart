@@ -56,6 +56,8 @@ class _BookPorterViewState extends State<BookPorterView> {
   bool _isLoadingRoute = false;
   bool _isLoadingLocation = false;
   String? _locationError;
+  final GlobalKey _itemsFieldKey = GlobalKey();
+  String? _itemsError;
   // final GlobalKey _dateTimeFieldKey = GlobalKey();
   // String? _dateTimeError;
 
@@ -830,11 +832,19 @@ class _BookPorterViewState extends State<BookPorterView> {
 
                       // Item Details Input Field
                       _buildCustomInputField(
-                        label: 'Item Details',
+                        fieldKey: _itemsFieldKey,
+                        label: 'Item Details *',
                         icon: Icons.inventory_2_outlined,
                         iconColor: const Color(0xFFD97706),
                         iconBgColor: const Color(0xFFFEF3C7),
                         controller: _itemsCtrl,
+                        hintText: 'Enter item details (e.g. Furniture, Boxes)',
+                        errorText: _itemsError,
+                        onChanged: (value) {
+                          if (_itemsError != null && value.trim().isNotEmpty) {
+                            setState(() => _itemsError = null);
+                          }
+                        },
                       ),
 
                       const SizedBox(height: 16),
@@ -979,6 +989,34 @@ class _BookPorterViewState extends State<BookPorterView> {
         ),
       );
       return;
+    }
+
+    if (_itemsCtrl.text.trim().isEmpty) {
+      setState(() {
+        _itemsError = 'Please enter item details.';
+      });
+      final targetContext = _itemsFieldKey.currentContext;
+      if (targetContext != null) {
+        Scrollable.ensureVisible(
+          targetContext,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: 0.3,
+        );
+      }
+      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter item details.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.fixed,
+        ),
+      );
+      return;
+    }
+
+    if (_itemsError != null) {
+      setState(() => _itemsError = null);
     }
 
     // if (_dateTimeCtrl.text.trim().isEmpty) {
@@ -1810,6 +1848,15 @@ class _BookPorterViewState extends State<BookPorterView> {
       return;
     }
 
+    final itemsDetails = _itemsCtrl.text.trim();
+    if (itemsDetails.isEmpty) {
+      setState(() {
+        _itemsError = 'Please enter item details.';
+      });
+      reportError('Please enter item details.');
+      return;
+    }
+
     // Combine +91 + 10 digits → full number for the API
     final fullPickupMobile = '$_defaultDialCode$pickupMobile';
     final fullReceiverMobile = '$_defaultDialCode$receiverMobile';
@@ -1821,7 +1868,7 @@ class _BookPorterViewState extends State<BookPorterView> {
       receiverName: receiverName,
       receiverMobile: fullReceiverMobile,
       deliveryInstructions: _deliveryInstructionsCtrl.text.trim(),
-      goodsCategory: _itemsCtrl.text.trim(),
+      goodsCategory: itemsDetails,
       approximateWeight: _weightCtrl.text.trim(),
       numberOfItems: int.tryParse(_itemCountCtrl.text.trim()) ?? 1,
       loadingRequired: _loadingRequired,
@@ -2235,6 +2282,7 @@ class _BookPorterViewState extends State<BookPorterView> {
     bool isGpsLoading = false,
     String? hintText,
     String? errorText,
+    ValueChanged<String>? onChanged,
     Widget? trailing,
   }) {
     final hasError = errorText != null;
@@ -2380,6 +2428,7 @@ class _BookPorterViewState extends State<BookPorterView> {
                     controller: controller,
                     readOnly: isReadOnly,
                     onTap: onTap,
+                    onChanged: onChanged,
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
