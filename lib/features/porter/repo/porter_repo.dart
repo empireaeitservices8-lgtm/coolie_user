@@ -91,13 +91,17 @@ class PorterRepo {
     _isCreatingBookingInProgress = true;
 
     try {
-      final sanitizedWeight = (payload['approximate_weight'] != null &&
-              payload['approximate_weight'].toString().trim().isNotEmpty &&
-              payload['approximate_weight'].toString().trim() != '0' &&
-              payload['approximate_weight'].toString().trim() != '0.0' &&
-              payload['approximate_weight'].toString().trim() != '0.00')
-          ? payload['approximate_weight'].toString().trim()
-          : '10';
+      final rawWeight = payload['approximate_weight']?.toString().trim() ?? '';
+      final hasWeight = rawWeight.isNotEmpty &&
+          rawWeight != '0' &&
+          rawWeight != '0.0' &&
+          rawWeight != '0.00';
+
+      final rawItems = payload['number_of_items'];
+      final parsedItems = rawItems is int
+          ? rawItems
+          : int.tryParse(rawItems?.toString().trim() ?? '');
+      final hasItems = parsedItems != null && parsedItems > 0;
 
       final apiPayload = <String, dynamic>{
         'user': payload['user'] is int
@@ -117,10 +121,8 @@ class PorterRepo {
         'goods_category': (payload['goods_category'] ?? '').toString().trim().isNotEmpty
             ? (payload['goods_category'] ?? '').toString().trim()
             : 'General Goods',
-        'approximate_weight': sanitizedWeight,
-        'number_of_items': payload['number_of_items'] is int
-            ? payload['number_of_items']
-            : (int.tryParse(payload['number_of_items']?.toString() ?? '') ?? 1),
+        if (hasWeight) 'approximate_weight': rawWeight,
+        if (hasItems) 'number_of_items': parsedItems,
         'loading_requirement': payload['loading_requirement'] == true,
         'unloading_requirement': payload['unloading_requirement'] == true,
         'special_instructions': (payload['special_instructions'] ?? '').toString().trim(),
@@ -192,5 +194,62 @@ class PorterRepo {
       log('[PorterRepo] fetchBookingDetails error: $e');
     }
     return null;
+  }
+
+  /// Cancel Goods Booking: POST /goods/bookings/{booking_id}/cancel/
+  Future<({bool success, String message})> cancelGoodsBooking(
+    dynamic bookingId, {
+    required String reason,
+  }) async {
+    final parsedId = bookingId is int
+        ? bookingId
+        : int.tryParse(bookingId?.toString().trim() ?? '');
+    final endpoint = parsedId != null
+        ? urlGoodsCancel(parsedId)
+        : '$urlGoodsBookings$bookingId/cancel/';
+    final payload = <String, dynamic>{
+      'reason': reason.trim(),
+    };
+    final options = Options(
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      sendTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
+    );
+
+    try {
+      final response = await _dio.post(
+        endpoint,
+        data: payload,
+        options: options,
+      );
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204) {
+        String msg = 'Booking cancelled successfully';
+        if (response.data is Map) {
+          final map = response.data as Map;
+          final serverMsg = map['message'] ?? map['detail'];
+          if (serverMsg != null && serverMsg.toString().trim().isNotEmpty) {
+            msg = serverMsg.toString().trim();
+          }
+        }
+        return (success: true, message: msg);
+      }
+      return (success: false, message: 'Failed to cancel booking');
+    } catch (e) {
+      log('[PorterRepo] cancelGoodsBooking error: $e');
+      String errorMsg = 'Unable to cancel booking. Please try again.';
+      if (e is DioException && e.response?.data is Map) {
+        final map = e.response!.data as Map;
+        final detail = map['detail'] ?? map['message'] ?? map['error'];
+        if (detail != null && detail.toString().trim().isNotEmpty) {
+          errorMsg = detail.toString().trim();
+        }
+      }
+      return (success: false, message: errorMsg);
+    }
   }
 }

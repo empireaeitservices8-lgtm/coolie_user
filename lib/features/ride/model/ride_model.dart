@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:cooli/helpers/url_helpers.dart';
 import 'package:flutter/material.dart';
 
 class RideOption {
@@ -309,6 +310,7 @@ class RideBookingData {
   final int? driverId;
   final String? driverName;
   final String? driverMobile;
+  final String? driverPhoto;
   final String? vehicleNumber;
   final String? statusDisplay;
   final String? startOtp;
@@ -352,6 +354,7 @@ class RideBookingData {
     this.driverId,
     this.driverName,
     this.driverMobile,
+    this.driverPhoto,
     this.vehicleNumber,
     this.statusDisplay,
     this.startOtp,
@@ -368,6 +371,21 @@ class RideBookingData {
     if (val == null) return null;
     if (val is num) return val.toDouble();
     return double.tryParse(val.toString());
+  }
+
+  static String? _resolvePhotoUrl(List<dynamic> candidates) {
+    for (final c in candidates) {
+      final raw = c?.toString().trim();
+      if (raw == null || raw.isEmpty || raw.toLowerCase() == 'null') continue;
+      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return raw;
+      }
+      final baseUri = Uri.parse(UrlHelpers.baseURL);
+      final origin =
+          '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}';
+      return raw.startsWith('/') ? '$origin$raw' : '$origin/$raw';
+    }
+    return null;
   }
 
   factory RideBookingData.fromJson(Map<String, dynamic> json) {
@@ -482,6 +500,19 @@ class RideBookingData {
               driverMap?['driver_mobile'] ??
               driverMap?['mobile'])
           ?.toString(),
+      driverPhoto: _resolvePhotoUrl([
+        json['driver_photo'],
+        json['driver_profile_photo'],
+        json['driver_profile_pic'],
+        json['driver_image'],
+        json['driver_avatar'],
+        driverMap?['profile_photo'],
+        driverMap?['profile_pic'],
+        driverMap?['photo'],
+        driverMap?['driver_photo'],
+        driverMap?['image'],
+        driverMap?['avatar'],
+      ]),
       vehicleNumber:
           (json['vehicle_number'] ?? driverMap?['vehicle_number'])?.toString(),
       statusDisplay: json['status_display']?.toString(),
@@ -517,6 +548,7 @@ class RideBookingData {
       'in_progress',
       'started',
       'traveling',
+      'arrived_at_destination',
       'accepted',
       'confirmed',
       'completed',
@@ -564,6 +596,7 @@ class RideBookingData {
         'driver_id': driverId,
         'driver_name': driverName,
         'driver_mobile': driverMobile,
+        if (driverPhoto != null) 'driver_photo': driverPhoto,
         'vehicle_number': vehicleNumber,
         'status_display': statusDisplay,
         'start_otp': startOtp,

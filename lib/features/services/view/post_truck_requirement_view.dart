@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:cooli/features/activity/view_model/activity_view_model.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
-import 'package:cooli/features/services/model/transport_vehicle_type_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/features/services/view/service_confirmed_view.dart';
 import 'package:cooli/features/services/view_model/services_view_model.dart';
@@ -1747,12 +1746,6 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                   }
                                 }
 
-                                // 3. Truck & Material Slugs
-                                final truckSlug = TransportVehicleTypeModel
-                                    .resolveTruckTypeSlug(_truckType);
-                                final materialSlug = TransportVehicleTypeModel
-                                    .resolveMaterialTypeSlug(materialInput);
-
                                 final loadData = <String, dynamic>{
                                   'user': userId,
                                   'pickup_location': pickupInput,
@@ -1773,13 +1766,14 @@ class _PostTruckRequirementViewState extends State<PostTruckRequirementView> {
                                   if (_dropLng != null)
                                     'drop_longitude': double.parse(
                                         _dropLng!.toStringAsFixed(4)),
-                                  'material_type': materialSlug,
+                                  'material_type': materialInput,
                                   'load_weight': weightNum,
-                                  'truck_type': truckSlug,
+                                  'truck_type': _truckType.trim(),
                                   'pickup_date': _pickupDateApi,
                                   'pickup_time': _pickupTimeApi,
                                   'expected_fare_min': fareMin,
                                   'expected_fare_max': fareMax,
+                                  'payment_type': _paymentMethod.trim(),
                                   'service_type': 'transport',
                                   'partner_type': 'truck_driver',
                                 };

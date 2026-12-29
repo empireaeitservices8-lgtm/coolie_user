@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/repo/services_repo.dart';
 import 'package:cooli/utils/cooli_theme.dart';
@@ -145,10 +146,14 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     final driverPhone = pickNonEmpty([
       driverMap['mobile'],
       driverMap['phone'],
+      driverMap['phone_number'],
       driverMap['driver_mobile_number'],
       data['driver_mobile_number'],
+      data['driver_phone'],
       trackingMap['driver_mobile_number'],
       bookingMap['driver_mobile_number'],
+      bookingMap['driver_phone'],
+      bidMap['driver_mobile_number'],
       parsed?.driverMobileNumber,
       base.driverMobileNumber,
     ]);
@@ -308,7 +313,8 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       unloadingPoint:
           pickNonEmpty([parsed?.unloadingPoint, base.unloadingPoint]) ??
               base.unloadingPoint,
-      distance: pickNonEmpty([parsed?.distance, base.distance]) ?? base.distance,
+      distance:
+          pickNonEmpty([parsed?.distance, base.distance]) ?? base.distance,
       product: resolvedProduct,
       materialTypeDisplay: resolvedMaterialDisplay,
       truckType: resolvedTruckType,
@@ -430,12 +436,11 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                 map['is_completed'] == true ||
                 map['done'] == true ||
                 timestamp.isNotEmpty;
-            final formattedTitle = _formatLabel((map['title'] ?? entry.key).toString());
-            final rawSubtitle = (map['subtitle'] ??
-                    map['description'] ??
-                    map['message'] ??
-                    '')
-                .toString();
+            final formattedTitle =
+                _formatLabel((map['title'] ?? entry.key).toString());
+            final rawSubtitle =
+                (map['subtitle'] ?? map['description'] ?? map['message'] ?? '')
+                    .toString();
             steps.add(
               _WorkflowStepItem(
                 stepNumber: int.tryParse(map['step_number']?.toString() ?? ''),
@@ -819,10 +824,10 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                   // 5. Driver Details Card
                   _buildTransporterDriverCard(load),
 
-                  if (extras.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _buildExtrasCard(extras),
-                  ],
+                  // if (extras.isNotEmpty) ...[
+                  //   const SizedBox(height: 16),
+                  //   _buildExtrasCard(extras),
+                  // ],
                 ],
               ),
             ),
@@ -952,25 +957,25 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                   ),
                 ),
               ),
-              if (currentStep != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tealLight.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Step $currentStep/$totalSteps',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: tealAccent,
-                    ),
-                  ),
-                ),
+              // if (currentStep != null)
+              //   Container(
+              //     padding: const EdgeInsets.symmetric(
+              //       horizontal: 8,
+              //       vertical: 3,
+              //     ),
+              //     decoration: BoxDecoration(
+              //       color: tealLight.withValues(alpha: 0.7),
+              //       borderRadius: BorderRadius.circular(8),
+              //     ),
+              //     child: Text(
+              //       'Step $currentStep/$totalSteps',
+              //       style: const TextStyle(
+              //         fontSize: 11,
+              //         fontWeight: FontWeight.w800,
+              //         color: tealAccent,
+              //       ),
+              //     ),
+              //   ),
             ],
           ),
           const SizedBox(height: 16),
@@ -1268,7 +1273,49 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     );
   }
 
+  Future<void> _callDriver(String phoneNumber) async {
+    final sanitized = phoneNumber.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (sanitized.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Driver phone number is not available'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri(scheme: 'tel', path: sanitized);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open phone dialer'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open phone dialer'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Widget _buildTransporterDriverCard(BlackbuckLoadModel load) {
+    final driverPhone = load.driverMobileNumber?.trim() ?? '';
+    final hasPhone =
+        driverPhone.isNotEmpty && driverPhone.toLowerCase() != 'null';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1301,6 +1348,68 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
                 ? load.truckNumber!
                 : 'Pending Assignment',
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const SizedBox(
+                  width: 130,
+                  child: Text(
+                    'Phone Number',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: CooliColors.textMuted,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    hasPhone ? driverPhone : 'Pending Assignment',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: CooliColors.textDark,
+                    ),
+                  ),
+                ),
+                if (hasPhone) ...[
+                  const SizedBox(width: 8),
+                  Material(
+                    color: tealLight,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      onTap: () => _callDriver(driverPhone),
+                      borderRadius: BorderRadius.circular(20),
+                      child: const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.call_rounded,
+                              size: 15,
+                              color: tealAccent,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Call',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: tealAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1319,7 +1428,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Additional Workflow Info',
+            'Additional Info',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,

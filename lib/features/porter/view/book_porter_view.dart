@@ -56,8 +56,7 @@ class _BookPorterViewState extends State<BookPorterView> {
   bool _isLoadingRoute = false;
   bool _isLoadingLocation = false;
   String? _locationError;
-  final GlobalKey _itemsFieldKey = GlobalKey();
-  String? _itemsError;
+  // Booking sheet inline validation state
   // final GlobalKey _dateTimeFieldKey = GlobalKey();
   // String? _dateTimeError;
 
@@ -828,25 +827,6 @@ class _BookPorterViewState extends State<BookPorterView> {
                       // Interactive Map Route Preview
                       _buildMapRoutePreview(vm),
 
-                      const SizedBox(height: 18),
-
-                      // Item Details Input Field
-                      _buildCustomInputField(
-                        fieldKey: _itemsFieldKey,
-                        label: 'Item Details *',
-                        icon: Icons.inventory_2_outlined,
-                        iconColor: const Color(0xFFD97706),
-                        iconBgColor: const Color(0xFFFEF3C7),
-                        controller: _itemsCtrl,
-                        hintText: 'Enter item details (e.g. Furniture, Boxes)',
-                        errorText: _itemsError,
-                        onChanged: (value) {
-                          if (_itemsError != null && value.trim().isNotEmpty) {
-                            setState(() => _itemsError = null);
-                          }
-                        },
-                      ),
-
                       const SizedBox(height: 16),
 
                       // Date & Time Input with Native Picker
@@ -991,34 +971,6 @@ class _BookPorterViewState extends State<BookPorterView> {
       return;
     }
 
-    if (_itemsCtrl.text.trim().isEmpty) {
-      setState(() {
-        _itemsError = 'Please enter item details.';
-      });
-      final targetContext = _itemsFieldKey.currentContext;
-      if (targetContext != null) {
-        Scrollable.ensureVisible(
-          targetContext,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          alignment: 0.3,
-        );
-      }
-      ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter item details.'),
-          backgroundColor: Color(0xFFEF4444),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
-      return;
-    }
-
-    if (_itemsError != null) {
-      setState(() => _itemsError = null);
-    }
-
     // if (_dateTimeCtrl.text.trim().isEmpty) {
     //   setState(() {
     //     _dateTimeError = 'Please select date and time.';
@@ -1054,7 +1006,9 @@ class _BookPorterViewState extends State<BookPorterView> {
     final pickupMobileKey = GlobalKey();
     final receiverNameKey = GlobalKey();
     final receiverMobileKey = GlobalKey();
+    final itemsKey = GlobalKey();
     final weightKey = GlobalKey();
+    final itemCountKey = GlobalKey();
 
     void clearFieldError(
       StateSetter setSheetState,
@@ -1078,7 +1032,9 @@ class _BookPorterViewState extends State<BookPorterView> {
         ('pickupMobile', pickupMobileKey),
         ('receiverName', receiverNameKey),
         ('receiverMobile', receiverMobileKey),
+        ('items', itemsKey),
         ('weight', weightKey),
+        ('itemCount', itemCountKey),
       ];
       for (final entry in orderedKeys) {
         if (!errors.containsKey(entry.$1)) continue;
@@ -1394,6 +1350,21 @@ class _BookPorterViewState extends State<BookPorterView> {
                             title: 'Goods Information',
                             subtitle: 'Describe what is being transported.',
                             children: [
+                              _modernSheetField(
+                                fieldKey: itemsKey,
+                                controller: _itemsCtrl,
+                                label: 'Item Details *',
+                                icon: Icons.inventory_2_outlined,
+                                hint:
+                                    'Enter item details (e.g. Furniture, Boxes)',
+                                keyboardType: TextInputType.text,
+                                errorText: fieldErrors['items'],
+                                onChanged: (_) => clearFieldError(
+                                  setSheetState,
+                                  'items',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -1416,12 +1387,17 @@ class _BookPorterViewState extends State<BookPorterView> {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: _modernSheetField(
+                                      fieldKey: itemCountKey,
                                       controller: _itemCountCtrl,
-                                      label: 'No. of Items',
+                                      label: 'No. of Items *',
                                       icon: Icons.numbers_rounded,
-                                      hint: '1',
+                                      hint: 'e.g. 2',
                                       keyboardType: TextInputType.number,
-                                      isOptional: true,
+                                      errorText: fieldErrors['itemCount'],
+                                      onChanged: (_) => clearFieldError(
+                                        setSheetState,
+                                        'itemCount',
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1728,7 +1704,7 @@ class _BookPorterViewState extends State<BookPorterView> {
                                             ),
                                             SizedBox(width: 10),
                                             Text(
-                                              'Confirming...',
+                                              'Please wait...',
                                               style: TextStyle(
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w700,
@@ -1741,17 +1717,17 @@ class _BookPorterViewState extends State<BookPorterView> {
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
                                           children: [
-                                            Icon(Icons.check_circle_rounded,
-                                                size: 22),
-                                            SizedBox(width: 10),
                                             Text(
-                                              'Confirm Booking',
+                                              'Confirm',
                                               style: TextStyle(
                                                 fontSize: 17,
                                                 fontWeight: FontWeight.w800,
                                                 letterSpacing: 0.2,
                                               ),
                                             ),
+                                            SizedBox(width: 8),
+                                            Icon(Icons.arrow_forward_rounded,
+                                                size: 20),
                                           ],
                                         ),
                                 ),
@@ -1825,7 +1801,12 @@ class _BookPorterViewState extends State<BookPorterView> {
           'Receiver mobile number must be 10 digits.';
     }
 
-    // ── Approximate weight validation (if entered) ───────────────────────────
+    final itemsDetails = _itemsCtrl.text.trim();
+    if (itemsDetails.isEmpty) {
+      fieldErrors['items'] = 'Item details are required.';
+    }
+
+    // ── Approximate weight validation (optional, validated if entered) ───────
     final weightStr = _weightCtrl.text.trim();
     if (weightStr.isNotEmpty) {
       final parsedW = double.tryParse(weightStr);
@@ -1835,25 +1816,29 @@ class _BookPorterViewState extends State<BookPorterView> {
       }
     }
 
+    // ── Number of items validation (required) ────────────────────────────────
+    final itemCountStr = _itemCountCtrl.text.trim();
+    final parsedItemCount =
+        itemCountStr.isNotEmpty ? int.tryParse(itemCountStr) : null;
+    if (itemCountStr.isEmpty) {
+      fieldErrors['itemCount'] = 'No. of items is required.';
+    } else if (parsedItemCount == null || parsedItemCount <= 0) {
+      fieldErrors['itemCount'] =
+          'Please enter a valid number of items (greater than 0).';
+    }
+
     if (fieldErrors.isNotEmpty) {
       onFieldErrors?.call(fieldErrors);
       final hasMissingRequired = contactName.isEmpty ||
           pickupMobile.isEmpty ||
           receiverName.isEmpty ||
-          receiverMobile.isEmpty;
+          receiverMobile.isEmpty ||
+          itemsDetails.isEmpty ||
+          itemCountStr.isEmpty;
       final summaryMsg = hasMissingRequired
-          ? 'Please fill in contact person & mobile fields.'
+          ? 'Please fill in all required fields.'
           : fieldErrors.values.first;
       reportError(summaryMsg);
-      return;
-    }
-
-    final itemsDetails = _itemsCtrl.text.trim();
-    if (itemsDetails.isEmpty) {
-      setState(() {
-        _itemsError = 'Please enter item details.';
-      });
-      reportError('Please enter item details.');
       return;
     }
 
@@ -1869,8 +1854,8 @@ class _BookPorterViewState extends State<BookPorterView> {
       receiverMobile: fullReceiverMobile,
       deliveryInstructions: _deliveryInstructionsCtrl.text.trim(),
       goodsCategory: itemsDetails,
-      approximateWeight: _weightCtrl.text.trim(),
-      numberOfItems: int.tryParse(_itemCountCtrl.text.trim()) ?? 1,
+      approximateWeight: weightStr,
+      numberOfItems: parsedItemCount!,
       loadingRequired: _loadingRequired,
       unloadingRequired: _unloadingRequired,
       specialInstructions: _specialInstructionsCtrl.text.trim(),
@@ -1902,6 +1887,26 @@ class _BookPorterViewState extends State<BookPorterView> {
       }
       if (bookingData['vehicle_name'] == null && vm.selectedVehicle != null) {
         bookingData['vehicle_name'] = vm.selectedVehicle!.name;
+      }
+      if (bookingData['pickup_latitude'] == null &&
+          bookingData['pickup_lat'] == null &&
+          vm.pickupLat != null) {
+        bookingData['pickup_latitude'] = vm.pickupLat;
+      }
+      if (bookingData['pickup_longitude'] == null &&
+          bookingData['pickup_lng'] == null &&
+          vm.pickupLng != null) {
+        bookingData['pickup_longitude'] = vm.pickupLng;
+      }
+      if (bookingData['drop_latitude'] == null &&
+          bookingData['drop_lat'] == null &&
+          vm.dropLat != null) {
+        bookingData['drop_latitude'] = vm.dropLat;
+      }
+      if (bookingData['drop_longitude'] == null &&
+          bookingData['drop_lng'] == null &&
+          vm.dropLng != null) {
+        bookingData['drop_longitude'] = vm.dropLng;
       }
 
       ScaffoldMessenger.of(context).hideCurrentSnackBar();

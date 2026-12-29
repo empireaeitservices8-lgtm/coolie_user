@@ -53,6 +53,8 @@ class PorterViewModel extends ViewModel {
   // Booking creation state
   bool _isCreatingBooking = false;
   bool get isCreatingBooking => _isCreatingBooking;
+  bool _isCancellingBooking = false;
+  bool get isCancellingBooking => _isCancellingBooking;
   Map<String, dynamic>? _bookingResult;
   Map<String, dynamic>? get bookingResult => _bookingResult;
   String? _bookingError;
@@ -334,8 +336,12 @@ class PorterViewModel extends ViewModel {
       final weightTrimmed = approximateWeight.trim();
       final parsedWeight = double.tryParse(weightTrimmed);
       final safeWeightStr = (parsedWeight != null && parsedWeight > 0)
-          ? (parsedWeight % 1 == 0 ? parsedWeight.toInt().toString() : parsedWeight.toString())
-          : (weightTrimmed.isNotEmpty && weightTrimmed != '0' ? weightTrimmed : '10');
+          ? (parsedWeight % 1 == 0
+              ? parsedWeight.toInt().toString()
+              : parsedWeight.toString())
+          : (weightTrimmed.isNotEmpty && weightTrimmed != '0'
+              ? weightTrimmed
+              : '');
 
       final payload = <String, dynamic>{
         'user': userId,
@@ -348,10 +354,12 @@ class PorterViewModel extends ViewModel {
         'receiver_name': receiverName,
         'receiver_mobile_number': sanitizedReceiverMobile,
         'delivery_instructions': deliveryInstructions,
-        'goods_category':
-            goodsCategory.trim().isNotEmpty ? goodsCategory.trim() : 'General Goods',
-        'approximate_weight': safeWeightStr,
-        'number_of_items': numberOfItems > 0 ? numberOfItems : 1,
+        'goods_category': goodsCategory.trim().isNotEmpty
+            ? goodsCategory.trim()
+            : 'General Goods',
+        if (safeWeightStr.isNotEmpty) 'approximate_weight': safeWeightStr,
+        if (numberOfItems != null && numberOfItems > 0)
+          'number_of_items': numberOfItems,
         'loading_requirement': loadingRequired,
         'unloading_requirement': unloadingRequired,
         'special_instructions': specialInstructions,
@@ -398,9 +406,11 @@ class PorterViewModel extends ViewModel {
             if (data.contains('approximate_weight')) {
               errorMsg = 'Please provide a valid approximate weight.';
             } else if (data.contains('IntegrityError')) {
-              errorMsg = 'Server database integrity error. Please verify booking details.';
+              errorMsg =
+                  'Server database integrity error. Please verify booking details.';
             } else {
-              errorMsg = 'Server error (${e.response?.statusCode ?? 500}). Please try again.';
+              errorMsg =
+                  'Server error (${e.response?.statusCode ?? 500}). Please try again.';
             }
           } else {
             errorMsg = data;
@@ -532,5 +542,44 @@ class PorterViewModel extends ViewModel {
       notifyListeners();
     }
     return _activeBooking;
+  }
+
+  /// Cancel a goods booking: POST /goods/bookings/{booking_id}/cancel/
+  Future<({bool success, String message})> cancelBooking(
+    dynamic bookingId, {
+    required String reason,
+  }) async {
+    if (_isCancellingBooking) {
+      return (success: false, message: 'Cancellation already in progress.');
+    }
+    _isCancellingBooking = true;
+    notifyListeners();
+    try {
+      final result = await _repo.cancelGoodsBooking(
+        bookingId,
+        reason: reason,
+      );
+      if (result.success) {
+        if (_activeBooking != null &&
+            _activeBooking!['id']?.toString() == bookingId?.toString()) {
+          _activeBooking = {
+            ..._activeBooking!,
+            'status': 'cancelled',
+          };
+        }
+        final idx = _myBookings
+            .indexWhere((b) => b['id']?.toString() == bookingId?.toString());
+        if (idx >= 0) {
+          _myBookings[idx] = {
+            ..._myBookings[idx],
+            'status': 'cancelled',
+          };
+        }
+      }
+      return result;
+    } finally {
+      _isCancellingBooking = false;
+      notifyListeners();
+    }
   }
 }

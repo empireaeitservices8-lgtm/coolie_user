@@ -60,25 +60,25 @@ class _MyBookingsViewState extends State<MyBookingsView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'My Bookings',
+              'My Transport Bookings',
               style: CooliTextStyles.pageTitle,
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: tealAccent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${_bookings.length}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: tealAccent,
-                ),
-              ),
-            ),
+            // const SizedBox(width: 8),
+            // Container(
+            //   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            //   decoration: BoxDecoration(
+            //     color: tealAccent.withValues(alpha: 0.12),
+            //     borderRadius: BorderRadius.circular(12),
+            //   ),
+            //   child: Text(
+            //     '${_bookings.length}',
+            //     style: const TextStyle(
+            //       fontSize: 12,
+            //       fontWeight: FontWeight.w700,
+            //       color: tealAccent,
+            //     ),
+            //   ),
+            // ),
           ],
         ),
         centerTitle: true,

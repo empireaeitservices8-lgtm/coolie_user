@@ -209,6 +209,19 @@ class _RideTrackingViewState extends State<RideTrackingView>
     );
   }
 
+  bool _isArrivedAtDestination(RideBookingData booking) {
+    final st = booking.status.toLowerCase().trim();
+    final display = (booking.statusDisplay ?? '').toLowerCase().trim();
+    return st == 'arrived_at_destination' ||
+        st == 'arrived at destination' ||
+        st == 'reached_destination' ||
+        st == 'reached destination' ||
+        st == 'destination_arrived' ||
+        display == 'arrived at destination' ||
+        (st.contains('arrived') && st.contains('destination')) ||
+        (display.contains('arrived') && display.contains('destination'));
+  }
+
   Future<void> _showCompletedAlertAndGoHome(RideBookingData latest) async {
     if (!mounted || _hasShownCompletedAlert) return;
     _hasShownCompletedAlert = true;
@@ -220,8 +233,8 @@ class _RideTrackingViewState extends State<RideTrackingView>
     final amount = latest.finalFare ?? latest.estimatedFare ?? _fare;
     final amountText = amount != null ? _formatFareText(amount) : null;
     final message = amountText != null
-        ? 'Your drive has been completed. Please pay $amountText.'
-        : 'Your drive has been completed. Please pay the fare amount.';
+        ? 'You have arrived at your destination. Please pay $amountText.'
+        : 'You have arrived at your destination. Please pay the fare amount.';
 
     await showDialog<void>(
       context: context,
@@ -233,12 +246,14 @@ class _RideTrackingViewState extends State<RideTrackingView>
             Icon(Icons.check_circle_rounded,
                 color: Color(0xFF10B981), size: 26),
             SizedBox(width: 10),
-            Text(
-              'Ride Completed',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+            Expanded(
+              child: Text(
+                'Arrived at Destination',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ),
           ],
@@ -311,7 +326,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
       if (st == 'cancelled' || st == 'canceled') {
         _bookingPollTimer?.cancel();
         await _showCancelledAlertAndGoHome();
-      } else if (st == 'completed') {
+      } else if (_isArrivedAtDestination(latest)) {
         _bookingPollTimer?.cancel();
         await _showCompletedAlertAndGoHome(latest);
       }
@@ -974,16 +989,33 @@ class _RideTrackingViewState extends State<RideTrackingView>
                               color: const Color(0xFFE2E8F0), width: 1.5),
                         ),
                         child: ClipOval(
-                          child: Image.asset(
-                            'assets/images/ride_driver_avatar.png',
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.high,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.person_rounded,
-                              size: 30,
-                              color: Color(0xFF4F46E5),
-                            ),
-                          ),
+                          child: (_bookingData?.driverPhoto?.isNotEmpty == true)
+                              ? Image.network(
+                                  _bookingData!.driverPhoto!,
+                                  width: 52,
+                                  height: 52,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Image.asset(
+                                    'assets/images/ride_driver_avatar.png',
+                                    fit: BoxFit.cover,
+                                    filterQuality: FilterQuality.high,
+                                    errorBuilder: (_, __, ___) => const Icon(
+                                      Icons.person_rounded,
+                                      size: 30,
+                                      color: Color(0xFF4F46E5),
+                                    ),
+                                  ),
+                                )
+                              : Image.asset(
+                                  'assets/images/ride_driver_avatar.png',
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.high,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.person_rounded,
+                                    size: 30,
+                                    color: Color(0xFF4F46E5),
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -1286,6 +1318,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
                         _bookingPollTimer?.cancel();
                         await _repo.cancelRideBooking(id);
                       }
+                      RideViewModel.setCachedActiveRide(null);
                       if (context.mounted) {
                         Navigator.pushNamedAndRemoveUntil(
                           context,

@@ -42,6 +42,8 @@ String urlGoodsVehicleTypes = "${urlBase}goods/vehicle-types/";
 String urlGoodsCalculateFare = "${urlBase}goods/calculate-fare/";
 String urlGoodsBookings = "${urlBase}goods/bookings/";
 String urlGoodsBookingsList = "${urlBase}goods/bookings/list/";
+String urlGoodsCancel(int bookingId) =>
+    "${urlBase}goods/bookings/$bookingId/cancel/";
 
 // Transport (BlackBuck Model)
 String urlTransportLoads =

@@ -788,19 +788,18 @@ class ServicesRepo {
           .toStringAsFixed(4),
     );
 
-    // 3. Material Type, Load Weight, and Truck Type
-    final rawMaterial =
-        input['material_type']?.toString() ?? 'construction_material';
+    // 3. Material Type, Load Weight, and Truck Type (preserve user-entered & selected values)
+    final rawMaterial = (input['material_type'] ?? '').toString().trim();
     final materialType =
-        TransportVehicleTypeModel.resolveMaterialTypeSlug(rawMaterial);
+        rawMaterial.isNotEmpty ? rawMaterial : 'construction_material';
 
     final rawWeight = input['load_weight'] ?? input['weight'] ?? 20.0;
     final weightDigits =
         rawWeight.toString().replaceAll(RegExp(r'[^0-9.]'), '');
     final loadWeight = double.tryParse(weightDigits) ?? 20.0;
 
-    final rawTruck = input['truck_type']?.toString() ?? 'open_body_20_30t';
-    final truckType = TransportVehicleTypeModel.resolveTruckTypeSlug(rawTruck);
+    final rawTruck = (input['truck_type'] ?? '').toString().trim();
+    final truckType = rawTruck.isNotEmpty ? rawTruck : 'open_body_20_30t';
 
     // 4. Pickup Date & Time
     final defaultDate = DateTime.now().toIso8601String().split('T').first;
@@ -826,7 +825,10 @@ class ServicesRepo {
             22000)
         : 22000;
 
-    // 6. Service & Partner Type
+    // 6. Payment, Service & Partner Type
+    final paymentType = (input['payment_type'] ?? input['payment_method'] ?? '')
+        .toString()
+        .trim();
     final serviceType = (input['service_type'] ?? 'transport').toString();
     final partnerType = (input['partner_type'] ?? 'truck_driver').toString();
 
@@ -849,6 +851,7 @@ class ServicesRepo {
       'pickup_time': pickupTime,
       'expected_fare_min': expectedFareMin,
       'expected_fare_max': expectedFareMax,
+      if (paymentType.isNotEmpty) 'payment_type': paymentType,
       'service_type': serviceType,
       'partner_type': partnerType,
     };

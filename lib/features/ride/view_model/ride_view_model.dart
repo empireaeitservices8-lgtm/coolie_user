@@ -439,13 +439,20 @@ class RideViewModel extends ViewModel {
   static RideBookingData? _cachedActiveRide;
   static RideBookingData? get cachedActiveRide => _cachedActiveRide;
 
+  static bool _isTerminalStatus(String raw) {
+    final st = raw.toLowerCase().trim();
+    return _terminalRideStatuses.contains(st) ||
+        st.contains('cancel') ||
+        st.contains('complet') ||
+        st.contains('deliver');
+  }
+
   static void setCachedActiveRide(RideBookingData? booking) {
     if (booking == null) {
       _cachedActiveRide = null;
       return;
     }
-    final st = booking.status.toLowerCase().trim();
-    _cachedActiveRide = _terminalRideStatuses.contains(st) ? null : booking;
+    _cachedActiveRide = _isTerminalStatus(booking.status) ? null : booking;
   }
 
   List<RideBookingData> _rideBookings = [];
@@ -506,12 +513,18 @@ class RideViewModel extends ViewModel {
       _userId = targetUserId;
       final list = await _repo.fetchRideBookings(userId: targetUserId);
       _rideBookings = list;
-      final active = list.where((b) {
-        final st = b.status.toLowerCase().trim();
-        return !_terminalRideStatuses.contains(st);
-      }).toList()
-        ..sort((a, b) => b.id.compareTo(a.id));
-      _cachedActiveRide = active.isNotEmpty ? active.first : null;
+      final sorted = List<RideBookingData>.from(list)
+        ..sort((a, b) {
+          final dtA = DateTime.tryParse(a.createdAt ?? '');
+          final dtB = DateTime.tryParse(b.createdAt ?? '');
+          if (dtA != null && dtB != null) {
+            return dtB.compareTo(dtA);
+          }
+          return b.id.compareTo(a.id);
+        });
+      final newest = sorted.isNotEmpty ? sorted.first : null;
+      _cachedActiveRide =
+          (newest != null && !_isTerminalStatus(newest.status)) ? newest : null;
       return list;
     } catch (e) {
       debugPrint('[RideViewModel] fetchUserRideBookings error: $e');

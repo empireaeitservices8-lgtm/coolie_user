@@ -1,3 +1,4 @@
+import 'package:cooli/features/services/view/my_bookings_view.dart';
 import 'package:cooli/utils/cooli_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cooli/features/services/model/blackbuck_bid_model.dart';
@@ -345,20 +346,24 @@ class _BidsReceivedViewState extends State<BidsReceivedView> {
               height: 48,
               child: ElevatedButton(
                 onPressed: () {
-                  Navigator.pop(dialogCtx);
-                  Navigator.pushReplacement(
+                  Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => ServiceConfirmedView(
-                        bookingId: booking?.bookingId ?? bid.id,
-                        truckNumber: booking?.truckNumber ?? bid.truckNumber,
-                        driverName: booking?.contactPerson ?? bid.driverName,
-                        driverPhone: booking?.phoneNumber ?? bid.driverPhone,
-                        truckType: booking?.truckType ?? bid.vehicleType,
-                        load: booking,
-                      ),
-                    ),
+                    MaterialPageRoute(builder: (context) => MyBookingsView()),
                   );
+                  // Navigator.pop(dialogCtx);
+                  // Navigator.pushReplacement(
+                  //   context,
+                  //   MaterialPageRoute(
+                  //     builder: (_) => ServiceConfirmedView(
+                  //       bookingId: booking?.bookingId ?? bid.id,
+                  //       truckNumber: booking?.truckNumber ?? bid.truckNumber,
+                  //       driverName: booking?.contactPerson ?? bid.driverName,
+                  //       driverPhone: booking?.phoneNumber ?? bid.driverPhone,
+                  //       truckType: booking?.truckType ?? bid.vehicleType,
+                  //       load: booking,
+                  //     ),
+                  //   ),
+                  // );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4F46E5),

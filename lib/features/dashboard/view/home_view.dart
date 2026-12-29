@@ -13,6 +13,7 @@ import 'package:cooli/features/profile/view_model/profile_view_model.dart';
 import 'package:cooli/features/auth/model/auth_model.dart';
 import 'package:cooli/features/auth/view_model/auth_view_model.dart';
 import 'package:cooli/features/dashboard/model/dashboard_model.dart';
+import 'package:cooli/features/dashboard/view/home_active_bookings_banner.dart';
 import 'package:cooli/features/dashboard/view/service_sub_categories_view.dart';
 import 'package:cooli/services/session_manager.dart';
 
@@ -55,6 +56,8 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   late Animation<double> _handWaveAngle;
 
   String _cachedUserName = SessionManager.inMemoryUserName;
+  final GlobalKey<HomeActiveBookingsBannerState> _activeBookingsBannerKey =
+      GlobalKey<HomeActiveBookingsBannerState>();
 
   // Hero Carousel State & Auto-Scroll
   late final PageController _bannerController;
@@ -432,6 +435,8 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                   await Future.wait([
                     vm.refreshUserData(),
                     vm.fetchHomeScreen(),
+                    if (_activeBookingsBannerKey.currentState != null)
+                      _activeBookingsBannerKey.currentState!.refresh(),
                   ]);
                   await _loadInitialUserName();
                 },
@@ -605,66 +610,69 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                         ),
                       ),
 
+                      // const SizedBox(height: 16),
+
+                      // // 2. Search Bar
+                      // FadeTransition(
+                      //   opacity: _searchFade,
+                      //   child: SlideTransition(
+                      //     position: _searchSlide,
+                      //     child: Container(
+                      //       height: 50,
+                      //       padding: const EdgeInsets.symmetric(horizontal: 16),
+                      //       decoration: BoxDecoration(
+                      //         color: Colors.white,
+                      //         borderRadius: BorderRadius.circular(25),
+                      //         border:
+                      //             Border.all(color: const Color(0xFFE2E8F0)),
+                      //         boxShadow: [
+                      //           BoxShadow(
+                      //             color: Colors.black.withValues(alpha: 0.02),
+                      //             blurRadius: 10,
+                      //             offset: const Offset(0, 2),
+                      //           ),
+                      //         ],
+                      //       ),
+                      //       child: Row(
+                      //         children: [
+                      //           const Icon(
+                      //             Icons.search_rounded,
+                      //             color: Color(0xFF94A3B8),
+                      //             size: 22,
+                      //           ),
+                      //           const SizedBox(width: 12),
+                      //           Expanded(
+                      //             child: TextField(
+                      //               onChanged: vm.setSearchQuery,
+                      //               decoration: const InputDecoration(
+                      //                 hintText: 'Search services...',
+                      //                 hintStyle: TextStyle(
+                      //                   fontSize: 14,
+                      //                   color: Color(0xFF94A3B8),
+                      //                   fontWeight: FontWeight.w500,
+                      //                 ),
+                      //                 border: InputBorder.none,
+                      //                 enabledBorder: InputBorder.none,
+                      //                 focusedBorder: InputBorder.none,
+                      //                 errorBorder: InputBorder.none,
+                      //                 disabledBorder: InputBorder.none,
+                      //                 filled: false,
+                      //                 fillColor: Colors.transparent,
+                      //                 isDense: true,
+                      //                 contentPadding: EdgeInsets.zero,
+                      //               ),
+                      //             ),
+                      //           ),
+                      //         ],
+                      //       ),
+                      //     ),
+                      //   ),
+                      // ),
+
                       const SizedBox(height: 16),
 
-                      // 2. Search Bar
-                      FadeTransition(
-                        opacity: _searchFade,
-                        child: SlideTransition(
-                          position: _searchSlide,
-                          child: Container(
-                            height: 50,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(25),
-                              border:
-                                  Border.all(color: const Color(0xFFE2E8F0)),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.02),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.search_rounded,
-                                  color: Color(0xFF94A3B8),
-                                  size: 22,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextField(
-                                    onChanged: vm.setSearchQuery,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Search services...',
-                                      hintStyle: TextStyle(
-                                        fontSize: 14,
-                                        color: Color(0xFF94A3B8),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      errorBorder: InputBorder.none,
-                                      disabledBorder: InputBorder.none,
-                                      filled: false,
-                                      fillColor: Colors.transparent,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
+                      // Active Ride & Consignment Banners (auto-close after 30s)
+                      HomeActiveBookingsBanner(key: _activeBookingsBannerKey),
 
                       // 3. Hero Carousel: 4 Animated Service Banners with Floating Suspension & Indicator Dots
                       FadeTransition(
