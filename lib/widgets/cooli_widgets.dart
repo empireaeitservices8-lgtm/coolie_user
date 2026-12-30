@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cooli/utils/cooli_theme.dart';
+import 'package:cooli/utils/error_utils.dart';
 
 /// Clean, modern white floating toast
 void showCooliToast(
@@ -10,6 +11,7 @@ void showCooliToast(
   Color iconColor = const Color(0xFF2563EB),
   Duration duration = const Duration(seconds: 3),
 }) {
+  final safeMessage = sanitizeErrorMessage(message, fallback: message);
   final scaffold = ScaffoldMessenger.of(context);
   scaffold.hideCurrentSnackBar();
   scaffold.showSnackBar(
@@ -27,7 +29,7 @@ void showCooliToast(
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              message,
+              safeMessage,
               style: const TextStyle(
                 color: Color(0xFF0F172A),
                 fontSize: 13.5,

@@ -2,6 +2,7 @@ import 'package:cooli/features/porter/model/porter_model.dart';
 import 'package:cooli/features/porter/repo/porter_repo.dart';
 import 'package:cooli/providers/view_model.dart';
 import 'package:cooli/services/session_manager.dart';
+import 'package:cooli/utils/error_utils.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -383,43 +384,53 @@ class PorterViewModel extends ViewModel {
         enrichedResult['booking'] = inner;
       }
       _bookingResult = enrichedResult;
+      final createdBooking = enrichedResult['booking'] is Map
+          ? Map<String, dynamic>.from(enrichedResult['booking'] as Map)
+          : Map<String, dynamic>.from(enrichedResult);
+      if (createdBooking['vehicle_name'] == null && _selectedVehicle != null) {
+        createdBooking['vehicle_name'] = _selectedVehicle!.name;
+      }
+      _activeBooking = createdBooking;
+      _myBookings = [
+        createdBooking,
+        ..._myBookings.where(
+          (b) => b['id']?.toString() != createdBooking['id']?.toString(),
+        ),
+      ];
       return enrichedResult;
     } catch (e) {
       String errorMsg = 'Booking failed. Please try again.';
       if (e is DioException) {
+        final statusCode = e.response?.statusCode;
         final data = e.response?.data;
         if (data is Map) {
           // Collect all field-level validation errors from the server response
           final messages = <String>[];
           data.forEach((key, value) {
             if (value is List) {
-              messages.add('$key: ${value.join(', ')}');
-            } else if (value is String) {
+              final joined = value.join(', ');
+              if (!isHtmlErrorResponse(joined)) {
+                messages.add('$key: $joined');
+              }
+            } else if (value is String && !isHtmlErrorResponse(value)) {
               messages.add(value);
             }
           });
-          if (messages.isNotEmpty) {
-            errorMsg = messages.join('\n');
-          }
-        } else if (data is String && data.isNotEmpty) {
-          if (data.contains('<html') || data.contains('<!DOCTYPE')) {
-            if (data.contains('approximate_weight')) {
-              errorMsg = 'Please provide a valid approximate weight.';
-            } else if (data.contains('IntegrityError')) {
-              errorMsg =
-                  'Server database integrity error. Please verify booking details.';
-            } else {
-              errorMsg =
-                  'Server error (${e.response?.statusCode ?? 500}). Please try again.';
-            }
-          } else {
-            errorMsg = data;
-          }
+          errorMsg = messages.isNotEmpty
+              ? messages.join('\n')
+              : (isHttpErrorStatus(statusCode)
+                  ? kServerIssueMessage
+                  : errorMsg);
+        } else if (isHttpErrorStatus(statusCode) ||
+            (data is String && isHtmlErrorResponse(data))) {
+          errorMsg = kServerIssueMessage;
+        } else if (data is String && data.trim().isNotEmpty) {
+          errorMsg = sanitizeErrorMessage(data, fallback: errorMsg);
         } else if (e.message != null && e.message!.isNotEmpty) {
-          errorMsg = e.message!;
+          errorMsg = sanitizeErrorMessage(e.message!, fallback: errorMsg);
         }
       } else {
-        errorMsg = e.toString();
+        errorMsg = sanitizeErrorMessage(e.toString(), fallback: errorMsg);
       }
       _bookingError = errorMsg;
       return null;

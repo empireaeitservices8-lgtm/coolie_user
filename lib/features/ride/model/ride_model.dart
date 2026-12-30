@@ -501,11 +501,12 @@ class RideBookingData {
               driverMap?['mobile'])
           ?.toString(),
       driverPhoto: _resolvePhotoUrl([
-        json['driver_photo'],
         json['driver_profile_photo'],
+        json['driver_photo'],
         json['driver_profile_pic'],
         json['driver_image'],
         json['driver_avatar'],
+        driverMap?['driver_profile_photo'],
         driverMap?['profile_photo'],
         driverMap?['profile_pic'],
         driverMap?['photo'],

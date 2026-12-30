@@ -365,6 +365,18 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
   Widget _buildBookingCard(Map<String, dynamic> booking, PorterViewModel vm) {
     final bookingId = booking['id']?.toString() ?? '--';
     final status = (booking['status'] ?? 'pending').toString();
+    final statusLower = status.toLowerCase().trim();
+    final routeMap = booking['route'] is Map ? booking['route'] as Map : null;
+    final rawStage = routeMap?['stage']?.toString().trim();
+    final hasStage =
+        rawStage != null && rawStage.isNotEmpty && rawStage.toLowerCase() != 'null';
+    final statusDisplayText =
+        (statusLower != 'delivered' &&
+                statusLower != 'cancelled' &&
+                statusLower != 'canceled' &&
+                hasStage)
+            ? rawStage.replaceAll('_', ' ').toUpperCase()
+            : status.toUpperCase();
     final statusColor = _getStatusColor(status);
     final statusBg = _getStatusBg(status);
     final statusIcon = _getStatusIcon(status);
@@ -507,7 +519,7 @@ class _MyPorterBookingsViewState extends State<MyPorterBookingsView> {
                           Icon(statusIcon, size: 12, color: statusColor),
                           const SizedBox(width: 4),
                           Text(
-                            status.toUpperCase(),
+                            statusDisplayText,
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,

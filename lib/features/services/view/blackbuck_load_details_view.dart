@@ -962,24 +962,61 @@ class _BlackbuckLoadDetailsViewState extends State<BlackbuckLoadDetailsView> {
                   ),
                 ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      const Text(
-                        'Assigned Driver',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: CooliColors.textMuted,
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
+                        child: (_load.driverPhoto?.isNotEmpty == true)
+                            ? ClipOval(
+                                child: Image.network(
+                                  _load.driverPhoto!,
+                                  width: 40,
+                                  height: 40,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.person_rounded,
+                                    color: primaryBlue,
+                                    size: 22,
+                                  ),
+                                ),
+                              )
+                            : const Icon(
+                                Icons.person_rounded,
+                                color: primaryBlue,
+                                size: 22,
+                              ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _load.driverName ?? 'Driver Assigned',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: CooliColors.textDark,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Assigned Driver',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: CooliColors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _load.driverName ?? 'Driver Assigned',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: CooliColors.textDark,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

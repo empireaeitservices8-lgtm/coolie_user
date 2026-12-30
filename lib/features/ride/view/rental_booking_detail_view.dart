@@ -449,7 +449,8 @@ class _RentalBookingDetailViewState extends State<RentalBookingDetailView> {
 
   Widget _buildDriverCard(RentalBookingModel b) {
     final hasDriver =
-        (b.driverName != null && b.driverName!.trim().isNotEmpty) ||
+        (b.driverPhoto != null && b.driverPhoto!.trim().isNotEmpty) ||
+            (b.driverName != null && b.driverName!.trim().isNotEmpty) ||
             (b.driverMobile != null && b.driverMobile!.trim().isNotEmpty) ||
             (b.vehicleNumber != null && b.vehicleNumber!.trim().isNotEmpty);
 
@@ -459,11 +460,74 @@ class _RentalBookingDetailViewState extends State<RentalBookingDetailView> {
       child: hasDriver
           ? Column(
               children: [
-                if (b.driverName != null && b.driverName!.trim().isNotEmpty)
-                  _DetailRow('Driver Name', b.driverName!),
-                if (b.vehicleNumber != null &&
-                    b.vehicleNumber!.trim().isNotEmpty)
-                  _DetailRow('Vehicle Number', b.vehicleNumber!),
+                if (b.driverPhoto != null && b.driverPhoto!.trim().isNotEmpty) ...[
+                  Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: CooliColors.borderLight),
+                        ),
+                        child: ClipOval(
+                          child: Image.network(
+                            b.driverPhoto!,
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.person_rounded,
+                              size: 28,
+                              color: CooliColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (b.driverName != null &&
+                                      b.driverName!.trim().isNotEmpty)
+                                  ? b.driverName!
+                                  : 'Assigned Driver',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: CooliColors.textDark,
+                              ),
+                            ),
+                            if (b.vehicleNumber != null &&
+                                b.vehicleNumber!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                b.vehicleNumber!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: CooliColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ] else ...[
+                  if (b.driverName != null && b.driverName!.trim().isNotEmpty)
+                    _DetailRow('Driver Name', b.driverName!),
+                  if (b.vehicleNumber != null &&
+                      b.vehicleNumber!.trim().isNotEmpty)
+                    _DetailRow('Vehicle Number', b.vehicleNumber!),
+                ],
                 if (b.driverMobile != null && b.driverMobile!.trim().isNotEmpty)
                   Row(
                     children: [

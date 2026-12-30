@@ -275,6 +275,28 @@ class _TrackPorterViewState extends State<TrackPorterView> {
     );
   }
 
+  String? _extractRouteStage(Map<String, dynamic> data) {
+    final route = data['route'];
+    if (route is Map) {
+      final stage = route['stage']?.toString().trim();
+      if (stage != null && stage.isNotEmpty && stage.toLowerCase() != 'null') {
+        return stage;
+      }
+    }
+    return null;
+  }
+
+  String _formatStageLabel(String stage) {
+    final cleaned = stage.trim().replaceAll('_', ' ');
+    if (cleaned.isEmpty) return '';
+    return cleaned
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty
+            ? ''
+            : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
   String _statusLabel(String status) {
     switch (status.toLowerCase().trim()) {
       case 'pending':
@@ -606,8 +628,12 @@ class _TrackPorterViewState extends State<TrackPorterView> {
             bookingData['id']?.toString() ?? widget.bookingId ?? '--';
         final status = (bookingData['status'] ?? 'pending').toString();
         final statusLower = status.toLowerCase().trim();
-        final canCancel =
-            bookingId != '--' && !_terminalStatuses.contains(statusLower);
+        final routeStage = _extractRouteStage(bookingData);
+        final isTerminal = _terminalStatuses.contains(statusLower);
+        final displayStatusLabel = (!isTerminal && routeStage != null)
+            ? _formatStageLabel(routeStage)
+            : _statusLabel(status);
+        final canCancel = bookingId != '--' && !isTerminal;
 
         final pickupAddress = bookingData['pickup_address']?.toString() ?? '--';
         final deliveryAddress =
@@ -923,9 +949,7 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                                       const SizedBox(width: 8),
                                       Flexible(
                                         child: Text(
-                                          driverPos != null
-                                              ? 'Driver Live • #$bookingId'
-                                              : '${_statusLabel(status)} • #$bookingId',
+                                          '$displayStatusLabel • #$bookingId',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -1181,7 +1205,7 @@ class _TrackPorterViewState extends State<TrackPorterView> {
                                           ),
                                         ),
                                         child: Text(
-                                          _statusLabel(status),
+                                          displayStatusLabel,
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,

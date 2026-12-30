@@ -298,6 +298,7 @@ class _RideTrackingViewState extends State<RideTrackingView>
           userId: effectiveUserId,
           driverId: latest.driverId,
           driverName: latest.driverName,
+          driverPhoto: latest.driverPhoto,
           vehicleNumber: latest.vehicleNumber,
           rideRepo: _repo,
         ),

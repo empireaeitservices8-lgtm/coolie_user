@@ -1,3 +1,5 @@
+import 'package:cooli/helpers/url_helpers.dart';
+
 class RentalVehicleType {
   final int id;
   final int? service;
@@ -393,6 +395,7 @@ class RentalBookingModel {
   final int? driverId;
   final String? driverName;
   final String? driverMobile;
+  final String? driverPhoto;
   final String? vehicleNumber;
   final double? distanceKm;
   final double? estimatedFare;
@@ -456,6 +459,7 @@ class RentalBookingModel {
     this.driverId,
     this.driverName,
     this.driverMobile,
+    this.driverPhoto,
     this.vehicleNumber,
     this.distanceKm,
     this.estimatedFare,
@@ -514,6 +518,23 @@ class RentalBookingModel {
         ? Map<String, dynamic>.from(json['driver'] as Map)
         : null;
 
+    String? resolvePhotoUrl(List<dynamic> candidates) {
+      for (final c in candidates) {
+        final raw = c?.toString().trim();
+        if (raw == null || raw.isEmpty || raw.toLowerCase() == 'null') {
+          continue;
+        }
+        if (raw.startsWith('http://') || raw.startsWith('https://')) {
+          return raw;
+        }
+        final baseUri = Uri.parse(UrlHelpers.baseURL);
+        final origin =
+            '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}';
+        return raw.startsWith('/') ? '$origin$raw' : '$origin/$raw';
+      }
+      return null;
+    }
+
     return RentalBookingModel(
       id: _parseInt(json['id'] ?? json['booking_id']) ?? 0,
       user: _parseInt(json['user']) ?? 0,
@@ -546,6 +567,14 @@ class RentalBookingModel {
               driverMap?['driver_mobile'] ??
               driverMap?['mobile'])
           ?.toString(),
+      driverPhoto: resolvePhotoUrl([
+        json['driver_photo'],
+        json['driver_profile_photo'],
+        driverMap?['photo'],
+        driverMap?['profile_photo'],
+        driverMap?['driver_photo'],
+        driverMap?['driver_profile_photo'],
+      ]),
       vehicleNumber:
           (json['vehicle_number'] ?? driverMap?['vehicle_number'])?.toString(),
       distanceKm: _parseDouble(json['distance_km']),

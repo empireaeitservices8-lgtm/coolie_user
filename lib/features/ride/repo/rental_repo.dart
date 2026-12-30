@@ -1,6 +1,7 @@
 import 'dart:developer';
 import 'package:cooli/features/ride/model/rental_model.dart';
 import 'package:cooli/services/web_api_services.dart';
+import 'package:cooli/utils/error_utils.dart';
 import 'package:cooli/utils/urls.dart';
 import 'package:dio/dio.dart';
 
@@ -12,28 +13,7 @@ class RentalRepo {
   double _roundCoord(double value) => double.parse(value.toStringAsFixed(6));
 
   String _extractErrorMessage(Object error, String fallback) {
-    if (error is DioException) {
-      final data = error.response?.data;
-      if (data is Map) {
-        final direct = data['error'] ?? data['detail'] ?? data['message'];
-        if (direct != null && direct.toString().trim().isNotEmpty) {
-          return direct.toString().trim();
-        }
-        final parts = <String>[];
-        data.forEach((k, v) {
-          if (v is List && v.isNotEmpty) {
-            parts.add('$k: ${v.join(', ')}');
-          } else if (v != null && v.toString().trim().isNotEmpty) {
-            parts.add('$k: $v');
-          }
-        });
-        if (parts.isNotEmpty) return parts.join('\n');
-      }
-      if (error.message != null && error.message!.trim().isNotEmpty) {
-        return error.message!.trim();
-      }
-    }
-    return fallback;
+    return formatApiError(error, fallback: fallback);
   }
 
   /// GET {{base_url}}/rentals/options/?days={{days}}

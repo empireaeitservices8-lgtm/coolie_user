@@ -12,6 +12,7 @@ class RideRatingView extends StatefulWidget {
   final int? userId;
   final int? driverId;
   final String? driverName;
+  final String? driverPhoto;
   final String? vehicleNumber;
   final RideRepo? rideRepo;
 
@@ -21,6 +22,7 @@ class RideRatingView extends StatefulWidget {
     this.userId,
     this.driverId,
     this.driverName,
+    this.driverPhoto,
     this.vehicleNumber,
     this.rideRepo,
   });
@@ -45,6 +47,7 @@ class _RideRatingViewState extends State<RideRatingView> {
   int? _userId;
   int? _driverId;
   String _driverName = '';
+  String _driverPhoto = '';
   String _vehicleNumber = '';
 
   @override
@@ -55,6 +58,7 @@ class _RideRatingViewState extends State<RideRatingView> {
     _userId = widget.userId;
     _driverId = widget.driverId;
     _driverName = widget.driverName?.trim() ?? '';
+    _driverPhoto = widget.driverPhoto?.trim() ?? '';
     _vehicleNumber = widget.vehicleNumber?.trim() ?? '';
   }
 
@@ -71,6 +75,9 @@ class _RideRatingViewState extends State<RideRatingView> {
       _driverId ??= _parseInt(args['driverId']);
       if (_driverName.isEmpty && args['driverName'] != null) {
         _driverName = args['driverName'].toString().trim();
+      }
+      if (_driverPhoto.isEmpty && args['driverPhoto'] != null) {
+        _driverPhoto = args['driverPhoto'].toString().trim();
       }
       if (_vehicleNumber.isEmpty && args['vehicleNumber'] != null) {
         _vehicleNumber = args['vehicleNumber'].toString().trim();
@@ -90,6 +97,9 @@ class _RideRatingViewState extends State<RideRatingView> {
       }
       if (_driverName.isEmpty) {
         _driverName = latest.driverName?.trim() ?? '';
+      }
+      if (_driverPhoto.isEmpty) {
+        _driverPhoto = latest.driverPhoto?.trim() ?? '';
       }
       if (_vehicleNumber.isEmpty) {
         _vehicleNumber = latest.vehicleNumber?.trim() ?? '';
@@ -256,16 +266,33 @@ class _RideRatingViewState extends State<RideRatingView> {
                         shape: BoxShape.circle,
                       ),
                       child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/ride_driver_avatar.png',
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.person_rounded,
-                            size: 48,
-                            color: _navy,
-                          ),
-                        ),
+                        child: _driverPhoto.isNotEmpty
+                            ? Image.network(
+                                _driverPhoto,
+                                width: 84,
+                                height: 84,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Image.asset(
+                                  'assets/images/ride_driver_avatar.png',
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.high,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.person_rounded,
+                                    size: 48,
+                                    color: _navy,
+                                  ),
+                                ),
+                              )
+                            : Image.asset(
+                                'assets/images/ride_driver_avatar.png',
+                                fit: BoxFit.cover,
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.person_rounded,
+                                  size: 48,
+                                  color: _navy,
+                                ),
+                              ),
                       ),
                     ),
 

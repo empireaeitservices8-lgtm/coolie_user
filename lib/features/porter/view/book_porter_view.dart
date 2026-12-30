@@ -6,11 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:cooli/features/auth/view_model/auth_view_model.dart';
 import 'package:cooli/features/porter/view/track_porter_view.dart';
 import 'package:cooli/features/porter/view_model/porter_view_model.dart';
 import 'package:cooli/features/porter/view/my_porter_bookings_view.dart';
+import 'package:cooli/features/profile/view_model/profile_view_model.dart';
 import 'package:cooli/features/ride/view/ride_map_picker_view.dart';
 import 'package:cooli/features/ride/service/ride_location_service.dart';
+import 'package:cooli/services/session_manager.dart';
 
 class BookPorterView extends StatefulWidget {
   static const String routeName = '/book-porter';
@@ -31,15 +34,12 @@ class _BookPorterViewState extends State<BookPorterView> {
   // Booking detail form controllers
   final TextEditingController _pickupContactCtrl = TextEditingController();
   final TextEditingController _pickupMobileCtrl = TextEditingController();
-  final TextEditingController _pickupInstructionsCtrl = TextEditingController();
   final TextEditingController _receiverNameCtrl = TextEditingController();
   final TextEditingController _receiverMobileCtrl = TextEditingController();
-  final TextEditingController _deliveryInstructionsCtrl =
-      TextEditingController();
   final TextEditingController _weightCtrl = TextEditingController();
   final TextEditingController _itemCountCtrl = TextEditingController(text: '1');
-  final TextEditingController _specialInstructionsCtrl =
-      TextEditingController();
+  bool _useLoggedUserForPickup = false;
+  bool _useLoggedUserForReceiver = false;
   bool _loadingRequired = false;
   bool _unloadingRequired = false;
 
@@ -535,13 +535,10 @@ class _BookPorterViewState extends State<BookPorterView> {
     // _dateTimeCtrl.dispose();
     _pickupContactCtrl.dispose();
     _pickupMobileCtrl.dispose();
-    _pickupInstructionsCtrl.dispose();
     _receiverNameCtrl.dispose();
     _receiverMobileCtrl.dispose();
-    _deliveryInstructionsCtrl.dispose();
     _weightCtrl.dispose();
     _itemCountCtrl.dispose();
-    _specialInstructionsCtrl.dispose();
     super.dispose();
   }
 
@@ -1258,6 +1255,52 @@ class _BookPorterViewState extends State<BookPorterView> {
                             subtitle:
                                 'Who should the driver contact at pickup?',
                             children: [
+                              _buildUseMyDetailsCheckbox(
+                                value: _useLoggedUserForPickup,
+                                label: 'Use my name & phone',
+                                accentColor: const Color(0xFF4F46E5),
+                                onChanged: (checked) async {
+                                  if (!checked) {
+                                    setSheetState(() {
+                                      _useLoggedUserForPickup = false;
+                                      _pickupContactCtrl.clear();
+                                      _pickupMobileCtrl.clear();
+                                    });
+                                    return;
+                                  }
+                                  final user = await _loadLoggedInUserDetails();
+                                  if (!sheetCtx.mounted) return;
+                                  if (user.name.isEmpty && user.phone.isEmpty) {
+                                    ScaffoldMessenger.of(sheetCtx)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Logged-in user details not found.',
+                                          ),
+                                          backgroundColor: Color(0xFFEF4444),
+                                          behavior: SnackBarBehavior.fixed,
+                                        ),
+                                      );
+                                    return;
+                                  }
+                                  setSheetState(() {
+                                    _useLoggedUserForPickup = true;
+                                    if (user.name.isNotEmpty) {
+                                      _pickupContactCtrl.text = user.name;
+                                      fieldErrors.remove('pickupContact');
+                                    }
+                                    if (user.phone.isNotEmpty) {
+                                      _pickupMobileCtrl.text = user.phone;
+                                      fieldErrors.remove('pickupMobile');
+                                    }
+                                    if (fieldErrors.isEmpty) {
+                                      sheetError = null;
+                                    }
+                                  });
+                                },
+                              ),
+                              const SizedBox(height: 10),
                               _modernSheetField(
                                 fieldKey: pickupContactKey,
                                 controller: _pickupContactCtrl,
@@ -1266,10 +1309,17 @@ class _BookPorterViewState extends State<BookPorterView> {
                                 hint: 'Full name',
                                 keyboardType: TextInputType.name,
                                 errorText: fieldErrors['pickupContact'],
-                                onChanged: (_) => clearFieldError(
-                                  setSheetState,
-                                  'pickupContact',
-                                ),
+                                onChanged: (_) {
+                                  if (_useLoggedUserForPickup) {
+                                    setSheetState(
+                                      () => _useLoggedUserForPickup = false,
+                                    );
+                                  }
+                                  clearFieldError(
+                                    setSheetState,
+                                    'pickupContact',
+                                  );
+                                },
                               ),
                               const SizedBox(height: 10),
                               _phoneInputField(
@@ -1277,19 +1327,17 @@ class _BookPorterViewState extends State<BookPorterView> {
                                 controller: _pickupMobileCtrl,
                                 label: 'Pickup Mobile Number *',
                                 errorText: fieldErrors['pickupMobile'],
-                                onChanged: (_) => clearFieldError(
-                                  setSheetState,
-                                  'pickupMobile',
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              _modernSheetField(
-                                controller: _pickupInstructionsCtrl,
-                                label: 'Pickup Instructions',
-                                icon: Icons.info_outline_rounded,
-                                hint: 'Gate No., floor, landmark...',
-                                keyboardType: TextInputType.text,
-                                isOptional: true,
+                                onChanged: (_) {
+                                  if (_useLoggedUserForPickup) {
+                                    setSheetState(
+                                      () => _useLoggedUserForPickup = false,
+                                    );
+                                  }
+                                  clearFieldError(
+                                    setSheetState,
+                                    'pickupMobile',
+                                  );
+                                },
                               ),
                             ],
                           ),
@@ -1304,6 +1352,52 @@ class _BookPorterViewState extends State<BookPorterView> {
                             title: 'Receiver Details',
                             subtitle: 'Who will receive the goods at drop-off?',
                             children: [
+                              _buildUseMyDetailsCheckbox(
+                                value: _useLoggedUserForReceiver,
+                                label: 'Use my name & phone',
+                                accentColor: const Color(0xFF0284C7),
+                                onChanged: (checked) async {
+                                  if (!checked) {
+                                    setSheetState(() {
+                                      _useLoggedUserForReceiver = false;
+                                      _receiverNameCtrl.clear();
+                                      _receiverMobileCtrl.clear();
+                                    });
+                                    return;
+                                  }
+                                  final user = await _loadLoggedInUserDetails();
+                                  if (!sheetCtx.mounted) return;
+                                  if (user.name.isEmpty && user.phone.isEmpty) {
+                                    ScaffoldMessenger.of(sheetCtx)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Logged-in user details not found.',
+                                          ),
+                                          backgroundColor: Color(0xFFEF4444),
+                                          behavior: SnackBarBehavior.fixed,
+                                        ),
+                                      );
+                                    return;
+                                  }
+                                  setSheetState(() {
+                                    _useLoggedUserForReceiver = true;
+                                    if (user.name.isNotEmpty) {
+                                      _receiverNameCtrl.text = user.name;
+                                      fieldErrors.remove('receiverName');
+                                    }
+                                    if (user.phone.isNotEmpty) {
+                                      _receiverMobileCtrl.text = user.phone;
+                                      fieldErrors.remove('receiverMobile');
+                                    }
+                                    if (fieldErrors.isEmpty) {
+                                      sheetError = null;
+                                    }
+                                  });
+                                },
+                              ),
+                              const SizedBox(height: 10),
                               _modernSheetField(
                                 fieldKey: receiverNameKey,
                                 controller: _receiverNameCtrl,
@@ -1312,10 +1406,17 @@ class _BookPorterViewState extends State<BookPorterView> {
                                 hint: 'Full name',
                                 keyboardType: TextInputType.name,
                                 errorText: fieldErrors['receiverName'],
-                                onChanged: (_) => clearFieldError(
-                                  setSheetState,
-                                  'receiverName',
-                                ),
+                                onChanged: (_) {
+                                  if (_useLoggedUserForReceiver) {
+                                    setSheetState(
+                                      () => _useLoggedUserForReceiver = false,
+                                    );
+                                  }
+                                  clearFieldError(
+                                    setSheetState,
+                                    'receiverName',
+                                  );
+                                },
                               ),
                               const SizedBox(height: 10),
                               _phoneInputField(
@@ -1323,19 +1424,17 @@ class _BookPorterViewState extends State<BookPorterView> {
                                 controller: _receiverMobileCtrl,
                                 label: 'Receiver Mobile Number *',
                                 errorText: fieldErrors['receiverMobile'],
-                                onChanged: (_) => clearFieldError(
-                                  setSheetState,
-                                  'receiverMobile',
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              _modernSheetField(
-                                controller: _deliveryInstructionsCtrl,
-                                label: 'Delivery Instructions',
-                                icon: Icons.info_outline_rounded,
-                                hint: 'Ring bell, leave at door...',
-                                keyboardType: TextInputType.text,
-                                isOptional: true,
+                                onChanged: (_) {
+                                  if (_useLoggedUserForReceiver) {
+                                    setSheetState(
+                                      () => _useLoggedUserForReceiver = false,
+                                    );
+                                  }
+                                  clearFieldError(
+                                    setSheetState,
+                                    'receiverMobile',
+                                  );
+                                },
                               ),
                             ],
                           ),
@@ -1401,15 +1500,6 @@ class _BookPorterViewState extends State<BookPorterView> {
                                     ),
                                   ),
                                 ],
-                              ),
-                              const SizedBox(height: 10),
-                              _modernSheetField(
-                                controller: _specialInstructionsCtrl,
-                                label: 'Special Instructions',
-                                icon: Icons.star_outline_rounded,
-                                hint: 'Handle with care, fragile...',
-                                keyboardType: TextInputType.text,
-                                isOptional: true,
                               ),
                             ],
                           ),
@@ -1753,6 +1843,117 @@ class _BookPorterViewState extends State<BookPorterView> {
     return digits.length == 10;
   }
 
+  String _extract10DigitPhone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.length > 10) {
+      return digits.substring(digits.length - 10);
+    }
+    return digits;
+  }
+
+  Future<({String name, String phone})> _loadLoggedInUserDetails() async {
+    String name = '';
+    String phone = '';
+
+    try {
+      final profileUser = context.read<ProfileViewModel>().user;
+      if (profileUser != null) {
+        if (profileUser.fullName.trim().isNotEmpty &&
+            profileUser.fullName.trim().toLowerCase() != 'user') {
+          name = profileUser.fullName.trim();
+        }
+        if (profileUser.phoneNumber.trim().isNotEmpty) {
+          phone = _extract10DigitPhone(profileUser.phoneNumber);
+        }
+      }
+    } catch (_) {}
+
+    if (name.isEmpty || phone.isEmpty) {
+      try {
+        final authUser = context.read<AuthViewModel>().currentUser;
+        if (authUser != null) {
+          if (name.isEmpty &&
+              authUser.fullName.trim().isNotEmpty &&
+              authUser.fullName.trim().toLowerCase() != 'user') {
+            name = authUser.fullName.trim();
+          }
+          if (phone.isEmpty && authUser.phoneNumber.trim().isNotEmpty) {
+            phone = _extract10DigitPhone(authUser.phoneNumber);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (name.isEmpty || phone.isEmpty) {
+      final saved = await SessionManager().getSavedUser();
+      if (saved != null) {
+        if (name.isEmpty &&
+            saved.fullName.trim().isNotEmpty &&
+            saved.fullName.trim().toLowerCase() != 'user') {
+          name = saved.fullName.trim();
+        }
+        if (phone.isEmpty && saved.phoneNumber.trim().isNotEmpty) {
+          phone = _extract10DigitPhone(saved.phoneNumber);
+        }
+      }
+    }
+
+    if (name.isEmpty) {
+      final cached = await SessionManager().getUserName();
+      if (cached != null &&
+          cached.trim().isNotEmpty &&
+          cached.trim().toLowerCase() != 'user') {
+        name = cached.trim();
+      }
+    }
+
+    return (name: name, phone: phone);
+  }
+
+  Widget _buildUseMyDetailsCheckbox({
+    required bool value,
+    required String label,
+    required Color accentColor,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: Checkbox(
+                value: value,
+                onChanged: (v) => onChanged(v ?? false),
+                activeColor: accentColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: value ? accentColor : const Color(0xFF334155),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _submitBooking(
     BuildContext ctx,
     PorterViewModel vm, {
@@ -1849,24 +2050,21 @@ class _BookPorterViewState extends State<BookPorterView> {
     final result = await vm.createBooking(
       pickupContactPerson: contactName,
       pickupMobile: fullPickupMobile,
-      pickupInstructions: _pickupInstructionsCtrl.text.trim(),
       receiverName: receiverName,
       receiverMobile: fullReceiverMobile,
-      deliveryInstructions: _deliveryInstructionsCtrl.text.trim(),
       goodsCategory: itemsDetails,
       approximateWeight: weightStr,
       numberOfItems: parsedItemCount!,
       loadingRequired: _loadingRequired,
       unloadingRequired: _unloadingRequired,
-      specialInstructions: _specialInstructionsCtrl.text.trim(),
     );
 
     if (!mounted) return;
 
-    // Close the bottom sheet
-    Navigator.pop(context);
-
     if (result != null && result.isNotEmpty) {
+      // Close the bottom sheet only after booking succeeds
+      Navigator.pop(context);
+
       final Map<String, dynamic> bookingData = result['booking'] is Map
           ? {
               ...result,
@@ -1927,14 +2125,20 @@ class _BookPorterViewState extends State<BookPorterView> {
       final errorMsg = vm.bookingError?.isNotEmpty == true
           ? vm.bookingError!
           : 'Booking failed. Please try again.';
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(errorMsg),
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.fixed,
-        ),
-      );
+      final serverFieldErrors = <String, String>{};
+      final lowerErr = errorMsg.toLowerCase();
+      if (lowerErr.contains('pickup_mobile')) {
+        serverFieldErrors['pickupMobile'] =
+            'Please enter a valid pickup mobile number.';
+      }
+      if (lowerErr.contains('receiver_mobile')) {
+        serverFieldErrors['receiverMobile'] =
+            'Please enter a valid receiver mobile number.';
+      }
+      if (serverFieldErrors.isNotEmpty) {
+        onFieldErrors?.call(serverFieldErrors);
+      }
+      onValidationError?.call(errorMsg);
     }
   }
 

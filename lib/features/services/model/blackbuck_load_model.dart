@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:cooli/helpers/url_helpers.dart';
 
 class BlackbuckLoadModel {
   final String id;
@@ -49,6 +50,7 @@ class BlackbuckLoadModel {
   final String? bidAmount;
   final String? driverName;
   final String? driverMobileNumber;
+  final String? driverPhoto;
   final String? truckNumber;
   final int? etaHours;
   final String? podOtp;
@@ -113,6 +115,7 @@ class BlackbuckLoadModel {
     this.bidAmount,
     this.driverName,
     this.driverMobileNumber,
+    this.driverPhoto,
     this.truckNumber,
     this.etaHours,
     this.podOtp,
@@ -436,6 +439,13 @@ class BlackbuckLoadModel {
       bookingId: json['booking_id']?.toString(),
       bookingStatus: json['booking_status']?.toString(),
       finalFare: json['final_fare']?.toString(),
+      driverPhoto: resolvePhotoUrl([
+        json['driver_profile_photo'],
+        json['driver_photo'],
+        json['driver_profile_pic'],
+        json['driver_image'],
+        json['driver_avatar'],
+      ]),
       materialTypeDisplay: rawMaterialDisplay,
       truckTypeDisplay: rawTruckDisplay,
     );
@@ -490,6 +500,7 @@ class BlackbuckLoadModel {
     String? bidAmount,
     String? driverName,
     String? driverMobileNumber,
+    String? driverPhoto,
     String? truckNumber,
     int? etaHours,
     String? podOtp,
@@ -553,6 +564,7 @@ class BlackbuckLoadModel {
       bidAmount: bidAmount ?? this.bidAmount,
       driverName: driverName ?? this.driverName,
       driverMobileNumber: driverMobileNumber ?? this.driverMobileNumber,
+      driverPhoto: driverPhoto ?? this.driverPhoto,
       truckNumber: truckNumber ?? this.truckNumber,
       etaHours: etaHours ?? this.etaHours,
       podOtp: podOtp ?? this.podOtp,
@@ -592,6 +604,10 @@ class BlackbuckLoadModel {
         : (json['bid'] is Map
             ? Map<String, dynamic>.from(json['bid'] as Map)
             : <String, dynamic>{});
+
+    final driverMap = json['driver'] is Map
+        ? Map<String, dynamic>.from(json['driver'] as Map)
+        : <String, dynamic>{};
 
     // Parse base load from load_details if available, else json
     final baseLoad = loadMap.isNotEmpty
@@ -641,6 +657,25 @@ class BlackbuckLoadModel {
       driverMobileNumber: (driverPhone != null && driverPhone.isNotEmpty)
           ? driverPhone
           : bidMap['driver_mobile_number']?.toString(),
+      driverPhoto: resolvePhotoUrl([
+        json['driver_profile_photo'],
+        json['driver_photo'],
+        json['driver_profile_pic'],
+        json['driver_image'],
+        json['driver_avatar'],
+        driverMap['driver_profile_photo'],
+        driverMap['profile_photo'],
+        driverMap['profile_pic'],
+        driverMap['photo'],
+        driverMap['driver_photo'],
+        driverMap['image'],
+        driverMap['avatar'],
+        bidMap['driver_profile_photo'],
+        bidMap['driver_photo'],
+        loadMap['driver_profile_photo'],
+        loadMap['driver_photo'],
+        baseLoad.driverPhoto,
+      ]),
       truckNumber: (truckNum != null && truckNum.isNotEmpty)
           ? truckNum
           : bidMap['truck_number']?.toString(),
@@ -678,6 +713,21 @@ class BlackbuckLoadModel {
       driverAssignedTime: json['driver_assigned_time']?.toString(),
       deliveryTime: json['delivery_time']?.toString(),
     );
+  }
+
+  static String? resolvePhotoUrl(List<dynamic> candidates) {
+    for (final c in candidates) {
+      final raw = _cleanStr(c);
+      if (raw == null) continue;
+      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return raw;
+      }
+      final baseUri = Uri.parse(UrlHelpers.baseURL);
+      final origin =
+          '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}';
+      return raw.startsWith('/') ? '$origin$raw' : '$origin/$raw';
+    }
+    return null;
   }
 
   static String? _cleanStr(dynamic value) {

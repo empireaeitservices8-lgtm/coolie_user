@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:cooli/features/ride/model/ride_model.dart';
 import 'package:cooli/services/web_api_services.dart';
+import 'package:cooli/utils/error_utils.dart';
 import 'package:cooli/utils/urls.dart';
 import 'package:flutter/material.dart';
 
@@ -376,14 +377,10 @@ class RideRepo {
       return (success: false, message: 'Failed to cancel ride');
     } catch (e) {
       debugPrint('[RideRepo] cancelRideBooking error: $e');
-      String errorMsg = 'Unable to cancel ride. Please try again.';
-      if (e is DioException && e.response?.data is Map) {
-        final map = e.response!.data as Map;
-        final detail = map['detail'] ?? map['message'] ?? map['error'];
-        if (detail != null && detail.toString().trim().isNotEmpty) {
-          errorMsg = detail.toString().trim();
-        }
-      }
+      final errorMsg = formatApiError(
+        e,
+        fallback: 'Unable to cancel ride. Please try again.',
+      );
       return (success: false, message: errorMsg);
     }
   }
@@ -437,21 +434,10 @@ class RideRepo {
       return (success: false, message: 'Failed to submit rating');
     } catch (e) {
       debugPrint('[RideRepo] submitRideRating error: $e');
-      String errorMsg = 'Unable to submit rating. Please try again.';
-      if (e is DioException && e.response?.data is Map) {
-        final map = e.response!.data as Map;
-        final detail = map['detail'] ?? map['message'] ?? map['error'];
-        if (detail != null && detail.toString().trim().isNotEmpty) {
-          errorMsg = detail.toString().trim();
-        } else if (map.isNotEmpty) {
-          final firstVal = map.values.first;
-          if (firstVal is List && firstVal.isNotEmpty) {
-            errorMsg = firstVal.first.toString();
-          } else if (firstVal != null) {
-            errorMsg = firstVal.toString();
-          }
-        }
-      }
+      final errorMsg = formatApiError(
+        e,
+        fallback: 'Unable to submit rating. Please try again.',
+      );
       return (success: false, message: errorMsg);
     }
   }

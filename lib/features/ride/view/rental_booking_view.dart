@@ -226,8 +226,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
         builder: (_) => RideMapPickerView(
           isPickup: isPickup,
           singleLocationOnly: false,
-          initialPickupAddress:
-              _pickupAddress.isEmpty ? null : _pickupAddress,
+          initialPickupAddress: _pickupAddress.isEmpty ? null : _pickupAddress,
           initialPickupLat: _pickupLat,
           initialPickupLng: _pickupLng,
           initialDropAddress: _dropAddress.isEmpty ? null : _dropAddress,
@@ -504,8 +503,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _bookingError =
-            error.toString().replaceFirst('Exception: ', '').trim();
+        _bookingError = error.toString().replaceFirst('Exception: ', '').trim();
         _booking = false;
       });
     }
@@ -558,9 +556,7 @@ class _RentalBookingViewState extends State<RentalBookingView> {
         });
         return;
       }
-      if (_dropAddress.trim().isEmpty ||
-          _dropLat == null ||
-          _dropLng == null) {
+      if (_dropAddress.trim().isEmpty || _dropLat == null || _dropLng == null) {
         setState(() {
           _bookingError = 'Please select a valid drop-off location.';
         });
@@ -632,12 +628,10 @@ class _RentalBookingViewState extends State<RentalBookingView> {
       _rentalOptions?.startingEstimate ??
       (_currentDailyRate * _days);
 
-  int get _currentIncludedKm =>
-      _rentalOptions?.includedKm ?? (100 * _days);
+  int get _currentIncludedKm => _rentalOptions?.includedKm ?? (100 * _days);
 
   String get _currentDurationLabel =>
-      _rentalOptions?.durationLabel ??
-      '$_days ${_days == 1 ? 'day' : 'days'}';
+      _rentalOptions?.durationLabel ?? '$_days ${_days == 1 ? 'day' : 'days'}';
 
   String get _currentRateLabel =>
       _rentalOptions?.rateLabel ?? '${_money(_currentDailyRate)}/day';
@@ -1482,10 +1476,10 @@ class _RentalBookingViewState extends State<RentalBookingView> {
     final booking = _createdBooking;
     final hasDriver = booking?.driverMobile != null &&
         booking!.driverMobile!.trim().isNotEmpty;
-    final ownerName = (booking?.driverName != null &&
-            booking!.driverName!.trim().isNotEmpty)
-        ? booking.driverName!.trim()
-        : 'Rental Owner';
+    final ownerName =
+        (booking?.driverName != null && booking!.driverName!.trim().isNotEmpty)
+            ? booking.driverName!.trim()
+            : 'Rental Owner';
     final ownerPhone = hasDriver ? booking.driverMobile!.trim() : null;
 
     return Center(
@@ -1561,11 +1555,25 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                         color: Color(0xFFE7F4D6),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.phone_in_talk_rounded,
-                        color: Color(0xFF53802C),
-                        size: 20,
-                      ),
+                      child: (booking?.driverPhoto?.isNotEmpty == true)
+                          ? ClipOval(
+                              child: Image.network(
+                                booking?.driverPhoto ?? '',
+                                width: 42,
+                                height: 42,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.phone_in_talk_rounded,
+                                  color: Color(0xFF53802C),
+                                  size: 20,
+                                ),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.phone_in_talk_rounded,
+                              color: Color(0xFF53802C),
+                              size: 20,
+                            ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1709,14 +1717,12 @@ class _RentalBookingViewState extends State<RentalBookingView> {
                     _paymentLabel(method),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  trailing: _paymentMethod.toLowerCase() ==
-                          method.toLowerCase()
+                  trailing: _paymentMethod.toLowerCase() == method.toLowerCase()
                       ? const Icon(Icons.check_circle, color: Colors.black)
                       : null,
                   onTap: () {
                     Navigator.pop(sheetCtx);
-                    if (_paymentMethod.toLowerCase() !=
-                        method.toLowerCase()) {
+                    if (_paymentMethod.toLowerCase() != method.toLowerCase()) {
                       setState(() => _paymentMethod = method);
                       _calculateFareAndProceed(stayOnReview: true);
                     }

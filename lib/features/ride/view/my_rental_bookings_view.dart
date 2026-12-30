@@ -181,11 +181,27 @@ class _MyRentalBookingsViewState extends State<MyRentalBookingsView> {
                       color: _colors.colorEDF2FF,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.car_rental_rounded,
-                      color: CooliColors.rideBlue,
-                      size: 22,
-                    ),
+                    child: (item.driverPhoto != null &&
+                            item.driverPhoto!.trim().isNotEmpty)
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.network(
+                              item.driverPhoto!,
+                              width: 42,
+                              height: 42,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.car_rental_rounded,
+                                color: CooliColors.rideBlue,
+                                size: 22,
+                              ),
+                            ),
+                          )
+                        : const Icon(
+                            Icons.car_rental_rounded,
+                            color: CooliColors.rideBlue,
+                            size: 22,
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

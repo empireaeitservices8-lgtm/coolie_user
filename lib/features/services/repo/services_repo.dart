@@ -6,6 +6,7 @@ import 'package:cooli/features/services/model/blackbuck_bid_model.dart';
 import 'package:cooli/features/services/model/blackbuck_load_model.dart';
 import 'package:cooli/features/services/model/transport_vehicle_type_model.dart';
 import 'package:cooli/services/web_api_services.dart';
+import 'package:cooli/utils/error_utils.dart';
 import 'package:cooli/utils/urls.dart';
 
 class ServicesRepo {
@@ -537,21 +538,13 @@ class ServicesRepo {
       }
     } catch (e) {
       log('[ServicesRepo] submitBid error: $e');
-      if (e is DioException && e.response?.data != null) {
-        final data = e.response!.data;
-        if (data is Map) {
-          if (data['message'] != null) {
-            return (success: false, message: data['message'].toString());
-          }
-          if (data['error'] != null) {
-            return (success: false, message: data['error'].toString());
-          }
-          if (data['detail'] != null) {
-            return (success: false, message: data['detail'].toString());
-          }
-        }
-      }
-      return (success: false, message: 'Bid submission error: $e');
+      return (
+        success: false,
+        message: formatApiError(
+          e,
+          fallback: 'Unable to submit bid. Please try again.',
+        ),
+      );
     }
   }
 
@@ -950,27 +943,14 @@ class ServicesRepo {
       );
     } catch (e) {
       log('❌ [ServicesRepo] createTransportLoad exception: $e');
-      String errMsg = 'Failed to create transport load requirement';
       if (e is DioException) {
         log(
             '❌ [ServicesRepo] createTransportLoad DioException status=${e.response?.statusCode}, body=${e.response?.data}');
-        final d = e.response?.data;
-        if (d is Map) {
-          final errorParts = <String>[];
-          d.forEach((key, val) {
-            if (val is List && val.isNotEmpty) {
-              errorParts.add('$key: ${val.join(", ")}');
-            } else if (val != null && val.toString().trim().isNotEmpty) {
-              errorParts.add('$key: $val');
-            }
-          });
-          if (errorParts.isNotEmpty) {
-            errMsg = errorParts.join('; ');
-          }
-        } else if (d != null && d.toString().trim().isNotEmpty) {
-          errMsg = d.toString();
-        }
       }
+      final errMsg = formatApiError(
+        e,
+        fallback: 'Failed to create transport load requirement',
+      );
       return (
         success: false,
         loadId: null,

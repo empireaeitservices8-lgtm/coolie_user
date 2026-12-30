@@ -157,6 +157,25 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       parsed?.driverMobileNumber,
       base.driverMobileNumber,
     ]);
+    final driverPhoto = BlackbuckLoadModel.resolvePhotoUrl([
+      data['driver_profile_photo'],
+      data['driver_photo'],
+      bookingMap['driver_profile_photo'],
+      bookingMap['driver_photo'],
+      trackingMap['driver_profile_photo'],
+      trackingMap['driver_photo'],
+      driverMap['driver_profile_photo'],
+      driverMap['profile_photo'],
+      driverMap['profile_pic'],
+      driverMap['photo'],
+      driverMap['driver_photo'],
+      driverMap['image'],
+      driverMap['avatar'],
+      bidMap['driver_profile_photo'],
+      bidMap['driver_photo'],
+      parsed?.driverPhoto,
+      base.driverPhoto,
+    ]);
     final truckNumber = pickNonEmpty([
       driverMap['truck_number'],
       driverMap['vehicle_number'],
@@ -305,6 +324,7 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
               : (parsed?.transporterName ?? base.transporterName)),
       driverName: driverName,
       driverMobileNumber: driverPhone,
+      driverPhoto: driverPhoto,
       truckNumber: truckNumber,
       podOtp: podOtp,
       etaHours: parsed?.etaHours ?? base.etaHours,
@@ -1315,6 +1335,9 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
     final driverPhone = load.driverMobileNumber?.trim() ?? '';
     final hasPhone =
         driverPhone.isNotEmpty && driverPhone.toLowerCase() != 'null';
+    final driverPhoto = load.driverPhoto?.trim() ?? '';
+    final hasPhoto =
+        driverPhoto.isNotEmpty && driverPhoto.toLowerCase() != 'null';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1327,15 +1350,48 @@ class _ConsignmentWorkflowViewState extends State<ConsignmentWorkflowView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Driver Details',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: CooliColors.textDark,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tealLight.withValues(alpha: 0.6),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: CooliColors.borderLight),
+                ),
+                child: hasPhoto
+                    ? ClipOval(
+                        child: Image.network(
+                          driverPhoto,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.person_rounded,
+                            color: tealAccent,
+                            size: 24,
+                          ),
+                        ),
+                      )
+                    : const Icon(
+                        Icons.person_rounded,
+                        color: tealAccent,
+                        size: 24,
+                      ),
+              ),
+              const SizedBox(width: 12),
+              const Text(
+                'Driver Details',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: CooliColors.textDark,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           _buildInfoRow(
             'Driver Name',
             load.driverName?.isNotEmpty == true

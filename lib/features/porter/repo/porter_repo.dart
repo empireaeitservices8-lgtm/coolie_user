@@ -2,6 +2,7 @@ import 'dart:developer';
 import 'package:dio/dio.dart';
 import 'package:cooli/features/porter/model/porter_model.dart';
 import 'package:cooli/services/web_api_services.dart';
+import 'package:cooli/utils/error_utils.dart';
 import 'package:cooli/utils/urls.dart';
 
 class PorterRepo {
@@ -241,14 +242,10 @@ class PorterRepo {
       return (success: false, message: 'Failed to cancel booking');
     } catch (e) {
       log('[PorterRepo] cancelGoodsBooking error: $e');
-      String errorMsg = 'Unable to cancel booking. Please try again.';
-      if (e is DioException && e.response?.data is Map) {
-        final map = e.response!.data as Map;
-        final detail = map['detail'] ?? map['message'] ?? map['error'];
-        if (detail != null && detail.toString().trim().isNotEmpty) {
-          errorMsg = detail.toString().trim();
-        }
-      }
+      final errorMsg = formatApiError(
+        e,
+        fallback: 'Unable to cancel booking. Please try again.',
+      );
       return (success: false, message: errorMsg);
     }
   }

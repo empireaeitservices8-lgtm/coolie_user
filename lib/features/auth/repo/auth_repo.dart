@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 import 'dart:developer';
 import 'package:cooli/features/auth/model/auth_model.dart';
+import 'package:cooli/utils/error_utils.dart';
 import 'package:cooli/utils/urls.dart';
 import 'package:cooli/services/web_api_services.dart';
 
@@ -34,35 +35,71 @@ class AuthRepo {
   static String extractErrorMessage(dynamic data,
       [String defaultMsg = 'Something went wrong. Please try again.']) {
     if (data == null) return defaultMsg;
-    if (data is String && data.trim().isNotEmpty) return data;
+    if (data is String && data.trim().isNotEmpty) {
+      return sanitizeErrorMessage(data, fallback: defaultMsg);
+    }
     if (data is Map) {
       if (data['error'] != null) {
         final err = data['error'];
-        if (err is String && err.isNotEmpty) return err;
+        if (err is String && err.isNotEmpty) {
+          return sanitizeErrorMessage(err, fallback: defaultMsg);
+        }
         if (err is Map) {
           final firstVal = err.values.firstOrNull;
-          if (firstVal is List && firstVal.isNotEmpty)
-            return firstVal.first.toString();
-          if (firstVal != null) return firstVal.toString();
+          if (firstVal is List && firstVal.isNotEmpty) {
+            return sanitizeErrorMessage(
+              firstVal.first.toString(),
+              fallback: defaultMsg,
+            );
+          }
+          if (firstVal != null) {
+            return sanitizeErrorMessage(
+              firstVal.toString(),
+              fallback: defaultMsg,
+            );
+          }
         }
-        if (err is List && err.isNotEmpty) return err.first.toString();
+        if (err is List && err.isNotEmpty) {
+          return sanitizeErrorMessage(
+            err.first.toString(),
+            fallback: defaultMsg,
+          );
+        }
       }
       if (data['message'] != null) {
         final msg = data['message'];
-        if (msg is String && msg.isNotEmpty) return msg;
-        if (msg is List && msg.isNotEmpty) return msg.first.toString();
+        if (msg is String && msg.isNotEmpty) {
+          return sanitizeErrorMessage(msg, fallback: defaultMsg);
+        }
+        if (msg is List && msg.isNotEmpty) {
+          return sanitizeErrorMessage(
+            msg.first.toString(),
+            fallback: defaultMsg,
+          );
+        }
       }
       if (data['detail'] != null) {
         final det = data['detail'];
-        if (det is String && det.isNotEmpty) return det;
+        if (det is String && det.isNotEmpty) {
+          return sanitizeErrorMessage(det, fallback: defaultMsg);
+        }
       }
       if (data['msg'] != null) {
         final msg = data['msg'];
-        if (msg is String && msg.isNotEmpty) return msg;
+        if (msg is String && msg.isNotEmpty) {
+          return sanitizeErrorMessage(msg, fallback: defaultMsg);
+        }
       }
       for (final val in data.values) {
-        if (val is List && val.isNotEmpty) return val.first.toString();
-        if (val is String && val.isNotEmpty) return val;
+        if (val is List && val.isNotEmpty) {
+          return sanitizeErrorMessage(
+            val.first.toString(),
+            fallback: defaultMsg,
+          );
+        }
+        if (val is String && val.isNotEmpty) {
+          return sanitizeErrorMessage(val, fallback: defaultMsg);
+        }
       }
     }
     return defaultMsg;
@@ -185,7 +222,10 @@ class AuthRepo {
       if (e is DioException) {
         final statusCode = e.response?.statusCode;
         final data = e.response?.data;
-        if (data != null) {
+        if (data is String &&
+            (isHtmlErrorResponse(data) || isHttpErrorStatus(statusCode))) {
+          errorMsg = kServerIssueMessage;
+        } else if (data != null) {
           errorMsg = extractErrorMessage(data, errorMsg);
           if (data is Map) {
             final parsed = SendOtpResponse.fromJson(
@@ -193,8 +233,10 @@ class AuthRepo {
             );
             isNotRegistered = parsed.isNotRegistered;
           }
+        } else if (isHttpErrorStatus(statusCode)) {
+          errorMsg = kServerIssueMessage;
         } else if (e.message != null && e.message!.isNotEmpty) {
-          errorMsg = e.message!;
+          errorMsg = sanitizeErrorMessage(e.message!, fallback: errorMsg);
         }
         if (statusCode == 404 || _looksLikeNotRegistered(errorMsg)) {
           isNotRegistered = true;
@@ -398,8 +440,13 @@ class AuthRepo {
             isRegistered: !isNotRegistered,
             success: false,
           );
+        } else if (data is String &&
+            (isHtmlErrorResponse(data) || isHttpErrorStatus(statusCode))) {
+          errorMsg = kServerIssueMessage;
         } else if (data != null) {
           errorMsg = extractErrorMessage(data, errorMsg);
+        } else if (isHttpErrorStatus(statusCode)) {
+          errorMsg = kServerIssueMessage;
         }
         final isNotRegistered =
             statusCode == 404 || _looksLikeNotRegistered(errorMsg);

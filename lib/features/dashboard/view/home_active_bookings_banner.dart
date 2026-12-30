@@ -61,6 +61,60 @@ class HomeActiveBookingsBannerState extends State<HomeActiveBookingsBanner> {
     return false;
   }
 
+  RideBookingData? _pickLatestActiveRide(List<RideBookingData> bookings) {
+    if (bookings.isEmpty) return null;
+    final sorted = List<RideBookingData>.from(bookings)
+      ..sort((a, b) {
+        final dtA = DateTime.tryParse(a.createdAt ?? '');
+        final dtB = DateTime.tryParse(b.createdAt ?? '');
+        if (dtA != null && dtB != null) {
+          return dtB.compareTo(dtA);
+        }
+        return b.id.compareTo(a.id);
+      });
+    final newest = sorted.first;
+    return !_isTerminalStatus(newest.status) ? newest : null;
+  }
+
+  Map<String, dynamic>? _pickLatestActiveConsignment(
+    List<Map<String, dynamic>> bookings,
+    PorterViewModel vm,
+  ) {
+    if (bookings.isEmpty) return null;
+    final sorted = bookings.map((b) => Map<String, dynamic>.from(b)).toList()
+      ..sort((a, b) {
+        final dtA = DateTime.tryParse(a['created_at']?.toString() ?? '');
+        final dtB = DateTime.tryParse(b['created_at']?.toString() ?? '');
+        if (dtA != null && dtB != null) {
+          return dtB.compareTo(dtA);
+        }
+        final idA = int.tryParse(a['id']?.toString() ?? '') ?? 0;
+        final idB = int.tryParse(b['id']?.toString() ?? '') ?? 0;
+        return idB.compareTo(idA);
+      });
+    final newest = sorted.first;
+    final isTerminal = _isTerminalStatus(
+      (newest['status'] ?? '').toString(),
+      newest['status_display']?.toString(),
+    );
+    if (isTerminal) return null;
+    if (newest['vehicle_name'] == null) {
+      newest['vehicle_name'] = vm.getVehicleName(newest['vehicle_type']);
+    }
+    if (newest['estimated_fare'] == null && newest['final_fare'] == null) {
+      final distRaw = newest['distance_km'];
+      final dist = distRaw is num
+          ? distRaw.toDouble()
+          : (double.tryParse(distRaw?.toString() ?? '') ?? 5.0);
+      final vId = newest['vehicle_type']?.toString();
+      final vMatch = vm.vehicles.where((v) => v.id == vId).firstOrNull;
+      final base = vMatch?.basePrice ?? 300.0;
+      final perKm = vMatch?.perKmRate ?? 15.0;
+      newest['estimated_fare'] = base + (dist * perKm);
+    }
+    return newest;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -69,7 +123,33 @@ class HomeActiveBookingsBannerState extends State<HomeActiveBookingsBanner> {
       _activeRide = cachedRide;
       _showRideBanner = true;
       _startRideAutoCloseTimer();
+    } else {
+      try {
+        final rideVm = context.read<RideViewModel>();
+        final latestRide = _pickLatestActiveRide(rideVm.rideBookings);
+        if (latestRide != null) {
+          _activeRide = latestRide;
+          _showRideBanner = true;
+          _startRideAutoCloseTimer();
+        }
+      } catch (_) {}
     }
+
+    try {
+      final porterVm = context.read<PorterViewModel>();
+      final candidates = <Map<String, dynamic>>[
+        ...porterVm.myBookings,
+        if (porterVm.activeBooking != null) porterVm.activeBooking!,
+      ];
+      final latestConsignment =
+          _pickLatestActiveConsignment(candidates, porterVm);
+      if (latestConsignment != null) {
+        _activeConsignment = latestConsignment;
+        _showConsignmentBanner = true;
+        _startConsignmentAutoCloseTimer();
+      }
+    } catch (_) {}
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         refresh();
@@ -125,19 +205,7 @@ class HomeActiveBookingsBannerState extends State<HomeActiveBookingsBanner> {
       final bookings = await rideVm.fetchUserRideBookings();
       if (!mounted) return;
 
-      final sorted = List<RideBookingData>.from(bookings)
-        ..sort((a, b) {
-          final dtA = DateTime.tryParse(a.createdAt ?? '');
-          final dtB = DateTime.tryParse(b.createdAt ?? '');
-          if (dtA != null && dtB != null) {
-            return dtB.compareTo(dtA);
-          }
-          return b.id.compareTo(a.id);
-        });
-
-      final newest = sorted.isNotEmpty ? sorted.first : null;
-      final latest =
-          (newest != null && !_isTerminalStatus(newest.status)) ? newest : null;
+      final latest = _pickLatestActiveRide(bookings);
       RideViewModel.setCachedActiveRide(latest);
 
       final hadVisible = _showRideBanner && _activeRide != null;
@@ -162,45 +230,7 @@ class HomeActiveBookingsBannerState extends State<HomeActiveBookingsBanner> {
       await vm.fetchMyBookings();
       if (!mounted) return;
 
-      final allBookings =
-          vm.myBookings.map((b) => Map<String, dynamic>.from(b)).toList()
-            ..sort((a, b) {
-              final dtA = DateTime.tryParse(a['created_at']?.toString() ?? '');
-              final dtB = DateTime.tryParse(b['created_at']?.toString() ?? '');
-              if (dtA != null && dtB != null) {
-                return dtB.compareTo(dtA);
-              }
-              final idA = int.tryParse(a['id']?.toString() ?? '') ?? 0;
-              final idB = int.tryParse(b['id']?.toString() ?? '') ?? 0;
-              return idB.compareTo(idA);
-            });
-
-      Map<String, dynamic>? latest;
-      if (allBookings.isNotEmpty) {
-        final newest = allBookings.first;
-        final isTerminal = _isTerminalStatus(
-          (newest['status'] ?? '').toString(),
-          newest['status_display']?.toString(),
-        );
-        if (!isTerminal) {
-          latest = newest;
-          if (latest['vehicle_name'] == null) {
-            latest['vehicle_name'] = vm.getVehicleName(latest['vehicle_type']);
-          }
-          if (latest['estimated_fare'] == null &&
-              latest['final_fare'] == null) {
-            final distRaw = latest['distance_km'];
-            final dist = distRaw is num
-                ? distRaw.toDouble()
-                : (double.tryParse(distRaw?.toString() ?? '') ?? 5.0);
-            final vId = latest['vehicle_type']?.toString();
-            final vMatch = vm.vehicles.where((v) => v.id == vId).firstOrNull;
-            final base = vMatch?.basePrice ?? 300.0;
-            final perKm = vMatch?.perKmRate ?? 15.0;
-            latest['estimated_fare'] = base + (dist * perKm);
-          }
-        }
-      }
+      final latest = _pickLatestActiveConsignment(vm.myBookings, vm);
 
       final hadVisible = _showConsignmentBanner && _activeConsignment != null;
       setState(() {
@@ -348,7 +378,19 @@ class HomeActiveBookingsBannerState extends State<HomeActiveBookingsBanner> {
                           ValueKey('consignment_banner_$_consignmentBannerKey'),
                       title: 'Active Consignment',
                       statusLabel: _formatStatus(
-                        (_activeConsignment!['status'] ?? '').toString(),
+                        () {
+                          final route = _activeConsignment!['route'];
+                          if (route is Map) {
+                            final stage = route['stage']?.toString().trim();
+                            if (stage != null &&
+                                stage.isNotEmpty &&
+                                stage.toLowerCase() != 'null') {
+                              return stage;
+                            }
+                          }
+                          return (_activeConsignment!['status'] ?? '')
+                              .toString();
+                        }(),
                       ),
                       subtitle: _formatRoute(
                         (_activeConsignment!['pickup_address'] ?? '')
